@@ -7,7 +7,7 @@
       {
         "name": "eevee",
         "pokemon_species_id": 133,
-        "sprite_url": "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/133.png"
+        "sprite_url": "/api/v1/assets/pokemon/133/front_default.png"
       },
       {
         "name": "eevee-starter",
@@ -16,7 +16,7 @@
       {
         "name": "eevee-gmax",
         "pokemon_species_id": 133,
-        "sprite_url": "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/10205.png"
+        "sprite_url": "/api/v1/assets/pokemon/10205/front_default.png"
       }
     ]
   },
@@ -31,7 +31,7 @@
           {
             "name": "vaporeon",
             "pokemon_species_id": 134,
-            "sprite_url": "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/134.png"
+            "sprite_url": "/api/v1/assets/pokemon/134/front_default.png"
           }
         ]
       },
@@ -62,7 +62,7 @@
           {
             "name": "jolteon",
             "pokemon_species_id": 135,
-            "sprite_url": "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/135.png"
+            "sprite_url": "/api/v1/assets/pokemon/135/front_default.png"
           }
         ]
       },
@@ -93,7 +93,7 @@
           {
             "name": "flareon",
             "pokemon_species_id": 136,
-            "sprite_url": "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/136.png"
+            "sprite_url": "/api/v1/assets/pokemon/136/front_default.png"
           }
         ]
       },
@@ -124,7 +124,7 @@
           {
             "name": "espeon",
             "pokemon_species_id": 196,
-            "sprite_url": "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/196.png"
+            "sprite_url": "/api/v1/assets/pokemon/196/front_default.png"
           }
         ]
       },
@@ -156,7 +156,7 @@
           {
             "name": "umbreon",
             "pokemon_species_id": 197,
-            "sprite_url": "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/197.png"
+            "sprite_url": "/api/v1/assets/pokemon/197/front_default.png"
           }
         ]
       },
@@ -188,7 +188,7 @@
           {
             "name": "leafeon",
             "pokemon_species_id": 470,
-            "sprite_url": "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/470.png"
+            "sprite_url": "/api/v1/assets/pokemon/470/front_default.png"
           }
         ]
       },
@@ -232,7 +232,7 @@
           {
             "name": "glaceon",
             "pokemon_species_id": 471,
-            "sprite_url": "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/471.png"
+            "sprite_url": "/api/v1/assets/pokemon/471/front_default.png"
           }
         ]
       },
@@ -276,7 +276,7 @@
           {
             "name": "sylveon",
             "pokemon_species_id": 700,
-            "sprite_url": "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/700.png"
+            "sprite_url": "/api/v1/assets/pokemon/700/front_default.png"
           }
         ]
       },

@@ -4,7 +4,6 @@ import (
 	"log"
 
 	"github.com/JacobPotter/poke-db/api/models"
-	"github.com/JacobPotter/pokeapi-go"
 	"gorm.io/gorm/clause"
 )
 
@@ -18,34 +17,41 @@ func (r RefreshDB) refreshItems() {
 		count = 3000
 	}
 
-	resources, err := pokeapi.Resource("item", 0, count)
+	resources, err := r.API.Resource("item", 0, count)
 	if err != nil {
 		log.Printf("Error getting resources: %v", err)
 		return
 	}
 
-	items := make([]*models.Item, len(resources.Results))
+	items := make([]*models.Item, 0, len(resources.Results))
 
 	log.Printf("Found %v items", len(resources.Results))
 
 	log.Print("Processing items")
 
-	for i, result := range resources.Results {
-		clientItem, err := pokeapi.Item(result.Name)
+	for _, result := range resources.Results {
+		clientItem, err := r.API.Item(result.Name)
 
 		if err != nil {
 			log.Printf("Error getting item: %v", err)
 			continue
 		}
-		items[i] = &models.Item{
+		if clientItem.ID == 0 {
+			log.Printf("Skipping item %q: empty response", result.Name)
+			continue
+		}
+		items = append(items, &models.Item{
 			GenericId: models.GenericId(uint(clientItem.ID)),
 			Name:      clientItem.Name,
 			SpriteUrl: clientItem.Sprites.Default,
-		}
+		})
 
 	}
 
 	items = models.FilterDuplicates(items)
+	if len(items) == 0 {
+		return
+	}
 
 	tx := r.DB.Clauses(clause.OnConflict{
 		UpdateAll: true,

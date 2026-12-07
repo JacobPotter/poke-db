@@ -1,4 +1,4 @@
-# Go build + tests against the compose test database (same as scripts/test-db.sh).
+# Go build + tests against the compose test database and MinIO (same as scripts/test-db.sh).
 name: Test backend
 
 on:
@@ -16,6 +16,11 @@ jobs:
       DB_NAME: postgres
       DB_USER: postgres
       DB_PASSWORD: postgres
+      S3_ENDPOINT: localhost:9002
+      S3_ACCESS_KEY: minioadmin
+      S3_SECRET_KEY: minioadmin
+      S3_BUCKET: poke-assets-test
+      S3_USE_SSL: "false"
     steps:
       - uses: actions/checkout@v4
 
@@ -24,8 +29,8 @@ jobs:
           go-version-file: api/go.mod
           cache-dependency-path: api/go.sum
 
-      # Seeds from api/seed/mock-dump.sql.
-      - name: Start test database
+      # Postgres seeds from api/seed/mock-dump.sql; MinIO backs the storage tests.
+      - name: Start test database and MinIO
         working-directory: .
         run: docker compose -f compose.test.yaml up -d --wait
 
@@ -37,3 +42,6 @@ jobs:
 
       - name: Test Controllers
         run: go test -v ./controllers/...
+
+      - name: Test Storage
+        run: go test -v ./storage/...

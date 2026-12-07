@@ -4,7 +4,6 @@ import (
 	"log"
 
 	"github.com/JacobPotter/poke-db/api/models"
-	"github.com/JacobPotter/pokeapi-go"
 	"gorm.io/gorm/clause"
 )
 
@@ -18,7 +17,7 @@ func (r RefreshDB) refreshLocations() {
 		count = 100
 	}
 
-	resources, err := pokeapi.Resource("region", 0, count)
+	resources, err := r.API.Resource("region", 0, count)
 
 	if err != nil {
 		log.Printf("Error: %v", err)
@@ -26,37 +25,51 @@ func (r RefreshDB) refreshLocations() {
 	}
 	log.Printf("Found %v regions", len(resources.Results))
 
-	regions := make([]*models.Region, len(resources.Results))
+	regions := make([]*models.Region, 0, len(resources.Results))
 
-	for i, result := range resources.Results {
-		clientRegion, err := pokeapi.Region(result.Name)
+	for _, result := range resources.Results {
+		clientRegion, err := r.API.Region(result.Name)
 
 		if err != nil {
 			log.Printf("Error: %v", err)
 			continue
 		}
 
-		locations := make([]models.Location, len(clientRegion.Locations))
+		if clientRegion.ID == 0 {
+			log.Printf("Skipping region %q: empty response", result.Name)
+			continue
+		}
 
-		for j, location := range clientRegion.Locations {
+		locations := make([]models.Location, 0, len(clientRegion.Locations))
 
-			clientLocation, err := pokeapi.Location(location.Name)
+		for _, location := range clientRegion.Locations {
+
+			clientLocation, err := r.API.Location(location.Name)
 
 			if err != nil {
 				log.Printf("Error: %v", err)
 				continue
 			}
 
-			locations[j] = models.Location{
+			if clientLocation.ID == 0 {
+				log.Printf("Skipping location %q: empty response", location.Name)
+				continue
+			}
+
+			locations = append(locations, models.Location{
 				ID:   uint(clientLocation.ID),
 				Name: clientLocation.Name,
-			}
+			})
 		}
-		regions[i] = &models.Region{
+		regions = append(regions, &models.Region{
 			ID:        uint(clientRegion.ID),
 			Name:      clientRegion.Name,
 			Locations: locations,
-		}
+		})
+	}
+
+	if len(regions) == 0 {
+		return
 	}
 
 	tx := r.DB.Clauses(clause.OnConflict{

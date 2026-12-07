@@ -4,7 +4,6 @@ import (
 	"log"
 
 	"github.com/JacobPotter/poke-db/api/models"
-	"github.com/JacobPotter/pokeapi-go"
 	"gorm.io/gorm/clause"
 )
 
@@ -18,30 +17,39 @@ func (r RefreshDB) refreshPokemon() {
 		count = 1500
 	}
 
-	pokemonResource, err := pokeapi.Resource("pokemon-species", 0, count)
+	pokemonResource, err := r.API.Resource("pokemon-species", 0, count)
 
 	if err != nil {
 		log.Printf("Failed to get pokemon: %s", err)
 		return
 	}
 
-	pokemonSpecies := make([]*models.PokemonSpecies, len(pokemonResource.Results))
+	// Failed fetches are skipped rather than left as nil entries: GORM rejects a
+	// slice containing nil, which would drop every species in the run.
+	pokemonSpecies := make([]*models.PokemonSpecies, 0, len(pokemonResource.Results))
 
 	log.Printf("Found %d pokemon species", len(pokemonResource.Results))
 
-	for i, result := range pokemonResource.Results {
+	for _, result := range pokemonResource.Results {
 
-		clientSpecies, err := pokeapi.PokemonSpecies(result.Name)
+		clientSpecies, err := r.API.PokemonSpecies(result.Name)
 
 		if err != nil {
 			log.Printf("Failed to get pokemon species: %s", err)
 			continue
 		}
 
-		varieties := make([]models.Pokemon, len(clientSpecies.Varieties))
+		if clientSpecies.ID == 0 {
+			log.Printf("Skipping pokemon species %q: empty response", result.Name)
+			continue
+		}
 
-		for i, v := range clientSpecies.Varieties {
-			varieties[i] = r.getPokemonVariety(v.Pokemon.Name)
+		varieties := make([]models.Pokemon, 0, len(clientSpecies.Varieties))
+
+		for _, v := range clientSpecies.Varieties {
+			if pokemon, ok := r.getPokemonVariety(v.Pokemon.Name); ok {
+				varieties = append(varieties, pokemon)
+			}
 		}
 
 		s := &models.PokemonSpecies{
@@ -55,10 +63,13 @@ func (r RefreshDB) refreshPokemon() {
 			Varieties:            varieties,
 		}
 
-		pokemonSpecies[i] = s
+		pokemonSpecies = append(pokemonSpecies, s)
 	}
 
-	log.Print("Creating Pokemon")
+	log.Printf("Creating %d of %d Pokemon species", len(pokemonSpecies), len(pokemonResource.Results))
+	if len(pokemonSpecies) == 0 {
+		return
+	}
 
 	tx := r.DB.Clauses(clause.OnConflict{
 		UpdateAll: true,
@@ -71,40 +82,46 @@ func (r RefreshDB) refreshPokemon() {
 	log.Printf("Created # of new Pokemon species: %d", tx.RowsAffected)
 }
 
-func (r RefreshDB) getPokemonVariety(varietyName string) (pokemon models.Pokemon) {
-	clientPokemon, err := pokeapi.Pokemon(varietyName)
+// getPokemonVariety fetches one variety. ok is false when it could not be
+// fetched, so callers skip it instead of storing a zero-value row.
+func (r RefreshDB) getPokemonVariety(varietyName string) (pokemon models.Pokemon, ok bool) {
+	clientPokemon, err := r.API.Pokemon(varietyName)
 	if err != nil {
 		log.Printf("Failed to get pokemon: %s\nError:%s", varietyName, err)
-		return pokemon
+		return pokemon, false
+	}
+	if clientPokemon.ID == 0 || len(clientPokemon.Types) == 0 {
+		log.Printf("Skipping pokemon %q: empty response or no types", varietyName)
+		return pokemon, false
 	}
 
-	var primaryType uint
-	var secondaryType uint
-
-	tx := r.DB.Model(models.MoveType{}).Select("id").Where("name = ?", clientPokemon.Types[0].Type.Name).First(&primaryType)
-
-	if tx.Error != nil {
-		log.Printf("Failed to get pokemon type: %s", tx.Error)
-	}
 	pokemon = models.Pokemon{
 		ID:            uint(clientPokemon.ID),
 		Name:          clientPokemon.Name,
-		PrimaryTypeId: &primaryType,
+		PrimaryTypeId: r.lookupTypeID(clientPokemon.Types[0].Type.Name),
 		SpriteUrl:     clientPokemon.Sprites.FrontDefault,
 		Cry:           clientPokemon.Cries.Latest,
+		ArtworkUrl:    officialArtworkURL(uint(clientPokemon.ID)),
 		Weight:        clientPokemon.Weight,
 		Height:        clientPokemon.Height,
 		IsDefault:     clientPokemon.IsDefault,
 	}
 
 	if len(clientPokemon.Types) > 1 {
-		tx = r.DB.Model(models.MoveType{}).Select("id").Where("name = ?", clientPokemon.Types[1].Type.Name).First(&secondaryType)
-
-		if tx.Error != nil {
-			log.Printf("Failed to get pokemon type: %s", tx.Error)
-		}
-		pokemon.SecondaryTypeId = &secondaryType
+		pokemon.SecondaryTypeId = r.lookupTypeID(clientPokemon.Types[1].Type.Name)
 	}
 
-	return pokemon
+	return pokemon, true
+}
+
+// lookupTypeID returns the ID of the named move type, or nil if it is not in
+// the database. A nil ID stores NULL; a pointer to 0 would violate the foreign
+// key and fail the whole species batch.
+func (r RefreshDB) lookupTypeID(name string) *uint {
+	var id uint
+	if err := r.DB.Model(models.MoveType{}).Select("id").Where("name = ?", name).First(&id).Error; err != nil {
+		log.Printf("Failed to get pokemon type %q: %s", name, err)
+		return nil
+	}
+	return &id
 }

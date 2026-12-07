@@ -46,7 +46,7 @@
               12,
               13
             ],
-            "img_url": "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/types/generation-viii/legends-arceus/12.png"
+            "img_url": "/api/v1/assets/types/12/name_icon.png"
           },
           "primary_type_id": 12,
           "secondary_type": {
@@ -76,12 +76,12 @@
               12,
               18
             ],
-            "img_url": "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/types/generation-viii/legends-arceus/4.png"
+            "img_url": "/api/v1/assets/types/4/name_icon.png"
           },
           "secondary_type_id": 4,
           "pokemon_species_id": 1,
-          "sprite_url": "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/1.png",
-          "cry": "https://raw.githubusercontent.com/PokeAPI/cries/main/cries/pokemon/latest/1.ogg",
+          "sprite_url": "/api/v1/assets/pokemon/1/front_default.png",
+          "cry": "/api/v1/assets/pokemon/1/cry.ogg",
           "weight": 69,
           "height": 7,
           "is_default": false
@@ -130,7 +130,7 @@
               12,
               13
             ],
-            "img_url": "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/types/generation-viii/legends-arceus/12.png"
+            "img_url": "/api/v1/assets/types/12/name_icon.png"
           },
           "primary_type_id": 12,
           "secondary_type": {
@@ -160,12 +160,12 @@
               12,
               18
             ],
-            "img_url": "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/types/generation-viii/legends-arceus/4.png"
+            "img_url": "/api/v1/assets/types/4/name_icon.png"
           },
           "secondary_type_id": 4,
           "pokemon_species_id": 2,
-          "sprite_url": "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/2.png",
-          "cry": "https://raw.githubusercontent.com/PokeAPI/cries/main/cries/pokemon/latest/2.ogg",
+          "sprite_url": "/api/v1/assets/pokemon/2/front_default.png",
+          "cry": "/api/v1/assets/pokemon/2/cry.ogg",
           "weight": 130,
           "height": 10,
           "is_default": false
@@ -214,7 +214,7 @@
               12,
               13
             ],
-            "img_url": "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/types/generation-viii/legends-arceus/12.png"
+            "img_url": "/api/v1/assets/types/12/name_icon.png"
           },
           "primary_type_id": 12,
           "secondary_type": {
@@ -244,12 +244,12 @@
               12,
               18
             ],
-            "img_url": "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/types/generation-viii/legends-arceus/4.png"
+            "img_url": "/api/v1/assets/types/4/name_icon.png"
           },
           "secondary_type_id": 4,
           "pokemon_species_id": 3,
-          "sprite_url": "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/3.png",
-          "cry": "https://raw.githubusercontent.com/PokeAPI/cries/main/cries/pokemon/latest/3.ogg",
+          "sprite_url": "/api/v1/assets/pokemon/3/front_default.png",
+          "cry": "/api/v1/assets/pokemon/3/cry.ogg",
           "weight": 1000,
           "height": 20,
           "is_default": false
@@ -287,7 +287,7 @@
               12,
               13
             ],
-            "img_url": "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/types/generation-viii/legends-arceus/12.png"
+            "img_url": "/api/v1/assets/types/12/name_icon.png"
           },
           "primary_type_id": 12,
           "secondary_type": {
@@ -317,12 +317,12 @@
               12,
               18
             ],
-            "img_url": "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/types/generation-viii/legends-arceus/4.png"
+            "img_url": "/api/v1/assets/types/4/name_icon.png"
           },
           "secondary_type_id": 4,
           "pokemon_species_id": 3,
-          "sprite_url": "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/10033.png",
-          "cry": "https://raw.githubusercontent.com/PokeAPI/cries/main/cries/pokemon/latest/10033.ogg",
+          "sprite_url": "/api/v1/assets/pokemon/10033/front_default.png",
+          "cry": "/api/v1/assets/pokemon/10033/cry.ogg",
           "weight": 1555,
           "height": 24,
           "is_default": false
@@ -360,7 +360,7 @@
               12,
               13
             ],
-            "img_url": "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/types/generation-viii/legends-arceus/12.png"
+            "img_url": "/api/v1/assets/types/12/name_icon.png"
           },
           "primary_type_id": 12,
           "secondary_type": {
@@ -390,12 +390,12 @@
               12,
               18
             ],
-            "img_url": "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/types/generation-viii/legends-arceus/4.png"
+            "img_url": "/api/v1/assets/types/4/name_icon.png"
           },
           "secondary_type_id": 4,
           "pokemon_species_id": 3,
-          "sprite_url": "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/10195.png",
-          "cry": "https://raw.githubusercontent.com/PokeAPI/cries/main/cries/pokemon/latest/10195.ogg",
+          "sprite_url": "/api/v1/assets/pokemon/10195/front_default.png",
+          "cry": "/api/v1/assets/pokemon/10195/cry.ogg",
           "weight": 10000,
           "height": 240,
           "is_default": false
@@ -442,7 +442,7 @@
               15,
               18
             ],
-            "img_url": "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/types/generation-viii/legends-arceus/10.png"
+            "img_url": "/api/v1/assets/types/10/name_icon.png"
           },
           "primary_type_id": 10,
           "secondary_type": {
@@ -451,8 +451,8 @@
           },
           "secondary_type_id": null,
           "pokemon_species_id": 4,
-          "sprite_url": "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/4.png",
-          "cry": "https://raw.githubusercontent.com/PokeAPI/cries/main/cries/pokemon/latest/4.ogg",
+          "sprite_url": "/api/v1/assets/pokemon/4/front_default.png",
+          "cry": "/api/v1/assets/pokemon/4/cry.ogg",
           "weight": 85,
           "height": 6,
           "is_default": false
@@ -499,7 +499,7 @@
               15,
               18
             ],
-            "img_url": "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/types/generation-viii/legends-arceus/10.png"
+            "img_url": "/api/v1/assets/types/10/name_icon.png"
           },
           "primary_type_id": 10,
           "secondary_type": {
@@ -508,8 +508,8 @@
           },
           "secondary_type_id": null,
           "pokemon_species_id": 5,
-          "sprite_url": "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/5.png",
-          "cry": "https://raw.githubusercontent.com/PokeAPI/cries/main/cries/pokemon/latest/5.ogg",
+          "sprite_url": "/api/v1/assets/pokemon/5/front_default.png",
+          "cry": "/api/v1/assets/pokemon/5/cry.ogg",
           "weight": 190,
           "height": 11,
           "is_default": false
@@ -556,7 +556,7 @@
               15,
               18
             ],
-            "img_url": "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/types/generation-viii/legends-arceus/10.png"
+            "img_url": "/api/v1/assets/types/10/name_icon.png"
           },
           "primary_type_id": 10,
           "secondary_type": {
@@ -585,12 +585,12 @@
             "no_damage_from": [
               5
             ],
-            "img_url": "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/types/generation-viii/legends-arceus/3.png"
+            "img_url": "/api/v1/assets/types/3/name_icon.png"
           },
           "secondary_type_id": 3,
           "pokemon_species_id": 6,
-          "sprite_url": "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/6.png",
-          "cry": "https://raw.githubusercontent.com/PokeAPI/cries/main/cries/pokemon/latest/6.ogg",
+          "sprite_url": "/api/v1/assets/pokemon/6/front_default.png",
+          "cry": "/api/v1/assets/pokemon/6/cry.ogg",
           "weight": 905,
           "height": 17,
           "is_default": false
@@ -626,7 +626,7 @@
               15,
               18
             ],
-            "img_url": "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/types/generation-viii/legends-arceus/10.png"
+            "img_url": "/api/v1/assets/types/10/name_icon.png"
           },
           "primary_type_id": 10,
           "secondary_type": {
@@ -652,12 +652,12 @@
               12,
               13
             ],
-            "img_url": "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/types/generation-viii/legends-arceus/16.png"
+            "img_url": "/api/v1/assets/types/16/name_icon.png"
           },
           "secondary_type_id": 16,
           "pokemon_species_id": 6,
-          "sprite_url": "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/10034.png",
-          "cry": "https://raw.githubusercontent.com/PokeAPI/cries/main/cries/pokemon/latest/10034.ogg",
+          "sprite_url": "/api/v1/assets/pokemon/10034/front_default.png",
+          "cry": "/api/v1/assets/pokemon/10034/cry.ogg",
           "weight": 1105,
           "height": 17,
           "is_default": false
@@ -693,7 +693,7 @@
               15,
               18
             ],
-            "img_url": "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/types/generation-viii/legends-arceus/10.png"
+            "img_url": "/api/v1/assets/types/10/name_icon.png"
           },
           "primary_type_id": 10,
           "secondary_type": {
@@ -722,12 +722,12 @@
             "no_damage_from": [
               5
             ],
-            "img_url": "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/types/generation-viii/legends-arceus/3.png"
+            "img_url": "/api/v1/assets/types/3/name_icon.png"
           },
           "secondary_type_id": 3,
           "pokemon_species_id": 6,
-          "sprite_url": "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/10035.png",
-          "cry": "https://raw.githubusercontent.com/PokeAPI/cries/main/cries/pokemon/latest/10035.ogg",
+          "sprite_url": "/api/v1/assets/pokemon/10035/front_default.png",
+          "cry": "/api/v1/assets/pokemon/10035/cry.ogg",
           "weight": 1005,
           "height": 17,
           "is_default": false
@@ -763,7 +763,7 @@
               15,
               18
             ],
-            "img_url": "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/types/generation-viii/legends-arceus/10.png"
+            "img_url": "/api/v1/assets/types/10/name_icon.png"
           },
           "primary_type_id": 10,
           "secondary_type": {
@@ -792,12 +792,12 @@
             "no_damage_from": [
               5
             ],
-            "img_url": "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/types/generation-viii/legends-arceus/3.png"
+            "img_url": "/api/v1/assets/types/3/name_icon.png"
           },
           "secondary_type_id": 3,
           "pokemon_species_id": 6,
-          "sprite_url": "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/10196.png",
-          "cry": "https://raw.githubusercontent.com/PokeAPI/cries/main/cries/pokemon/latest/10196.ogg",
+          "sprite_url": "/api/v1/assets/pokemon/10196/front_default.png",
+          "cry": "/api/v1/assets/pokemon/10196/cry.ogg",
           "weight": 10000,
           "height": 280,
           "is_default": false
@@ -839,7 +839,7 @@
               11,
               15
             ],
-            "img_url": "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/types/generation-viii/legends-arceus/11.png"
+            "img_url": "/api/v1/assets/types/11/name_icon.png"
           },
           "primary_type_id": 11,
           "secondary_type": {
@@ -848,8 +848,8 @@
           },
           "secondary_type_id": null,
           "pokemon_species_id": 7,
-          "sprite_url": "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/7.png",
-          "cry": "https://raw.githubusercontent.com/PokeAPI/cries/main/cries/pokemon/latest/7.ogg",
+          "sprite_url": "/api/v1/assets/pokemon/7/front_default.png",
+          "cry": "/api/v1/assets/pokemon/7/cry.ogg",
           "weight": 90,
           "height": 5,
           "is_default": false
@@ -891,7 +891,7 @@
               11,
               15
             ],
-            "img_url": "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/types/generation-viii/legends-arceus/11.png"
+            "img_url": "/api/v1/assets/types/11/name_icon.png"
           },
           "primary_type_id": 11,
           "secondary_type": {
@@ -900,8 +900,8 @@
           },
           "secondary_type_id": null,
           "pokemon_species_id": 8,
-          "sprite_url": "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/8.png",
-          "cry": "https://raw.githubusercontent.com/PokeAPI/cries/main/cries/pokemon/latest/8.ogg",
+          "sprite_url": "/api/v1/assets/pokemon/8/front_default.png",
+          "cry": "/api/v1/assets/pokemon/8/cry.ogg",
           "weight": 225,
           "height": 10,
           "is_default": false
@@ -943,7 +943,7 @@
               11,
               15
             ],
-            "img_url": "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/types/generation-viii/legends-arceus/11.png"
+            "img_url": "/api/v1/assets/types/11/name_icon.png"
           },
           "primary_type_id": 11,
           "secondary_type": {
@@ -952,8 +952,8 @@
           },
           "secondary_type_id": null,
           "pokemon_species_id": 9,
-          "sprite_url": "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/9.png",
-          "cry": "https://raw.githubusercontent.com/PokeAPI/cries/main/cries/pokemon/latest/9.ogg",
+          "sprite_url": "/api/v1/assets/pokemon/9/front_default.png",
+          "cry": "/api/v1/assets/pokemon/9/cry.ogg",
           "weight": 855,
           "height": 16,
           "is_default": false
@@ -984,7 +984,7 @@
               11,
               15
             ],
-            "img_url": "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/types/generation-viii/legends-arceus/11.png"
+            "img_url": "/api/v1/assets/types/11/name_icon.png"
           },
           "primary_type_id": 11,
           "secondary_type": {
@@ -993,8 +993,8 @@
           },
           "secondary_type_id": null,
           "pokemon_species_id": 9,
-          "sprite_url": "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/10036.png",
-          "cry": "https://raw.githubusercontent.com/PokeAPI/cries/main/cries/pokemon/latest/10036.ogg",
+          "sprite_url": "/api/v1/assets/pokemon/10036/front_default.png",
+          "cry": "/api/v1/assets/pokemon/10036/cry.ogg",
           "weight": 1011,
           "height": 16,
           "is_default": false
@@ -1025,7 +1025,7 @@
               11,
               15
             ],
-            "img_url": "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/types/generation-viii/legends-arceus/11.png"
+            "img_url": "/api/v1/assets/types/11/name_icon.png"
           },
           "primary_type_id": 11,
           "secondary_type": {
@@ -1034,8 +1034,8 @@
           },
           "secondary_type_id": null,
           "pokemon_species_id": 9,
-          "sprite_url": "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/10197.png",
-          "cry": "https://raw.githubusercontent.com/PokeAPI/cries/main/cries/pokemon/latest/10197.ogg",
+          "sprite_url": "/api/v1/assets/pokemon/10197/front_default.png",
+          "cry": "/api/v1/assets/pokemon/10197/cry.ogg",
           "weight": 10000,
           "height": 250,
           "is_default": false
@@ -1081,7 +1081,7 @@
               5,
               12
             ],
-            "img_url": "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/types/generation-viii/legends-arceus/7.png"
+            "img_url": "/api/v1/assets/types/7/name_icon.png"
           },
           "primary_type_id": 7,
           "secondary_type": {
@@ -1090,8 +1090,8 @@
           },
           "secondary_type_id": null,
           "pokemon_species_id": 10,
-          "sprite_url": "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/10.png",
-          "cry": "https://raw.githubusercontent.com/PokeAPI/cries/main/cries/pokemon/latest/10.ogg",
+          "sprite_url": "/api/v1/assets/pokemon/10/front_default.png",
+          "cry": "/api/v1/assets/pokemon/10/cry.ogg",
           "weight": 29,
           "height": 3,
           "is_default": false
@@ -1137,7 +1137,7 @@
               5,
               12
             ],
-            "img_url": "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/types/generation-viii/legends-arceus/7.png"
+            "img_url": "/api/v1/assets/types/7/name_icon.png"
           },
           "primary_type_id": 7,
           "secondary_type": {
@@ -1146,8 +1146,8 @@
           },
           "secondary_type_id": null,
           "pokemon_species_id": 11,
-          "sprite_url": "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/11.png",
-          "cry": "https://raw.githubusercontent.com/PokeAPI/cries/main/cries/pokemon/latest/11.ogg",
+          "sprite_url": "/api/v1/assets/pokemon/11/front_default.png",
+          "cry": "/api/v1/assets/pokemon/11/cry.ogg",
           "weight": 99,
           "height": 7,
           "is_default": false
@@ -1193,7 +1193,7 @@
               5,
               12
             ],
-            "img_url": "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/types/generation-viii/legends-arceus/7.png"
+            "img_url": "/api/v1/assets/types/7/name_icon.png"
           },
           "primary_type_id": 7,
           "secondary_type": {
@@ -1222,12 +1222,12 @@
             "no_damage_from": [
               5
             ],
-            "img_url": "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/types/generation-viii/legends-arceus/3.png"
+            "img_url": "/api/v1/assets/types/3/name_icon.png"
           },
           "secondary_type_id": 3,
           "pokemon_species_id": 12,
-          "sprite_url": "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/12.png",
-          "cry": "https://raw.githubusercontent.com/PokeAPI/cries/main/cries/pokemon/latest/12.ogg",
+          "sprite_url": "/api/v1/assets/pokemon/12/front_default.png",
+          "cry": "/api/v1/assets/pokemon/12/cry.ogg",
           "weight": 320,
           "height": 11,
           "is_default": false
@@ -1262,7 +1262,7 @@
               5,
               12
             ],
-            "img_url": "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/types/generation-viii/legends-arceus/7.png"
+            "img_url": "/api/v1/assets/types/7/name_icon.png"
           },
           "primary_type_id": 7,
           "secondary_type": {
@@ -1291,12 +1291,12 @@
             "no_damage_from": [
               5
             ],
-            "img_url": "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/types/generation-viii/legends-arceus/3.png"
+            "img_url": "/api/v1/assets/types/3/name_icon.png"
           },
           "secondary_type_id": 3,
           "pokemon_species_id": 12,
-          "sprite_url": "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/10198.png",
-          "cry": "https://raw.githubusercontent.com/PokeAPI/cries/main/cries/pokemon/latest/10198.ogg",
+          "sprite_url": "/api/v1/assets/pokemon/10198/front_default.png",
+          "cry": "/api/v1/assets/pokemon/10198/cry.ogg",
           "weight": 10000,
           "height": 170,
           "is_default": false

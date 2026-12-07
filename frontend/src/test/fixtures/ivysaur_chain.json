@@ -7,7 +7,7 @@
       {
         "name": "ivysaur",
         "pokemon_species_id": 2,
-        "sprite_url": "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/2.png"
+        "sprite_url": "/api/v1/assets/pokemon/2/front_default.png"
       }
     ]
   },
@@ -37,17 +37,17 @@
           {
             "name": "venusaur",
             "pokemon_species_id": 3,
-            "sprite_url": "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/3.png"
+            "sprite_url": "/api/v1/assets/pokemon/3/front_default.png"
           },
           {
             "name": "venusaur-mega",
             "pokemon_species_id": 3,
-            "sprite_url": "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/10033.png"
+            "sprite_url": "/api/v1/assets/pokemon/10033/front_default.png"
           },
           {
             "name": "venusaur-gmax",
             "pokemon_species_id": 3,
-            "sprite_url": "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/10195.png"
+            "sprite_url": "/api/v1/assets/pokemon/10195/front_default.png"
           }
         ]
       },
@@ -79,7 +79,7 @@
         {
           "name": "bulbasaur",
           "pokemon_species_id": 1,
-          "sprite_url": "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/1.png"
+          "sprite_url": "/api/v1/assets/pokemon/1/front_default.png"
         }
       ]
     },

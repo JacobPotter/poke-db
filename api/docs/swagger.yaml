@@ -91,6 +91,8 @@ definitions:
     type: object
   models.Pokemon:
     properties:
+      artwork_url:
+        type: string
       cry:
         type: string
       height:
@@ -155,6 +157,47 @@ info:
   title: PokeDB API
   version: "1.0"
 paths:
+  /assets/{key}:
+    get:
+      description: Streams a Pokémon sprite, official artwork, cry, type icon or item
+        sprite from object storage
+      parameters:
+      - description: Asset key, e.g. pokemon/1/front_default.png
+        in: path
+        name: key
+        required: true
+        type: string
+      produces:
+      - image/png
+      - audio/ogg
+      responses:
+        "200":
+          description: OK
+          schema:
+            type: file
+        "304":
+          description: Not modified
+        "400":
+          description: Bad Request
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "404":
+          description: Not Found
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "503":
+          description: Service Unavailable
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      summary: Get static asset
+      tags:
+      - assets
   /healthz:
     get:
       consumes:

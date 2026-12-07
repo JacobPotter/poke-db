@@ -22,6 +22,66 @@ const docTemplate = `{
     "host": "{{.Host}}",
     "basePath": "{{.BasePath}}",
     "paths": {
+        "/assets/{key}": {
+            "get": {
+                "description": "Streams a Pokémon sprite, official artwork, cry, type icon or item sprite from object storage",
+                "produces": [
+                    "image/png",
+                    "audio/ogg"
+                ],
+                "tags": [
+                    "assets"
+                ],
+                "summary": "Get static asset",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Asset key, e.g. pokemon/1/front_default.png",
+                        "name": "key",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "file"
+                        }
+                    },
+                    "304": {
+                        "description": "Not modified"
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "503": {
+                        "description": "Service Unavailable",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    }
+                }
+            }
+        },
         "/healthz": {
             "get": {
                 "description": "Returns the health status of the API service",
@@ -298,6 +358,9 @@ const docTemplate = `{
         "models.Pokemon": {
             "type": "object",
             "properties": {
+                "artwork_url": {
+                    "type": "string"
+                },
                 "cry": {
                     "type": "string"
                 },
