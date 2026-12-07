@@ -12,6 +12,7 @@ PokeDB is an online Pokédex application composed of a Go REST API, a React Sing
 graph TD
     subgraph External ["External Data Provider"]
         PokeAPI["PokeAPI (pokeapi.co)"]
+        GitHubSprites["PokeAPI sprites & cries (raw.githubusercontent.com)"]
     end
 
     subgraph DataIngestion ["Data Ingestion Subsystem"]
@@ -19,11 +20,14 @@ graph TD
         RefreshBinary["refresh-db binary (api/refresh)"]
         CronJob --> RefreshBinary
         PokeAPI -->|HTTP REST / Pagination| RefreshBinary
+        GitHubSprites -->|Asset download| RefreshBinary
     end
 
     subgraph DatabaseLayer ["Database Layer"]
         Postgres[("PostgreSQL 15+ (GORM / Tables / Indexes)")]
         RefreshBinary -->|Models & Evolutions Ingestion| Postgres
+        MinIO[("MinIO bucket poke-assets")]
+        RefreshBinary -->|Mirror sprites, artwork, cries| MinIO
     end
 
     subgraph BackendAPI ["Backend API (Go 1.23 / Gin)"]
@@ -34,6 +38,7 @@ graph TD
         GinServer --> Routes
         Routes --> GormORM
         GormORM <-->|SQL Queries / Connection Pool| Postgres
+        Routes -->|GET /api/v1/assets/*| MinIO
     end
 
     subgraph Clients ["Client Layer"]
@@ -213,7 +218,8 @@ flowchart TD
     Step4 --> Step5[5. Moves & Damage Relations: refreshMoves]
     Step5 --> Step6[6. Evolution Triggers: refreshEvolutionTriggers]
     Step6 --> Step7[7. Evolution Chains & Links: refreshEvolutionChains]
-    Step7 --> Complete([Ingestion Complete])
+    Step7 --> Step8[8. Asset Mirroring: MirrorAssets]
+    Step8 --> Complete([Ingestion Complete])
 ```
 
 1. **Move Types (`refreshTypes`)**: Critical foundational dependency. If this step fails, the entire ingestion job aborts.
@@ -223,6 +229,9 @@ flowchart TD
 5. **Moves (`refreshMoves`)**: Move associations and type damage multipliers.
 6. **Evolution Triggers (`refreshEvolutionTriggers`)**: Trigger mechanisms (level-up, trade, use-item, etc.).
 7. **Evolution Chains (`refreshEvolutionChains`)**: Recursive evolution trees, branching links, and exact detail constraints.
+8. **Asset Mirroring (`MirrorAssets`)**: Copies Pokémon sprites, official artwork, cries, type icons and item sprites into the
+   MinIO `poke-assets` bucket and rewrites their URLs to `/api/v1/assets/<key>`, so browsers never contact
+   `raw.githubusercontent.com`. Existing objects are reused; `refresh-db -assets-only` runs only this step.
 
 ---
 

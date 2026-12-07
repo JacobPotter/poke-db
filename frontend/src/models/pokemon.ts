@@ -28,6 +28,8 @@ export interface PokemonVariety {
     secondary_type_id: number | null;
     pokemon_species_id: number;
     sprite_url: string;
+    /** Official artwork served from /api/v1/assets; empty when unavailable upstream. */
+    artwork_url?: string;
     cry: string;
     weight: number;
     height: number;

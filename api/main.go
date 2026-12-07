@@ -1,13 +1,17 @@
 package main
 
 import (
+	"context"
+	"errors"
 	"fmt"
 	"log"
 	"os"
+	"time"
 
 	"github.com/JacobPotter/poke-db/api/docs"
 	"github.com/JacobPotter/poke-db/api/models"
 	"github.com/JacobPotter/poke-db/api/routes"
+	"github.com/JacobPotter/poke-db/api/storage"
 	"github.com/joho/godotenv"
 	cors "github.com/rs/cors/wrapper/gin"
 	swaggerfiles "github.com/swaggo/files"
@@ -44,7 +48,7 @@ func main() {
 
 	// Resource to return the JSON data
 
-	router := routes.SetupRouter(models.DB)
+	router := routes.SetupRouter(models.DB, connectAssetStore())
 
 	router.GET("/swagger/*any", ginSwagger.WrapHandler(swaggerfiles.Handler))
 
@@ -60,4 +64,25 @@ func main() {
 	if err != nil {
 		log.Fatalf("router err: %v", err)
 	}
+}
+
+// connectAssetStore connects to MinIO and ensures the asset bucket exists.
+// Failures are logged and nil is returned so the rest of the API keeps serving;
+// asset requests then return 503 Service Unavailable.
+func connectAssetStore() storage.ObjectStore {
+	store, err := storage.NewMinioStoreFromEnv()
+	if err != nil {
+		log.Printf("asset storage disabled: %v", err)
+		return nil
+	}
+
+	ctx, cancel := context.WithTimeoutCause(context.Background(), 10*time.Second,
+		errors.New("timed out ensuring asset bucket"))
+	defer cancel()
+
+	if err := store.EnsureBucket(ctx); err != nil {
+		log.Printf("asset storage disabled: %v", err)
+		return nil
+	}
+	return store
 }

@@ -125,17 +125,19 @@ psql -h localhost -U postgres -d pokedb -f api/seed/mock-dump.sql
 ```
 
 ### 2. Live PokeAPI Ingestion (`api/refresh`)
-The standalone ingestion command (`api/cmd/refresh-db`) fetches live data directly from PokeAPI.
+The standalone ingestion command (`api/cmd/refresh-db`) fetches live data directly from PokeAPI, then mirrors
+sprites, artwork, cries and icons into MinIO (`docker compose up -d minio`) so the frontend loads them from
+`/api/v1/assets/*` instead of GitHub.
 
-- **Quick sample subset (~50 records per entity)**:
+- **Refresh test (mock PokeAPI client + in-memory store, no internet)**:
   ```bash
   cd api
-  go test -v ./refresh -run TestRefreshDBSuite
+  go test -v ./refresh -run TestMockRefreshDBSuite
   ```
-- **Full database ingestion (~1,500 Pokémon, long timeout)**:
+- **Mirror assets for a database restored from the seed dump**:
   ```bash
   cd api
-  FULL_SEED_TEST=true go test -v -timeout 30m ./refresh -run TestRefreshDBSuite
+  go run ./cmd/refresh-db -assets-only
   ```
 - **Direct CLI binary execution**:
   ```bash

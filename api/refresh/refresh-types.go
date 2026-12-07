@@ -2,8 +2,8 @@ package refresh
 
 import (
 	"fmt"
+
 	"github.com/JacobPotter/poke-db/api/models"
-	"github.com/JacobPotter/pokeapi-go"
 	"github.com/JacobPotter/pokeapi-go/structs"
 	"github.com/lib/pq"
 	"gorm.io/gorm/clause"
@@ -12,7 +12,7 @@ import (
 )
 
 func (r RefreshDB) refreshTypes() error {
-	types, err := pokeapi.Resource("type", 0, 100)
+	types, err := r.API.Resource("type", 0, 100)
 	if err != nil {
 		return fmt.Errorf("getting move types: %w", err)
 	}
@@ -23,7 +23,7 @@ func (r RefreshDB) refreshTypes() error {
 	log.Printf("Found %d types", len(types.Results))
 
 	for i, result := range types.Results {
-		clientType, err := pokeapi.Type(result.Name)
+		clientType, err := r.API.Type(result.Name)
 		if err != nil {
 			log.Printf("Error with getting type: %v", err)
 		}

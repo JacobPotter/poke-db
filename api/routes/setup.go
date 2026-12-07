@@ -1,10 +1,12 @@
 package routes
 
 import (
+	"github.com/JacobPotter/poke-db/api/routes/assetroutes"
 	"github.com/JacobPotter/poke-db/api/routes/evolutionroutes"
 	"github.com/JacobPotter/poke-db/api/routes/healthroutes"
 	"github.com/JacobPotter/poke-db/api/routes/pokemonroutes"
 	"github.com/JacobPotter/poke-db/api/routes/typeroutes"
+	"github.com/JacobPotter/poke-db/api/storage"
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
 )
@@ -12,8 +14,9 @@ import (
 // SetupRouter initializes and configures a new gin.Engine instance with default middleware.
 // It registers various routes for handling Pokemon, Evolution, Move, and Type related operations.
 // The provided db parameter is used to create instances of the corresponding handlers.
+// store serves static assets; it may be nil, in which case asset requests return 503.
 // Returns the configured gin.Engine instance.
-func SetupRouter(db *gorm.DB) *gin.Engine {
+func SetupRouter(db *gorm.DB, store storage.ObjectStore) *gin.Engine {
 
 	router := gin.Default()
 
@@ -24,6 +27,7 @@ func SetupRouter(db *gorm.DB) *gin.Engine {
 		pokemonroutes.RegisterRoutes(v1, db)
 		typeroutes.RegisterRoutes(v1, db)
 		evolutionroutes.RegisterRoutes(v1, db)
+		assetroutes.RegisterRoutes(v1, store)
 		healthroutes.RegisterRoutes(v1, db)
 	}
 	return router

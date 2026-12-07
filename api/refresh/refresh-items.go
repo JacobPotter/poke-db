@@ -4,7 +4,6 @@ import (
 	"log"
 
 	"github.com/JacobPotter/poke-db/api/models"
-	"github.com/JacobPotter/pokeapi-go"
 	"gorm.io/gorm/clause"
 )
 
@@ -18,7 +17,7 @@ func (r RefreshDB) refreshItems() {
 		count = 3000
 	}
 
-	resources, err := pokeapi.Resource("item", 0, count)
+	resources, err := r.API.Resource("item", 0, count)
 	if err != nil {
 		log.Printf("Error getting resources: %v", err)
 		return
@@ -31,7 +30,7 @@ func (r RefreshDB) refreshItems() {
 	log.Print("Processing items")
 
 	for i, result := range resources.Results {
-		clientItem, err := pokeapi.Item(result.Name)
+		clientItem, err := r.API.Item(result.Name)
 
 		if err != nil {
 			log.Printf("Error getting item: %v", err)

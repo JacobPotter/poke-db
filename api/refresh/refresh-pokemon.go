@@ -4,7 +4,6 @@ import (
 	"log"
 
 	"github.com/JacobPotter/poke-db/api/models"
-	"github.com/JacobPotter/pokeapi-go"
 	"gorm.io/gorm/clause"
 )
 
@@ -18,7 +17,7 @@ func (r RefreshDB) refreshPokemon() {
 		count = 1500
 	}
 
-	pokemonResource, err := pokeapi.Resource("pokemon-species", 0, count)
+	pokemonResource, err := r.API.Resource("pokemon-species", 0, count)
 
 	if err != nil {
 		log.Printf("Failed to get pokemon: %s", err)
@@ -31,7 +30,7 @@ func (r RefreshDB) refreshPokemon() {
 
 	for i, result := range pokemonResource.Results {
 
-		clientSpecies, err := pokeapi.PokemonSpecies(result.Name)
+		clientSpecies, err := r.API.PokemonSpecies(result.Name)
 
 		if err != nil {
 			log.Printf("Failed to get pokemon species: %s", err)
@@ -72,7 +71,7 @@ func (r RefreshDB) refreshPokemon() {
 }
 
 func (r RefreshDB) getPokemonVariety(varietyName string) (pokemon models.Pokemon) {
-	clientPokemon, err := pokeapi.Pokemon(varietyName)
+	clientPokemon, err := r.API.Pokemon(varietyName)
 	if err != nil {
 		log.Printf("Failed to get pokemon: %s\nError:%s", varietyName, err)
 		return pokemon
@@ -92,6 +91,7 @@ func (r RefreshDB) getPokemonVariety(varietyName string) (pokemon models.Pokemon
 		PrimaryTypeId: &primaryType,
 		SpriteUrl:     clientPokemon.Sprites.FrontDefault,
 		Cry:           clientPokemon.Cries.Latest,
+		ArtworkUrl:    officialArtworkURL(uint(clientPokemon.ID)),
 		Weight:        clientPokemon.Weight,
 		Height:        clientPokemon.Height,
 		IsDefault:     clientPokemon.IsDefault,

@@ -4,7 +4,6 @@ import (
 	"log"
 
 	"github.com/JacobPotter/poke-db/api/models"
-	"github.com/JacobPotter/pokeapi-go"
 	"gorm.io/gorm/clause"
 )
 
@@ -17,7 +16,7 @@ func (r RefreshDB) refreshMoves() {
 		count = 1500
 	}
 
-	resources, err := pokeapi.Resource("move", 0, count)
+	resources, err := r.API.Resource("move", 0, count)
 
 	if err != nil {
 		log.Printf("Error: %s", err)
@@ -29,7 +28,7 @@ func (r RefreshDB) refreshMoves() {
 	var moves []*models.Move
 
 	for _, result := range resources.Results {
-		clientMove, err := pokeapi.Move(result.Name)
+		clientMove, err := r.API.Move(result.Name)
 		if err != nil {
 			log.Printf("Error: %s", err)
 			continue

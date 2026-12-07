@@ -1,19 +1,29 @@
 // Command refresh-db ingests PokeAPI data into the database and exits.
 // It runs as a Kubernetes CronJob (nightly refresh) and as an Argo CD
 // PostSync hook with -if-empty (initial seed of a fresh environment).
+//
+// After ingestion it mirrors sprites, official artwork, cries, type icons and
+// item sprites into object storage (S3_* env vars) and rewrites their URLs to
+// the API asset endpoint. -assets-only runs just that mirroring step, e.g. on a
+// database loaded from a seed dump.
 package main
 
 import (
+	"context"
+	"errors"
 	"flag"
 	"log"
 	"os"
+	"time"
 
 	"github.com/JacobPotter/poke-db/api/models"
 	"github.com/JacobPotter/poke-db/api/refresh"
+	"github.com/JacobPotter/poke-db/api/storage"
 )
 
 func main() {
 	ifEmpty := flag.Bool("if-empty", false, "skip the refresh if the database is already seeded")
+	assetsOnly := flag.Bool("assets-only", false, "only mirror assets already referenced in the database into object storage")
 	flag.Parse()
 
 	// ConnectDatabase loads .env (if present) and runs the core migrations.
@@ -21,6 +31,23 @@ func main() {
 
 	if err := models.MigrateAll(models.DB); err != nil {
 		log.Fatalf("refresh-db: migrating database: %v", err)
+	}
+
+	store := connectStore()
+	r := refresh.RefreshDB{
+		DB:      models.DB,
+		Test:    os.Getenv("REFRESH_TEST_MODE") == "true",
+		API:     &refresh.RealPokeAPIClient{},
+		Store:   store,
+		Fetcher: refresh.NewHTTPAssetFetcher(),
+	}
+
+	if *assetsOnly {
+		if err := r.MirrorAssets(context.Background()); err != nil {
+			log.Fatalf("refresh-db: %v", err)
+		}
+		log.Print("refresh-db: asset mirroring completed")
+		return
 	}
 
 	if *ifEmpty {
@@ -34,10 +61,25 @@ func main() {
 		}
 	}
 
-	r := refresh.RefreshDB{DB: models.DB, Test: os.Getenv("REFRESH_TEST_MODE") == "true"}
 	if err := r.Run(); err != nil {
 		log.Fatalf("refresh-db: %v", err)
 	}
 
 	log.Print("refresh-db: completed")
+}
+
+// connectStore connects to object storage and ensures the asset bucket exists.
+// Without storage the job cannot mirror assets, so failures are fatal.
+func connectStore() storage.ObjectStore {
+	store, err := storage.NewMinioStoreFromEnv()
+	if err != nil {
+		log.Fatalf("refresh-db: %v", err)
+	}
+	ctx, cancel := context.WithTimeoutCause(context.Background(), 30*time.Second,
+		errors.New("timed out ensuring asset bucket"))
+	defer cancel()
+	if err := store.EnsureBucket(ctx); err != nil {
+		log.Fatalf("refresh-db: %v", err)
+	}
+	return store
 }

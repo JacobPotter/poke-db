@@ -14,6 +14,8 @@ root-level build tool; commands are run from `api/`, `frontend/`, or the reposit
   - **Runtime & Language**: Go 1.23+ (`go.mod` specifies Go 1.23, module `github.com/JacobPotter/poke-db/api`).
   - **Frameworks & Libraries**: Gin Web Framework (`github.com/gin-gonic/gin`), GORM (`gorm.io/gorm`, `gorm.io/driver/postgres`), Swaggo (`github.com/swaggo/gin-swagger`), Testify (`github.com/stretchr/testify`).
   - **Database**: PostgreSQL 15+ with GORM auto-migrations and seed dump support.
+  - **Object Storage**: MinIO (`github.com/minio/minio-go/v7`) bucket `poke-assets` for sprites, artwork, cries, type
+    icons and item sprites (`api/storage`), served by `GET /api/v1/assets/*`.
   - **External Ingestion**: PokeAPI ingestion in `api/refresh`, run by the standalone `api/cmd/refresh-db` binary as a
     Kubernetes CronJob (`apps/poke-db/base/refresh-db-cronjob.yaml` in `cluster-gitops`) and an Argo CD PostSync seed
     hook (`-if-empty`).
@@ -34,13 +36,16 @@ root-level build tool; commands are run from `api/`, `frontend/`, or the reposit
 ```bash
 go build -v ./...                       # Compile all backend packages
 go run main.go                          # Start API server on :8080 (base path /api/v1)
-go run ./cmd/refresh-db                 # Ingest data from PokeAPI (set REFRESH_TEST_MODE=true for small sample)
-swag init                               # Regenerate Swagger API docs (in docs/)
+go run ./cmd/refresh-db                 # Ingest data from PokeAPI + mirror assets to MinIO (REFRESH_TEST_MODE=true for small sample)
+go run ./cmd/refresh-db -assets-only    # Only mirror assets already referenced in the DB into MinIO
+swag init --parseDependency --parseInternal  # Regenerate Swagger API docs (in docs/)
 ```
 
 ### Backend Testing
 
-Tests connect to a real PostgreSQL 15+ database (nothing is mocked). `scripts/test-db.sh` manages a local test container on port 5433:
+Tests connect to a real PostgreSQL 15+ database. The refresh suite uses `MockPokeAPIClient` and `storage.MemoryStore`
+(no internet). `scripts/test-db.sh` manages local test containers: Postgres on port 5433 and MinIO on port 9002
+(the `storage` integration suite is skipped unless `S3_ENDPOINT` is set):
 
 ```bash
 # Run tests using the test-db script from repo root
@@ -53,7 +58,7 @@ cd api
 go test -v ./...                                                    # Run all backend tests
 go test -v ./controllers                                            # Run handler test suites
 go test -v ./controllers -run TestPokemonSuite/TestPokemonHandler_ListPokemon_Basic # Specific test method
-go test -v ./refresh -run TestRefreshDBSuite                        # PokeAPI refresh test (sample subset)
+go test -v ./refresh -run TestMockRefreshDBSuite                    # Refresh test (mock PokeAPI + in-memory store)
 ```
 
 ### Frontend (run from `frontend/`)
@@ -82,8 +87,8 @@ psql -h localhost -U postgres -d pokedb -f api/seed/mock-dump.sql
 ## 3. Backend Architecture & Conventions
 
 ### Startup & Router Configuration
-- `api/main.go` loads environment variables from `.env`, initializes database connection via `models.ConnectDatabase()`, builds the router with `routes.SetupRouter(models.DB)`, and registers Swagger (`/swagger/*any`) and CORS middleware.
-- `routes/setup.go` establishes the `/api/v1` route group and delegates to feature-specific route packages (`routes/pokemonroutes`, `routes/typeroutes`, `routes/evolutionroutes`).
+- `api/main.go` loads environment variables from `.env`, initializes database connection via `models.ConnectDatabase()`, connects to MinIO (`S3_*` env vars) and ensures the bucket exists, builds the router with `routes.SetupRouter(models.DB, store)`, and registers Swagger (`/swagger/*any`) and CORS middleware. If MinIO is unavailable, `store` is nil and only `/api/v1/assets/*` fails (503).
+- `routes/setup.go` establishes the `/api/v1` route group and delegates to feature-specific route packages (`routes/pokemonroutes`, `routes/typeroutes`, `routes/evolutionroutes`, `routes/assetroutes`).
 - **Constructor Injection**: Controllers in `controllers/` receive their `*gorm.DB` instance via constructor functions (e.g. `NewPokemonHandler(db)`), avoiding reliance on global state.
 
 ### Split Migration Architecture
@@ -100,6 +105,8 @@ Database migrations are split into two stages:
 5. Moves & type damage relations (`refreshMoves`)
 6. Evolution triggers (`refreshEvolutionTriggers`)
 7. Evolution chains & details (`refreshEvolutionChains`)
+8. Asset mirroring (`MirrorAssets`) — copies upstream sprites/artwork/cries/icons into MinIO and rewrites URLs to
+   `/api/v1/assets/<key>` (keys in `api/storage/keys.go`). Skipped when `RefreshDB.Store` is nil.
 
 ### Go Coding Standards (Go 1.23)
 - Use `any` instead of `interface{}`.

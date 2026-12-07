@@ -6,13 +6,12 @@ import (
 	"strings"
 
 	"github.com/JacobPotter/poke-db/api/models"
-	"github.com/JacobPotter/pokeapi-go"
 	"github.com/JacobPotter/pokeapi-go/structs"
 	"gorm.io/gorm/clause"
 )
 
 func (r RefreshDB) refreshEvolutionTriggers() {
-	resources, err := pokeapi.Resource("evolution-trigger", 0, 1500)
+	resources, err := r.API.Resource("evolution-trigger", 0, 1500)
 
 	if err != nil {
 		log.Printf("Error getting evolution triggers: %s", err)
@@ -24,7 +23,7 @@ func (r RefreshDB) refreshEvolutionTriggers() {
 	evolutionTriggers := make([]*models.EvolutionTrigger, len(resources.Results))
 
 	for i, result := range resources.Results {
-		clientTrigger, err := pokeapi.EvolutionTrigger(result.Name)
+		clientTrigger, err := r.API.EvolutionTrigger(result.Name)
 		if err != nil {
 			log.Printf("Error getting evolution trigger: %s", err)
 			continue
@@ -56,7 +55,7 @@ func (r RefreshDB) refreshEvolutionsChains() {
 		count = 1500
 	}
 
-	resources, err := pokeapi.Resource("evolution-chain", 0, count)
+	resources, err := r.API.Resource("evolution-chain", 0, count)
 
 	if err != nil {
 		log.Printf("Error getting evolution chain: %s", err)
@@ -70,7 +69,7 @@ func (r RefreshDB) refreshEvolutionsChains() {
 	for i, result := range resources.Results {
 		split := strings.Split(result.URL, "/")
 		id := fmt.Sprintf(split[len(split)-2])
-		clientChain, err := pokeapi.EvolutionChain(id)
+		clientChain, err := r.API.EvolutionChain(id)
 		if err != nil {
 			log.Printf("Error getting evolution chain: %s", err)
 		}
@@ -223,7 +222,7 @@ func (r RefreshDB) getItemFromClientDetails(clientItem interface{}) (item *model
 		tx := r.DB.Model(models.Item{}).Where("name = ?", itemResult.Name).Find(&item)
 		if tx.Error != nil {
 			log.Printf("Error getting item from db, trying api: %s", tx.Error)
-			clientItem, err := pokeapi.Item(itemResult.Name)
+			clientItem, err := r.API.Item(itemResult.Name)
 			if err != nil {
 				log.Printf("Error getting item from api: %s", err)
 			} else {
@@ -239,7 +238,7 @@ func (r RefreshDB) getItemFromClientDetails(clientItem interface{}) (item *model
 		tx := r.DB.Model(models.Item{}).Where("name = ?", itemResult["name"].(string)).Find(&item)
 		if tx.Error != nil {
 			log.Printf("Error getting item from db, trying api: %s", tx.Error)
-			clientItem, err := pokeapi.Item(itemResult["name"].(string))
+			clientItem, err := r.API.Item(itemResult["name"].(string))
 			if err != nil {
 				log.Printf("Error getting item from api: %s", err)
 			} else {
@@ -261,7 +260,7 @@ func (r RefreshDB) getEvolutionTriggerFromClientDetails(details structs.Evolutio
 
 	if tx.Error != nil {
 		log.Printf("Error getting evolution trigger: %s. Trying API", tx.Error)
-		clientTrigger, err := pokeapi.EvolutionTrigger(details.Trigger.Name)
+		clientTrigger, err := r.API.EvolutionTrigger(details.Trigger.Name)
 		if err != nil {
 			log.Printf("Error getting evolution trigger: %s", err)
 		}

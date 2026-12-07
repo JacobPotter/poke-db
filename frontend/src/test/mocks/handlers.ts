@@ -1,4 +1,4 @@
-import {http, HttpResponse, passthrough} from "msw";
+import {http, HttpResponse} from "msw";
 import {mockMoveTypeResponse} from "@/test/mocks/moveTypes.ts";
 
 import mockPokemonResponse from "@/test/fixtures/pokemon_page_1.json"
@@ -6,6 +6,12 @@ import mockEeveeResponse from '@/test/fixtures/eevee_chain.json'
 import mockEvolutionChainResponse from "@/test/fixtures/ivysaur_chain.json"
 import {EEVEE_EVOLUTIONS} from "@/constants/evolutions.ts";
 
+
+// 1x1 transparent PNG returned for every mocked image asset.
+const TRANSPARENT_PNG = Uint8Array.from(
+    atob("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII="),
+    (c) => c.charCodeAt(0),
+)
 
 export const handlers = [
     http.get("/api/v1/type", () => {
@@ -39,7 +45,11 @@ export const handlers = [
         }
 
     }),
-    http.get("https://raw.githubusercontent.com/*", () => {
-        return passthrough()
+    // Static assets (sprites, type icons, cries) are served by the API from MinIO.
+    http.get("/api/v1/assets/*", ({request}) => {
+        if (request.url.endsWith(".png")) {
+            return new HttpResponse(TRANSPARENT_PNG, {headers: {"Content-Type": "image/png"}})
+        }
+        return new HttpResponse(null, {status: 404})
     })
 ];

@@ -21,6 +21,7 @@ type Pokemon struct {
 	PokemonSpeciesId uint            `json:"pokemon_species_id,omitempty"`
 	SpriteUrl        string          `json:"sprite_url,omitempty"`
 	Cry              string          `json:"cry,omitempty"`
+	ArtworkUrl       string          `json:"artwork_url,omitempty"`
 	Weight           int             `json:"weight,omitempty"`
 	Height           int             `json:"height,omitempty"`
 	IsDefault        bool            `json:"is_default,omitempty"`

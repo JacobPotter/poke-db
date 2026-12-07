@@ -19,7 +19,7 @@ type TypeTestSuite struct {
 func (s *TypeTestSuite) SetupTest() {
 	// Setup code before each test
 	models.ConnectDatabase()
-	s.router = routes.SetupRouter(models.DB.Debug())
+	s.router = routes.SetupRouter(models.DB.Debug(), nil)
 
 }
 

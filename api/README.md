@@ -14,6 +14,8 @@ api/
 │   └── refresh-db/        # Standalone binary for PokeAPI data ingestion
 │       └── main.go
 ├── controllers/           # HTTP handlers & Testify integration test suites
+│   ├── assets.go          # GET /assets/* — streams assets from MinIO
+│   ├── assets_test.go
 │   ├── evolution.go
 │   ├── pokemon.go
 │   ├── pokemon_test.go
@@ -34,6 +36,10 @@ api/
 │   ├── setup.go
 │   └── type.go
 ├── refresh/               # PokeAPI data ingestion logic and tests
+│   ├── asset_fetcher.go   # Downloads upstream sprites / cries
+│   ├── pokeapi_client.go  # PokeAPIClient interface + live implementation
+│   ├── mock_pokeapi_client.go
+│   ├── refresh-assets.go  # Mirrors assets into object storage
 │   ├── refresh-db.go
 │   ├── refresh-evolutions.go
 │   ├── refresh-items.go
@@ -42,10 +48,12 @@ api/
 │   ├── refresh-pokemon.go
 │   └── refresh-types.go
 ├── routes/                # Gin router setup & route registration
+│   ├── assetroutes/
 │   ├── evolutionroutes/
 │   ├── pokemonroutes/
 │   ├── typeroutes/
 │   └── setup.go
+├── storage/               # ObjectStore interface, MinIO client, in-memory store, asset keys
 ├── seed/                  # Offline pre-seeded database dump
 │   └── mock-dump.sql
 ├── main.go                # API server entrypoint & Swagger annotations
@@ -66,6 +74,9 @@ DB_PASSWORD=your_password
 DB_NAME=pokedb
 PORT=8080
 # DB_PORT=5432  (optional, defaults to 5432)
+S3_ENDPOINT=localhost:9000
+S3_ACCESS_KEY=minioadmin
+S3_SECRET_KEY=minioadmin
 ```
 
 | Variable | Description | Default |
@@ -76,6 +87,16 @@ PORT=8080
 | `DB_NAME` | PostgreSQL database name | `pokedb` |
 | `DB_PORT` | PostgreSQL port | `5432` |
 | `PORT` | API server listening port | `8080` |
+| `S3_ENDPOINT` | MinIO / S3 endpoint (`host:port`, an `http://`/`https://` prefix is accepted) | `minio.minio.svc.cluster.local:9000` |
+| `S3_ACCESS_KEY` | Object storage access key | None |
+| `S3_SECRET_KEY` | Object storage secret key | None |
+| `S3_BUCKET` | Asset bucket, created on startup if missing | `poke-assets` |
+| `S3_USE_SSL` | Use TLS for the object storage connection | `false` |
+| `S3_REGION` | Bucket region (optional; discovered via `GetBucketLocation` when unset) | None |
+| `S3_PREFIX` | Prefix prepended to every object key, e.g. `previews/pr-12/` for preview environments sharing the bucket | None |
+
+`docker compose up -d minio` starts a local MinIO on `:9000` (console on `:9001`, `minioadmin`/`minioadmin`).
+If object storage is unreachable at startup the API logs the error and keeps serving; only `/api/v1/assets/*` returns `503`.
 
 ---
 
@@ -111,12 +132,17 @@ Populate tables and sequences immediately without making network calls:
 
 ### Option B: Live PokeAPI Ingestion (`api/refresh`)
 The ingestion engine fetches live records from [PokeAPI](https://pokeapi.co/) in strict dependency order:
-`Types -> Items -> Locations -> Pokemon -> Moves -> Evolution Triggers -> Evolution Chains`.
+`Types -> Items -> Locations -> Pokemon -> Moves -> Evolution Triggers -> Evolution Chains -> Assets`.
 
-- **Quick sample subset (~50 records per entity)**:
+The final **asset mirroring** step downloads every Pokémon sprite, official artwork, cry, type icon and item sprite
+still referenced by an upstream URL, stores it in MinIO and rewrites the column to `/api/v1/assets/<key>`.
+Objects already in the bucket are not downloaded again. Assets missing upstream (404) clear the column; other
+failures keep the upstream URL so the next run retries. `refresh-db` requires object storage and exits if it is unreachable.
+
+- **Refresh test against the mock PokeAPI client and an in-memory store (no internet)**:
   ```bash
   cd api
-  go test -v ./refresh -run TestRefreshDBSuite
+  go test -v ./refresh -run TestMockRefreshDBSuite
   ```
 - **Run standalone binary in sample test mode**:
   ```bash
@@ -128,10 +154,10 @@ The ingestion engine fetches live records from [PokeAPI](https://pokeapi.co/) in
   cd api
   go run ./cmd/refresh-db -if-empty
   ```
-- **Full live database seed (~1,500 Pokémon, extended timeout)**:
+- **Mirror assets only** (e.g. after restoring `seed/mock-dump.sql`, whose URLs still point upstream):
   ```bash
   cd api
-  FULL_SEED_TEST=true go test -v -timeout 30m ./refresh -run TestRefreshDBSuite
+  go run ./cmd/refresh-db -assets-only
   ```
 
 ---
@@ -150,6 +176,10 @@ go run main.go
 
 Base API route: `http://localhost:8080/api/v1`
 
+Static assets are served from `GET /api/v1/assets/<key>` with `Cache-Control: public, max-age=604800` and an `ETag`.
+Keys (see `storage/keys.go`): `pokemon/{id}/front_default.png`, `pokemon/{id}/official_artwork.png`,
+`pokemon/{id}/cry.ogg`, `types/{id}/name_icon.png`, `items/{id}/default.png`.
+
 ---
 
 ## 6. Swagger API Documentation
@@ -159,7 +189,7 @@ API endpoint annotations are maintained in `main.go` and controller files.
 To regenerate Swagger documentation:
 ```bash
 cd api
-swag init
+swag init --parseDependency --parseInternal
 ```
 
 - **Swagger UI**: `http://localhost:8080/swagger/index.html`
@@ -229,7 +259,7 @@ type ExampleTestSuite struct {
 
 func (s *ExampleTestSuite) SetupTest() {
 	models.ConnectDatabase()
-	s.router = routes.SetupRouter(models.DB)
+	s.router = routes.SetupRouter(models.DB, nil)
 }
 
 func TestExampleSuite(t *testing.T) {

@@ -4,7 +4,6 @@ import (
 	"log"
 
 	"github.com/JacobPotter/poke-db/api/models"
-	"github.com/JacobPotter/pokeapi-go"
 	"gorm.io/gorm/clause"
 )
 
@@ -18,7 +17,7 @@ func (r RefreshDB) refreshLocations() {
 		count = 100
 	}
 
-	resources, err := pokeapi.Resource("region", 0, count)
+	resources, err := r.API.Resource("region", 0, count)
 
 	if err != nil {
 		log.Printf("Error: %v", err)
@@ -29,7 +28,7 @@ func (r RefreshDB) refreshLocations() {
 	regions := make([]*models.Region, len(resources.Results))
 
 	for i, result := range resources.Results {
-		clientRegion, err := pokeapi.Region(result.Name)
+		clientRegion, err := r.API.Region(result.Name)
 
 		if err != nil {
 			log.Printf("Error: %v", err)
@@ -40,7 +39,7 @@ func (r RefreshDB) refreshLocations() {
 
 		for j, location := range clientRegion.Locations {
 
-			clientLocation, err := pokeapi.Location(location.Name)
+			clientLocation, err := r.API.Location(location.Name)
 
 			if err != nil {
 				log.Printf("Error: %v", err)
