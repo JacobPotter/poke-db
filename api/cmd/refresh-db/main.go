@@ -22,7 +22,7 @@ import (
 )
 
 func main() {
-	ifEmpty := flag.Bool("if-empty", false, "skip the refresh if the database is already seeded")
+	ifEmpty := flag.Bool("if-empty", false, "skip the refresh if the database already has move types and Pokémon species")
 	assetsOnly := flag.Bool("assets-only", false, "only mirror assets already referenced in the database into object storage")
 	flag.Parse()
 
@@ -51,14 +51,20 @@ func main() {
 	}
 
 	if *ifEmpty {
-		var count int64
-		if err := models.DB.Model(&models.MoveType{}).Count(&count).Error; err != nil {
+		// Move types are ingested first and Pokémon species later, so requiring
+		// both means a seed that stopped part-way is retried instead of skipped.
+		var types, species int64
+		if err := models.DB.Model(&models.MoveType{}).Count(&types).Error; err != nil {
 			log.Fatalf("refresh-db: checking existing data: %v", err)
 		}
-		if count > 0 {
-			log.Printf("refresh-db: already seeded (%d move types), skipping", count)
+		if err := models.DB.Model(&models.PokemonSpecies{}).Count(&species).Error; err != nil {
+			log.Fatalf("refresh-db: checking existing data: %v", err)
+		}
+		if types > 0 && species > 0 {
+			log.Printf("refresh-db: already seeded (%d move types, %d species), skipping", types, species)
 			return
 		}
+		log.Printf("refresh-db: not fully seeded (%d move types, %d species), refreshing", types, species)
 	}
 
 	if err := r.Run(); err != nil {

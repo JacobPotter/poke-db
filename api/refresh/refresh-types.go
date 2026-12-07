@@ -17,24 +17,33 @@ func (r RefreshDB) refreshTypes() error {
 		return fmt.Errorf("getting move types: %w", err)
 	}
 
-	moveTypes := make([]*models.MoveType, len(types.Results))
-	clientTypes := make([]*structs.Type, len(types.Results))
+	moveTypes := make([]*models.MoveType, 0, len(types.Results))
+	clientTypes := make([]*structs.Type, 0, len(types.Results))
 
 	log.Printf("Found %d types", len(types.Results))
 
-	for i, result := range types.Results {
+	for _, result := range types.Results {
 		clientType, err := r.API.Type(result.Name)
 		if err != nil {
 			log.Printf("Error with getting type: %v", err)
+			continue
+		}
+		if clientType.ID == 0 {
+			log.Printf("Skipping type %q: empty response", result.Name)
+			continue
 		}
 
-		clientTypes[i] = &clientType
+		clientTypes = append(clientTypes, &clientType)
 
-		moveTypes[i] = &models.MoveType{
+		moveTypes = append(moveTypes, &models.MoveType{
 			GenericId: models.GenericId(uint(clientType.ID)),
 			Name:      clientType.Name,
 			ImgUrl:    clientType.Sprites.GenerationViii.LegendsArceus.NameIcon,
-		}
+		})
+	}
+
+	if len(moveTypes) == 0 {
+		return fmt.Errorf("getting move types: none of %d could be fetched", len(types.Results))
 	}
 
 	log.Print("Creating moveTypes")

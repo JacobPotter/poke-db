@@ -67,18 +67,16 @@ The `-if-empty` flag (used by the ArgoCD PostSync hook) makes the refresh a no-o
 
 ```go
 if *ifEmpty {
-    var count int64
-    if err := models.DB.Model(&models.MoveType{}).Count(&count).Error; err != nil {
-        log.Fatalf("refresh-db: checking existing data: %v", err)
-    }
-    if count > 0 {
-        log.Printf("refresh-db: already seeded (%d move types), skipping", count)
+    var types, species int64
+    // ... count move_types and pokemon_species ...
+    if types > 0 && species > 0 {
+        log.Printf("refresh-db: already seeded (%d move types, %d species), skipping", types, species)
         return
     }
 }
 ```
 
-**Behavior**: Checks if the `move_types` table has any rows. If yes, skips the entire refresh. This makes routine ArgoCD syncs cheap — the PostSync hook runs on every sync but does nothing once seeded.
+**Behavior**: Checks that both `move_types` and `pokemon_species` have rows. If yes, skips the entire refresh; if a previous seed stopped part-way (types but no species), it runs again. This makes routine ArgoCD syncs cheap — the PostSync hook runs on every sync but does nothing once seeded.
 
 ### 4. Refresh in Kubernetes
 
@@ -208,7 +206,8 @@ This is the recommended method for local development — it's instant and doesn'
 
 - **Types failure aborts the entire run** — all other steps are best-effort.
 - **Step order matters** — types must run before any step that references them.
-- **`-if-empty` checks `move_types` table** — if rows exist, the entire refresh is skipped.
+- **`-if-empty` checks `move_types` and `pokemon_species`** — the refresh is skipped only when both have rows, so a seed that stopped part-way is retried.
+- **Failed fetches are skipped, never stored as nil/zero entries** — GORM rejects a batch containing a nil element, so one transient PokeAPI error used to drop a whole entity type (e.g. every species).
 - **Both binaries are in the API image** — `poke-api` and `refresh-db` share the same Docker image.
 - **PostgreSQL 15+ is required** — evolution details use `NULLS NOT DISTINCT` unique index.
 - **PokeAPI has no official rate limit documentation** — the full seed makes extensive sequential calls and may take 10-15 minutes.

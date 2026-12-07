@@ -20,19 +20,23 @@ func (r RefreshDB) refreshEvolutionTriggers() {
 
 	log.Printf("Found %d evolution triggers", len(resources.Results))
 
-	evolutionTriggers := make([]*models.EvolutionTrigger, len(resources.Results))
+	evolutionTriggers := make([]*models.EvolutionTrigger, 0, len(resources.Results))
 
-	for i, result := range resources.Results {
+	for _, result := range resources.Results {
 		clientTrigger, err := r.API.EvolutionTrigger(result.Name)
 		if err != nil {
 			log.Printf("Error getting evolution trigger: %s", err)
 			continue
 		}
 
-		evolutionTriggers[i] = &models.EvolutionTrigger{
+		if clientTrigger.ID == 0 {
+			log.Printf("Skipping evolution trigger %q: empty response", result.Name)
+			continue
+		}
+		evolutionTriggers = append(evolutionTriggers, &models.EvolutionTrigger{
 			ID:   uint(clientTrigger.ID),
 			Name: clientTrigger.Name,
-		}
+		})
 
 	}
 
@@ -64,14 +68,19 @@ func (r RefreshDB) refreshEvolutionsChains() {
 
 	log.Printf("Found %d evolution chains", len(resources.Results))
 
-	evolutionChains := make([]*models.EvolutionChain, len(resources.Results))
+	evolutionChains := make([]*models.EvolutionChain, 0, len(resources.Results))
 
-	for i, result := range resources.Results {
+	for _, result := range resources.Results {
 		split := strings.Split(result.URL, "/")
 		id := fmt.Sprintf(split[len(split)-2])
 		clientChain, err := r.API.EvolutionChain(id)
 		if err != nil {
 			log.Printf("Error getting evolution chain: %s", err)
+			continue
+		}
+		if clientChain.ID == 0 {
+			log.Printf("Skipping evolution chain %s: empty response", id)
+			continue
 		}
 
 		clientChainLink := clientChain.Chain
@@ -91,11 +100,15 @@ func (r RefreshDB) refreshEvolutionsChains() {
 			babyTriggerItem = nil
 		}
 
-		evolutionChains[i] = &models.EvolutionChain{
+		evolutionChains = append(evolutionChains, &models.EvolutionChain{
 			ID:              uint(clientChain.ID),
 			BabyTriggerItem: babyTriggerItem,
 			ChainLink:       chainLink,
-		}
+		})
+	}
+
+	if len(evolutionChains) == 0 {
+		return
 	}
 
 	tx := r.DB.Clauses(clause.OnConflict{UpdateAll: true}).Create(evolutionChains)

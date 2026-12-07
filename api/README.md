@@ -149,7 +149,7 @@ failures keep the upstream URL so the next run retries. `refresh-db` requires ob
   cd api
   REFRESH_TEST_MODE=true go run ./cmd/refresh-db
   ```
-- **Run standalone binary with `-if-empty` flag** (skips if data exists):
+- **Run standalone binary with `-if-empty` flag** (skips only when both move types and Pokémon species exist, so a partial seed is retried):
   ```bash
   cd api
   go run ./cmd/refresh-db -if-empty

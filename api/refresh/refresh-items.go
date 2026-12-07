@@ -23,28 +23,35 @@ func (r RefreshDB) refreshItems() {
 		return
 	}
 
-	items := make([]*models.Item, len(resources.Results))
+	items := make([]*models.Item, 0, len(resources.Results))
 
 	log.Printf("Found %v items", len(resources.Results))
 
 	log.Print("Processing items")
 
-	for i, result := range resources.Results {
+	for _, result := range resources.Results {
 		clientItem, err := r.API.Item(result.Name)
 
 		if err != nil {
 			log.Printf("Error getting item: %v", err)
 			continue
 		}
-		items[i] = &models.Item{
+		if clientItem.ID == 0 {
+			log.Printf("Skipping item %q: empty response", result.Name)
+			continue
+		}
+		items = append(items, &models.Item{
 			GenericId: models.GenericId(uint(clientItem.ID)),
 			Name:      clientItem.Name,
 			SpriteUrl: clientItem.Sprites.Default,
-		}
+		})
 
 	}
 
 	items = models.FilterDuplicates(items)
+	if len(items) == 0 {
+		return
+	}
 
 	tx := r.DB.Clauses(clause.OnConflict{
 		UpdateAll: true,

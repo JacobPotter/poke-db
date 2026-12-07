@@ -2,12 +2,19 @@ package refresh
 
 import (
 	"context"
+	"errors"
+	"fmt"
+	"os"
+	"strings"
 	"sync"
 	"testing"
 
 	"github.com/JacobPotter/poke-db/api/models"
 	"github.com/JacobPotter/poke-db/api/storage"
+	"github.com/JacobPotter/pokeapi-go/structs"
 	"github.com/stretchr/testify/suite"
+	"gorm.io/driver/postgres"
+	"gorm.io/gorm"
 )
 
 // fakeAssetFetcher serves a fixed body for every URL except those in missing,
@@ -165,4 +172,117 @@ func (s *MockRefreshDbTestSuite) resetMockPokemonAssets() {
 			"artwork_url": nil,
 		}).Error)
 	}
+}
+
+// failingPokeAPIClient wraps MockPokeAPIClient and fails selected lookups,
+// simulating transient PokeAPI errors during a refresh.
+type failingPokeAPIClient struct {
+	*MockPokeAPIClient
+	fail map[string]bool // "<kind>:<name>", e.g. "species:ivysaur"
+}
+
+var errFetch = errors.New("simulated PokeAPI failure")
+
+func (f failingPokeAPIClient) PokemonSpecies(name string) (structs.PokemonSpecies, error) {
+	if f.fail["species:"+name] {
+		return structs.PokemonSpecies{}, errFetch
+	}
+	return f.MockPokeAPIClient.PokemonSpecies(name)
+}
+
+func (f failingPokeAPIClient) Pokemon(name string) (structs.Pokemon, error) {
+	if f.fail["pokemon:"+name] {
+		return structs.Pokemon{}, errFetch
+	}
+	return f.MockPokeAPIClient.Pokemon(name)
+}
+
+func (f failingPokeAPIClient) Item(name string) (structs.Item, error) {
+	if f.fail["item:"+name] {
+		return structs.Item{}, errFetch
+	}
+	return f.MockPokeAPIClient.Item(name)
+}
+
+func (f failingPokeAPIClient) Location(name string) (structs.Location, error) {
+	if f.fail["location:"+name] {
+		return structs.Location{}, errFetch
+	}
+	return f.MockPokeAPIClient.Location(name)
+}
+
+func (f failingPokeAPIClient) Type(name string) (structs.Type, error) {
+	if f.fail["type:"+name] {
+		return structs.Type{}, errFetch
+	}
+	return f.MockPokeAPIClient.Type(name)
+}
+
+// TestRefreshDb_SkipsFailedFetches checks that one failed fetch skips only that
+// record. Previously it left a nil (or zero-value) entry in the batch, and GORM
+// rejected the whole insert: a single PokeAPI error dropped every species.
+//
+// It runs against a fresh, throwaway database so the expected counts are exact
+// and the shared test database is untouched. Asset mirroring is skipped (Store is nil).
+func (s *MockRefreshDbTestSuite) TestRefreshDb_SkipsFailedFetches() {
+	db := s.isolatedDB()
+
+	r := RefreshDB{
+		DB:   db,
+		Test: true,
+		API: failingPokeAPIClient{MockPokeAPIClient: NewMockPokeAPIClient(), fail: map[string]bool{
+			"species:ivysaur":        true, // whole species fails
+			"pokemon:venusaur":       true, // species ok, its only variety fails
+			"item:thunder-stone":     true,
+			"location:viridian-city": true,
+			"type:poison":            true, // bulbasaur's secondary type is missing
+		}},
+	}
+	s.Require().NoError(r.Run())
+
+	names := func(model any) []string {
+		var out []string
+		s.Require().NoError(db.Model(model).Order("name").Pluck("name", &out).Error)
+		return out
+	}
+
+	s.Equal([]string{"bulbasaur", "charmander", "venusaur"}, names(&models.PokemonSpecies{}),
+		"only the failed species should be missing")
+	s.Equal([]string{"bulbasaur", "charmander"}, names(&models.Pokemon{}),
+		"failed varieties must be skipped, not stored as empty rows")
+	s.Equal([]string{"fire-stone"}, names(&models.Item{}))
+	s.Equal([]string{"celadon-city"}, names(&models.Location{}))
+	s.Equal([]string{"fire", "grass"}, names(&models.MoveType{}))
+
+	var bulbasaur models.Pokemon
+	s.Require().NoError(db.First(&bulbasaur, 1).Error)
+	s.Require().NotNil(bulbasaur.PrimaryTypeId)
+	s.Nil(bulbasaur.SecondaryTypeId, "a missing type should be stored as NULL, not 0")
+}
+
+// isolatedDB creates an empty, fully migrated database next to the test
+// database (<DB_NAME>_refresh_isolated) and drops it when the test ends.
+func (s *MockRefreshDbTestSuite) isolatedDB() *gorm.DB {
+	name := os.Getenv("DB_NAME") + "_refresh_isolated"
+	quoted := `"` + strings.ReplaceAll(name, `"`, `""`) + `"`
+	s.Require().NoError(models.DB.Exec("DROP DATABASE IF EXISTS " + quoted).Error)
+	s.Require().NoError(models.DB.Exec("CREATE DATABASE " + quoted).Error)
+
+	port := os.Getenv("DB_PORT")
+	if port == "" {
+		port = "5432"
+	}
+	dsn := fmt.Sprintf("host=%s user=%s password=%s dbname=%s port=%s sslmode=disable TimeZone=UTC",
+		os.Getenv("DB_HOST"), os.Getenv("DB_USER"), os.Getenv("DB_PASSWORD"), name, port)
+	db, err := gorm.Open(postgres.Open(dsn), &gorm.Config{})
+	s.Require().NoError(err)
+	s.Require().NoError(models.MigrateAll(db))
+
+	s.T().Cleanup(func() {
+		if sqlDB, err := db.DB(); err == nil {
+			_ = sqlDB.Close()
+		}
+		_ = models.DB.Exec("DROP DATABASE IF EXISTS " + quoted + " WITH (FORCE)").Error
+	})
+	return db
 }
