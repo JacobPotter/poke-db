@@ -43,15 +43,15 @@ func ConnectDatabase() {
 		log.Fatalf("failed to connect database: %v", err.Error())
 	}
 
-	if err = database.AutoMigrate(coreModels()...); err != nil {
+	if err = MigrateCore(database); err != nil {
 		log.Fatalf("Failed to migrate database: %v", err.Error())
 	}
 
 	DB = database
 }
 
-func coreModels() []interface{} {
-	return []interface{}{
+func coreModels() []any {
+	return []any{
 		&PokemonSpecies{},
 		&Pokemon{},
 		&MoveType{},
@@ -63,13 +63,48 @@ func coreModels() []interface{} {
 	}
 }
 
+// migrationLockKey identifies the Postgres advisory lock that serializes
+// schema migrations ("pokedb" in ASCII).
+const migrationLockKey int64 = 0x706f6b656462
+
+// MigrateCore creates or updates the core tables the API needs.
+// It is safe to run concurrently with other migrations (see withMigrationLock).
+func MigrateCore(db *gorm.DB) error {
+	return withMigrationLock(db, func(conn *gorm.DB) error {
+		return conn.AutoMigrate(coreModels()...)
+	})
+}
+
 // MigrateAll creates or updates all tables, including the evolution tables
 // populated by the refresh job.
 // Requires PostgreSQL 15+ (EvolutionDetails uses a NULLS NOT DISTINCT unique index).
+// It is safe to run concurrently with other migrations (see withMigrationLock).
 func MigrateAll(db *gorm.DB) error {
-	return db.AutoMigrate(append(coreModels(),
-		&EvolutionChain{},
-		&EvolutionChainLink{},
-		&EvolutionDetails{},
-	)...)
+	return withMigrationLock(db, func(conn *gorm.DB) error {
+		return conn.AutoMigrate(append(coreModels(),
+			&EvolutionChain{},
+			&EvolutionChainLink{},
+			&EvolutionDetails{},
+		)...)
+	})
+}
+
+// withMigrationLock runs fn while holding a session-level Postgres advisory
+// lock, so processes migrating the same database (the API, API replicas,
+// refresh-db) take turns instead of racing. Concurrent CREATE TABLEs on a fresh
+// database otherwise fail with duplicate key errors on pg_type/pg_class.
+// The lock and fn share one pinned connection; Postgres releases the lock if
+// that connection drops.
+func withMigrationLock(db *gorm.DB, fn func(conn *gorm.DB) error) error {
+	return db.Connection(func(conn *gorm.DB) error {
+		if err := conn.Exec("SELECT pg_advisory_lock(?)", migrationLockKey).Error; err != nil {
+			return fmt.Errorf("acquiring migration lock: %w", err)
+		}
+		defer func() {
+			if err := conn.Exec("SELECT pg_advisory_unlock(?)", migrationLockKey).Error; err != nil {
+				log.Printf("releasing migration lock: %v", err)
+			}
+		}()
+		return fn(conn)
+	})
 }
