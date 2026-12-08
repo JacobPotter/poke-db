@@ -10,6 +10,10 @@ import (
 )
 
 func TestMiddlewareRecordsTemplatedRouteAndMetricsEndpoint(t *testing.T) {
+	requestsTotal.Reset()
+	requestDuration.Reset()
+	requestsInFlight.Reset()
+
 	gin.SetMode(gin.TestMode)
 	router := gin.New()
 	router.Use(Middleware())
