@@ -17,7 +17,7 @@ api/
 ├── controllers/           # HTTP handlers & Testify integration test suites
 │   ├── assets.go          # GET /assets/* — streams assets from MinIO
 │   ├── assets_test.go
-│   ├── cache.go           # serveCached: cache-aside helper, X-Cache header
+│   ├── cache.go           # serveCached: cache-aside helper (singleflight), X-Cache header
 │   ├── cache_test.go
 │   ├── evolution.go
 │   ├── pokemon.go
@@ -207,6 +207,14 @@ Redis, no database query) or `X-Cache: MISS` (read from Postgres, then cached if
 | `GET /api/v1/type` | `poke:types:matrix` (default page; other pages `poke:types:matrix:{page}:{pageSize}`) | 7d |
 | `GET /api/v1/evolution/:id` | `poke:evolution:{id}` | 24h |
 | `GET /api/v1/evolution/chain/:id` | `poke:evolution:chain:{id}` | 24h |
+
+**Stampede protection:** concurrent misses on the same key are coalesced with `golang.org/x/sync/singleflight`
+(`controllers/cache.go`), so when a hot key expires only one request queries Postgres and the rest share its result.
+`go test -run '^$' -bench ServeCachedStampede ./controllers` reports `loads/op` (expected `1`) for 100 concurrent
+requests on an expired key.
+
+**Invalidation:** `cache.Invalidator` (`cache/invalidation.go`) provides `InvalidatePokemon(ctx, id)` (one species
+key) and `InvalidateAll(ctx)` (every `poke:*` key). `refresh-db` calls `InvalidateAll` after each successful run.
 
 ---
 

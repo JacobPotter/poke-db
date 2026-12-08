@@ -8,6 +8,7 @@ import (
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 	"net/http"
+	"strconv"
 )
 
 // @BasePath /api/v1
@@ -95,7 +96,13 @@ func NewPokemonHandler(db *gorm.DB, c cache.Cache) *PokemonHandler {
 // @Router /pokemon/{id} [get]
 func (h *PokemonHandler) GetPokemon(c *gin.Context) {
 	id := c.Param("id")
-	serveCached(c, h.cache, cache.SpeciesKey(id), cache.SpeciesTTL, func() (int, any) {
+	key := id
+	if n, err := strconv.Atoi(id); err == nil {
+		// Canonical key, so /pokemon/025 and /pokemon/25 share one entry and
+		// cache.Invalidator.InvalidatePokemon(25) removes it.
+		key = strconv.Itoa(n)
+	}
+	serveCached(c, h.cache, cache.SpeciesKey(key), cache.SpeciesTTL, func() (int, any) {
 		var pokemon models.PokemonSpecies
 		if err := h.db.First(&pokemon, id).Error; err != nil {
 			return http.StatusNotFound, gin.H{"error": "Pokemon not found"}

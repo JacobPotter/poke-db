@@ -128,6 +128,17 @@ func (r *RedisCache) Set(ctx context.Context, key string, val []byte, ttl time.D
 	return nil
 }
 
+// Delete unlinks the given keys.
+func (r *RedisCache) Delete(ctx context.Context, keys ...string) error {
+	if len(keys) == 0 {
+		return nil
+	}
+	if err := r.client.Unlink(ctx, keys...).Err(); err != nil {
+		return fmt.Errorf("cache: unlink %q: %w", keys, err)
+	}
+	return nil
+}
+
 // DeletePrefix scans for keys under prefix and unlinks them in batches. SCAN
 // does not block the server the way KEYS does.
 func (r *RedisCache) DeletePrefix(ctx context.Context, prefix string) error {

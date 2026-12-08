@@ -73,7 +73,7 @@ func (r RefreshDB) FlushCache(ctx context.Context) error {
 	}
 	ctx, cancel := context.WithTimeoutCause(ctx, cacheFlushTimeout, errors.New("timed out flushing cache"))
 	defer cancel()
-	if err := r.Cache.DeletePrefix(ctx, cache.Prefix); err != nil {
+	if err := (cache.Invalidator{Cache: r.Cache}).InvalidateAll(ctx); err != nil {
 		return fmt.Errorf("refresh: flushing cache: %w", err)
 	}
 	log.Printf("refresh: flushed cached responses under %q", cache.Prefix)
