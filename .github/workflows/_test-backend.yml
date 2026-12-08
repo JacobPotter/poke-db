@@ -39,6 +39,9 @@ jobs:
       - name: Build
         run: go build -v -buildvcs=false ./...
 
+      - name: Test Models
+        run: go test -v ./models/...
+
       - name: Test Refresh Job
         run: go test -v ./refresh/...
 
