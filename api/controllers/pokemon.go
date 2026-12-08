@@ -2,6 +2,7 @@ package controllers
 
 import (
 	"fmt"
+	"github.com/JacobPotter/poke-db/api/cache"
 	"github.com/JacobPotter/poke-db/api/models"
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
@@ -13,7 +14,8 @@ import (
 
 // PokemonHandler represents a handler for Pokemon-related operations.
 type PokemonHandler struct {
-	db *gorm.DB
+	db    *gorm.DB
+	cache cache.Cache
 }
 
 // NewPokemonHandler creates a new PokemonHandler instance with the provided *gorm.DB as the database connection.
@@ -21,17 +23,19 @@ type PokemonHandler struct {
 // The returned PokemonHandler instance can be used to handle Pokemon-related operations like creating, retrieving, updating, and deleting Pokemon.
 // The *gorm.DB parameter is used to establish a connection with the database and perform database operations.
 // It should be a valid pointer to a *gorm.DB object.
+// c caches GET /pokemon/:id responses; it may be nil to disable caching.
 // Example usage:
 //
-//	handler := NewPokemonHandler(db)
+//	handler := NewPokemonHandler(db, c)
 //	router.POST("/pokemon", handler.CreatePokemon)
 //	router.GET("/pokemon/:id", handler.GetPokemon)
 //	router.GET("/pokemon", handler.ListPokemon)
 //	router.PUT("/pokemon/:id", handler.UpdatePokemon)
 //	router.DELETE("/pokemon/:id", handler.DeletePokemon)
-func NewPokemonHandler(db *gorm.DB) *PokemonHandler {
+func NewPokemonHandler(db *gorm.DB, c cache.Cache) *PokemonHandler {
 	return &PokemonHandler{
-		db: db,
+		db:    db,
+		cache: c,
 	}
 }
 
@@ -70,6 +74,7 @@ func NewPokemonHandler(db *gorm.DB) *PokemonHandler {
 // It first retrieves the Pokemon from the database using the provided GenericId.
 // If the Pokemon is not found, it returns a 404 Not Found response.
 // If the Pokemon is found, it returns a 200 OK response with the Pokemon data.
+// Responses are cached under poke:species:{id} for 24h (X-Cache: HIT or MISS).
 //
 // @Summary Get Pokemon
 //
@@ -85,15 +90,18 @@ func NewPokemonHandler(db *gorm.DB) *PokemonHandler {
 //
 // @Success 200 {object} models.Pokemon
 //
+// @Header 200 {string} X-Cache "HIT or MISS"
+//
 // @Router /pokemon/{id} [get]
 func (h *PokemonHandler) GetPokemon(c *gin.Context) {
 	id := c.Param("id")
-	var pokemon models.PokemonSpecies
-	if err := h.db.First(&pokemon, id).Error; err != nil {
-		c.JSON(http.StatusNotFound, gin.H{"error": "Pokemon not found"})
-		return
-	}
-	c.JSON(http.StatusOK, pokemon)
+	serveCached(c, h.cache, cache.SpeciesKey(id), cache.SpeciesTTL, func() (int, any) {
+		var pokemon models.PokemonSpecies
+		if err := h.db.First(&pokemon, id).Error; err != nil {
+			return http.StatusNotFound, gin.H{"error": "Pokemon not found"}
+		}
+		return http.StatusOK, pokemon
+	})
 }
 
 // ListPokemon fetches all Pokemon from the database and returns them as JSON data in the HTTP response.

@@ -33,7 +33,7 @@ func TestHealthHandler_Unit(t *testing.T) {
 
 func TestHealthRoutes(t *testing.T) {
 	gin.SetMode(gin.TestMode)
-	router := routes.SetupRouter(nil, nil)
+	router := routes.SetupRouter(nil, nil, nil)
 
 	t.Run("GET /healthz", func(t *testing.T) {
 		w := httptest.NewRecorder()

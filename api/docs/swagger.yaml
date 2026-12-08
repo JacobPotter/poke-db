@@ -1,9 +1,122 @@
 basePath: /api/v1
 definitions:
+  models.EvolutionChain:
+    properties:
+      babyTriggerItem:
+        $ref: '#/definitions/models.Item'
+      babyTriggerItemId:
+        type: integer
+      chainLink:
+        $ref: '#/definitions/models.EvolutionChainLink'
+      chainLinkId:
+        type: integer
+      id:
+        type: integer
+    type: object
+  models.EvolutionChainLink:
+    properties:
+      evolutionDetails:
+        items:
+          $ref: '#/definitions/models.EvolutionDetails'
+        type: array
+      evolvesFrom:
+        $ref: '#/definitions/models.EvolutionChainLink'
+      evolvesFromId:
+        type: integer
+      evolvesTo:
+        items:
+          $ref: '#/definitions/models.EvolutionChainLink'
+        type: array
+      id:
+        type: integer
+      isBaby:
+        type: boolean
+      pokemonSpecies:
+        $ref: '#/definitions/models.PokemonSpecies'
+      pokemonSpeciesId:
+        type: integer
+    type: object
+  models.EvolutionDetails:
+    properties:
+      chainLinkId:
+        type: integer
+      genderId:
+        type: integer
+      heldItem:
+        $ref: '#/definitions/models.Item'
+      heldItemId:
+        type: integer
+      id:
+        type: integer
+      item:
+        $ref: '#/definitions/models.Item'
+      itemId:
+        type: integer
+      knownMove:
+        $ref: '#/definitions/models.Move'
+      knownMoveId:
+        type: integer
+      knownMoveType:
+        $ref: '#/definitions/models.MoveType'
+      knownMoveTypeId:
+        type: integer
+      location:
+        $ref: '#/definitions/models.Location'
+      locationId:
+        type: integer
+      minAffection:
+        type: integer
+      minBeauty:
+        type: integer
+      minHappiness:
+        type: integer
+      minLevel:
+        type: integer
+      needsOverworldRain:
+        type: boolean
+      partySpecies:
+        $ref: '#/definitions/models.PokemonSpecies'
+      partySpeciesId:
+        type: integer
+      partyType:
+        $ref: '#/definitions/models.MoveType'
+      partyTypeId:
+        type: integer
+      relativePhysicalStats:
+        type: integer
+      timeOfDay:
+        type: string
+      tradeSpecies:
+        $ref: '#/definitions/models.PokemonSpecies'
+      tradeSpeciesId:
+        type: integer
+      trigger:
+        $ref: '#/definitions/models.EvolutionTrigger'
+      triggerId:
+        type: integer
+      turnUpsideDown:
+        type: boolean
+    type: object
+  models.EvolutionTrigger:
+    properties:
+      id:
+        type: integer
+      name:
+        type: string
+    type: object
   models.HealthResponse:
     properties:
       status:
         example: ok
+        type: string
+    type: object
+  models.Item:
+    properties:
+      id:
+        type: integer
+      name:
+        type: string
+      spriteUrl:
         type: string
     type: object
   models.ListPokemonParams:
@@ -30,6 +143,17 @@ definitions:
       prevPage:
         type: string
       total:
+        type: integer
+    type: object
+  models.Location:
+    properties:
+      id:
+        type: integer
+      name:
+        type: string
+      region:
+        $ref: '#/definitions/models.Region'
+      region_id:
         type: integer
     type: object
   models.Move:
@@ -145,6 +269,17 @@ definitions:
           $ref: '#/definitions/models.Pokemon'
         type: array
     type: object
+  models.Region:
+    properties:
+      id:
+        type: integer
+      locations:
+        items:
+          $ref: '#/definitions/models.Location'
+        type: array
+      name:
+        type: string
+    type: object
 host: localhost:8080
 info:
   contact:
@@ -198,6 +333,52 @@ paths:
       summary: Get static asset
       tags:
       - assets
+  /evolution/{id}:
+    get:
+      description: Get evolution chain by id
+      parameters:
+      - description: Evolution chain id
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          headers:
+            X-Cache:
+              description: HIT or MISS
+              type: string
+          schema:
+            $ref: '#/definitions/models.EvolutionChain'
+      summary: Get evolution chain
+      tags:
+      - evolution
+  /evolution/chain/{id}:
+    get:
+      description: Get evolution chain link by id
+      parameters:
+      - description: Evolution chain link id
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          headers:
+            X-Cache:
+              description: HIT or MISS
+              type: string
+          schema:
+            $ref: '#/definitions/models.EvolutionChainLink'
+      summary: Get evolution chain link
+      tags:
+      - evolution
   /healthz:
     get:
       consumes:
@@ -244,6 +425,10 @@ paths:
       responses:
         "200":
           description: OK
+          headers:
+            X-Cache:
+              description: HIT or MISS
+              type: string
           schema:
             $ref: '#/definitions/models.Pokemon'
       summary: Get Pokemon
@@ -259,6 +444,10 @@ paths:
       responses:
         "200":
           description: OK
+          headers:
+            X-Cache:
+              description: HIT or MISS
+              type: string
           schema:
             items:
               $ref: '#/definitions/models.MoveType'

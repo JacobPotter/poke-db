@@ -8,6 +8,7 @@ import (
 	"os"
 	"time"
 
+	"github.com/JacobPotter/poke-db/api/cache"
 	"github.com/JacobPotter/poke-db/api/docs"
 	"github.com/JacobPotter/poke-db/api/models"
 	"github.com/JacobPotter/poke-db/api/routes"
@@ -48,7 +49,7 @@ func main() {
 
 	// Resource to return the JSON data
 
-	router := routes.SetupRouter(models.DB, connectAssetStore())
+	router := routes.SetupRouter(models.DB, connectAssetStore(), connectCache())
 
 	router.GET("/swagger/*any", ginSwagger.WrapHandler(swaggerfiles.Handler))
 
@@ -85,4 +86,29 @@ func connectAssetStore() storage.ObjectStore {
 		return nil
 	}
 	return store
+}
+
+// connectCache connects to Redis (REDIS_* env vars) for cache-aside reads.
+// When REDIS_ADDR is unset it returns nil and the API reads straight from the
+// database. If Redis is unreachable at startup the client is kept anyway: it
+// reconnects on its own, and until then every request falls back to the database.
+func connectCache() cache.Cache {
+	c, err := cache.NewRedisCacheFromEnv()
+	if err != nil {
+		log.Printf("response cache disabled: %v", err)
+		return nil
+	}
+	if c == nil {
+		log.Print("response cache disabled: REDIS_ADDR not set")
+		return nil
+	}
+
+	ctx, cancel := context.WithTimeoutCause(context.Background(), 5*time.Second,
+		errors.New("timed out connecting to redis"))
+	defer cancel()
+
+	if err := c.Ping(ctx); err != nil {
+		log.Printf("response cache unavailable, serving from the database until redis is reachable: %v", err)
+	}
+	return c
 }

@@ -2,6 +2,9 @@
 // It runs as a Kubernetes CronJob (nightly refresh) and as an Argo CD
 // PostSync hook with -if-empty (initial seed of a fresh environment).
 //
+// After a successful run it flushes the API's Redis response cache (REDIS_*
+// env vars; skipped when REDIS_ADDR is unset).
+//
 // After ingestion it mirrors sprites, official artwork, cries, type icons and
 // item sprites into object storage (S3_* env vars) and rewrites their URLs to
 // the API asset endpoint. -assets-only runs just that mirroring step, e.g. on a
@@ -16,6 +19,7 @@ import (
 	"os"
 	"time"
 
+	"github.com/JacobPotter/poke-db/api/cache"
 	"github.com/JacobPotter/poke-db/api/models"
 	"github.com/JacobPotter/poke-db/api/refresh"
 	"github.com/JacobPotter/poke-db/api/storage"
@@ -40,10 +44,15 @@ func main() {
 		API:     &refresh.RealPokeAPIClient{},
 		Store:   store,
 		Fetcher: refresh.NewHTTPAssetFetcher(),
+		Cache:   connectCache(),
 	}
 
 	if *assetsOnly {
 		if err := r.MirrorAssets(context.Background()); err != nil {
+			log.Fatalf("refresh-db: %v", err)
+		}
+		// Asset URLs were rewritten, so cached responses are stale.
+		if err := r.FlushCache(context.Background()); err != nil {
 			log.Fatalf("refresh-db: %v", err)
 		}
 		log.Print("refresh-db: asset mirroring completed")
@@ -88,4 +97,27 @@ func connectStore() storage.ObjectStore {
 		log.Fatalf("refresh-db: %v", err)
 	}
 	return store
+}
+
+// connectCache connects to the API's Redis response cache so it can be flushed
+// after the refresh. It returns nil (no flush) when REDIS_ADDR is unset. An
+// unreachable Redis only warns here, since the client reconnects; if the flush
+// at the end of the run still fails, the job fails, because the API would
+// otherwise serve stale data for up to the cache TTL.
+func connectCache() cache.Cache {
+	c, err := cache.NewRedisCacheFromEnv()
+	if err != nil {
+		log.Fatalf("refresh-db: %v", err)
+	}
+	if c == nil {
+		log.Print("refresh-db: REDIS_ADDR not set, cached responses will not be flushed")
+		return nil
+	}
+	ctx, cancel := context.WithTimeoutCause(context.Background(), 30*time.Second,
+		errors.New("timed out connecting to redis"))
+	defer cancel()
+	if err := c.Ping(ctx); err != nil {
+		log.Printf("refresh-db: warning: %v", err)
+	}
+	return c
 }

@@ -82,6 +82,76 @@ const docTemplate = `{
                 }
             }
         },
+        "/evolution/chain/{id}": {
+            "get": {
+                "description": "Get evolution chain link by id",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "evolution"
+                ],
+                "summary": "Get evolution chain link",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "Evolution chain link id",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/models.EvolutionChainLink"
+                        },
+                        "headers": {
+                            "X-Cache": {
+                                "type": "string",
+                                "description": "HIT or MISS"
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/evolution/{id}": {
+            "get": {
+                "description": "Get evolution chain by id",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "evolution"
+                ],
+                "summary": "Get evolution chain",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "Evolution chain id",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/models.EvolutionChain"
+                        },
+                        "headers": {
+                            "X-Cache": {
+                                "type": "string",
+                                "description": "HIT or MISS"
+                            }
+                        }
+                    }
+                }
+            }
+        },
         "/healthz": {
             "get": {
                 "description": "Returns the health status of the API service",
@@ -155,6 +225,12 @@ const docTemplate = `{
                         "description": "OK",
                         "schema": {
                             "$ref": "#/definitions/models.Pokemon"
+                        },
+                        "headers": {
+                            "X-Cache": {
+                                "type": "string",
+                                "description": "HIT or MISS"
+                            }
                         }
                     }
                 }
@@ -180,6 +256,12 @@ const docTemplate = `{
                             "type": "array",
                             "items": {
                                 "$ref": "#/definitions/models.MoveType"
+                            }
+                        },
+                        "headers": {
+                            "X-Cache": {
+                                "type": "string",
+                                "description": "HIT or MISS"
                             }
                         }
                     }
@@ -220,12 +302,184 @@ const docTemplate = `{
         }
     },
     "definitions": {
+        "models.EvolutionChain": {
+            "type": "object",
+            "properties": {
+                "babyTriggerItem": {
+                    "$ref": "#/definitions/models.Item"
+                },
+                "babyTriggerItemId": {
+                    "type": "integer"
+                },
+                "chainLink": {
+                    "$ref": "#/definitions/models.EvolutionChainLink"
+                },
+                "chainLinkId": {
+                    "type": "integer"
+                },
+                "id": {
+                    "type": "integer"
+                }
+            }
+        },
+        "models.EvolutionChainLink": {
+            "type": "object",
+            "properties": {
+                "evolutionDetails": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/models.EvolutionDetails"
+                    }
+                },
+                "evolvesFrom": {
+                    "$ref": "#/definitions/models.EvolutionChainLink"
+                },
+                "evolvesFromId": {
+                    "type": "integer"
+                },
+                "evolvesTo": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/models.EvolutionChainLink"
+                    }
+                },
+                "id": {
+                    "type": "integer"
+                },
+                "isBaby": {
+                    "type": "boolean"
+                },
+                "pokemonSpecies": {
+                    "$ref": "#/definitions/models.PokemonSpecies"
+                },
+                "pokemonSpeciesId": {
+                    "type": "integer"
+                }
+            }
+        },
+        "models.EvolutionDetails": {
+            "type": "object",
+            "properties": {
+                "chainLinkId": {
+                    "type": "integer"
+                },
+                "genderId": {
+                    "type": "integer"
+                },
+                "heldItem": {
+                    "$ref": "#/definitions/models.Item"
+                },
+                "heldItemId": {
+                    "type": "integer"
+                },
+                "id": {
+                    "type": "integer"
+                },
+                "item": {
+                    "$ref": "#/definitions/models.Item"
+                },
+                "itemId": {
+                    "type": "integer"
+                },
+                "knownMove": {
+                    "$ref": "#/definitions/models.Move"
+                },
+                "knownMoveId": {
+                    "type": "integer"
+                },
+                "knownMoveType": {
+                    "$ref": "#/definitions/models.MoveType"
+                },
+                "knownMoveTypeId": {
+                    "type": "integer"
+                },
+                "location": {
+                    "$ref": "#/definitions/models.Location"
+                },
+                "locationId": {
+                    "type": "integer"
+                },
+                "minAffection": {
+                    "type": "integer"
+                },
+                "minBeauty": {
+                    "type": "integer"
+                },
+                "minHappiness": {
+                    "type": "integer"
+                },
+                "minLevel": {
+                    "type": "integer"
+                },
+                "needsOverworldRain": {
+                    "type": "boolean"
+                },
+                "partySpecies": {
+                    "$ref": "#/definitions/models.PokemonSpecies"
+                },
+                "partySpeciesId": {
+                    "type": "integer"
+                },
+                "partyType": {
+                    "$ref": "#/definitions/models.MoveType"
+                },
+                "partyTypeId": {
+                    "type": "integer"
+                },
+                "relativePhysicalStats": {
+                    "type": "integer"
+                },
+                "timeOfDay": {
+                    "type": "string"
+                },
+                "tradeSpecies": {
+                    "$ref": "#/definitions/models.PokemonSpecies"
+                },
+                "tradeSpeciesId": {
+                    "type": "integer"
+                },
+                "trigger": {
+                    "$ref": "#/definitions/models.EvolutionTrigger"
+                },
+                "triggerId": {
+                    "type": "integer"
+                },
+                "turnUpsideDown": {
+                    "type": "boolean"
+                }
+            }
+        },
+        "models.EvolutionTrigger": {
+            "type": "object",
+            "properties": {
+                "id": {
+                    "type": "integer"
+                },
+                "name": {
+                    "type": "string"
+                }
+            }
+        },
         "models.HealthResponse": {
             "type": "object",
             "properties": {
                 "status": {
                     "type": "string",
                     "example": "ok"
+                }
+            }
+        },
+        "models.Item": {
+            "type": "object",
+            "properties": {
+                "id": {
+                    "type": "integer"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "spriteUrl": {
+                    "type": "string"
                 }
             }
         },
@@ -265,6 +519,23 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "total": {
+                    "type": "integer"
+                }
+            }
+        },
+        "models.Location": {
+            "type": "object",
+            "properties": {
+                "id": {
+                    "type": "integer"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "region": {
+                    "$ref": "#/definitions/models.Region"
+                },
+                "region_id": {
                     "type": "integer"
                 }
             }
@@ -437,6 +708,23 @@ const docTemplate = `{
                     "items": {
                         "$ref": "#/definitions/models.Pokemon"
                     }
+                }
+            }
+        },
+        "models.Region": {
+            "type": "object",
+            "properties": {
+                "id": {
+                    "type": "integer"
+                },
+                "locations": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/models.Location"
+                    }
+                },
+                "name": {
+                    "type": "string"
                 }
             }
         }

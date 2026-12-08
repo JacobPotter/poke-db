@@ -10,12 +10,15 @@ The backend follows clean dependency injection principles: handlers receive data
 
 ```
 api/
+├── cache/                 # Cache interface, Redis client (go-redis/v9), in-memory cache, keys & TTLs
 ├── cmd/
 │   └── refresh-db/        # Standalone binary for PokeAPI data ingestion
 │       └── main.go
 ├── controllers/           # HTTP handlers & Testify integration test suites
 │   ├── assets.go          # GET /assets/* — streams assets from MinIO
 │   ├── assets_test.go
+│   ├── cache.go           # serveCached: cache-aside helper, X-Cache header
+│   ├── cache_test.go
 │   ├── evolution.go
 │   ├── pokemon.go
 │   ├── pokemon_test.go
@@ -77,6 +80,7 @@ PORT=8080
 S3_ENDPOINT=localhost:9000
 S3_ACCESS_KEY=minioadmin
 S3_SECRET_KEY=minioadmin
+REDIS_ADDR=localhost:6379
 ```
 
 | Variable | Description | Default |
@@ -94,9 +98,18 @@ S3_SECRET_KEY=minioadmin
 | `S3_USE_SSL` | Use TLS for the object storage connection | `false` |
 | `S3_REGION` | Bucket region (optional; discovered via `GetBucketLocation` when unset) | None |
 | `S3_PREFIX` | Prefix prepended to every object key, e.g. `previews/pr-12/` for preview environments sharing the bucket | None |
+| `REDIS_ADDR` | Redis `host:port` for the response cache; unset disables caching | None |
+| `REDIS_PASSWORD` | Redis password | None |
+| `REDIS_DB` | Redis database number | `0` |
+| `REDIS_POOL_SIZE` | Maximum pooled Redis connections | `10` |
+| `REDIS_MIN_IDLE_CONNS` | Idle Redis connections kept open | `2` |
+| `REDIS_TIMEOUT` | Dial/read/write timeout (Go duration) | `250ms` |
 
 `docker compose up -d minio` starts a local MinIO on `:9000` (console on `:9001`, `minioadmin`/`minioadmin`).
 If object storage is unreachable at startup the API logs the error and keeps serving; only `/api/v1/assets/*` returns `503`.
+
+`docker compose up -d redis` starts a local Redis on `:6379`. If Redis is unreachable the API serves every request from
+the database (`X-Cache: MISS`) and starts caching again once Redis is back.
 
 ---
 
@@ -139,6 +152,9 @@ still referenced by an upstream URL, stores it in MinIO and rewrites the column 
 Objects already in the bucket are not downloaded again. Assets missing upstream (404) clear the column; other
 failures keep the upstream URL so the next run retries. `refresh-db` requires object storage and exits if it is unreachable.
 
+After a successful run (including `-assets-only`) `refresh-db` deletes every cached API response (`poke:*` keys) when
+`REDIS_ADDR` is set, so clients see the new data immediately. A failed flush fails the job.
+
 - **Refresh test against the mock PokeAPI client and an in-memory store (no internet)**:
   ```bash
   cd api
@@ -179,6 +195,18 @@ Base API route: `http://localhost:8080/api/v1`
 Static assets are served from `GET /api/v1/assets/<key>` with `Cache-Control: public, max-age=604800` and an `ETag`.
 Keys (see `storage/keys.go`): `pokemon/{id}/front_default.png`, `pokemon/{id}/official_artwork.png`,
 `pokemon/{id}/cry.ogg`, `types/{id}/name_icon.png`, `items/{id}/default.png`.
+
+### Response cache (Redis, cache-aside)
+
+These read endpoints are cached in Redis (see `cache/cache.go`). Every response carries `X-Cache: HIT` (served from
+Redis, no database query) or `X-Cache: MISS` (read from Postgres, then cached if `200 OK`). Errors such as `404` are not cached.
+
+| Endpoint | Key | TTL |
+|---|---|---|
+| `GET /api/v1/pokemon/:id` | `poke:species:{id}` | 24h |
+| `GET /api/v1/type` | `poke:types:matrix` (default page; other pages `poke:types:matrix:{page}:{pageSize}`) | 7d |
+| `GET /api/v1/evolution/:id` | `poke:evolution:{id}` | 24h |
+| `GET /api/v1/evolution/chain/:id` | `poke:evolution:chain:{id}` | 24h |
 
 ---
 

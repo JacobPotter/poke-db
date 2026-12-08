@@ -16,6 +16,9 @@ root-level build tool; commands are run from `api/`, `frontend/`, or the reposit
   - **Database**: PostgreSQL 15+ with GORM auto-migrations and seed dump support.
   - **Object Storage**: MinIO (`github.com/minio/minio-go/v7`) bucket `poke-assets` for sprites, artwork, cries, type
     icons and item sprites (`api/storage`), served by `GET /api/v1/assets/*`.
+  - **Response Cache**: Redis 7 via `github.com/redis/go-redis/v9` (`api/cache`), cache-aside for
+    `GET /pokemon/:id`, `GET /type`, `GET /evolution/:id` and `GET /evolution/chain/:id` with an `X-Cache: HIT|MISS`
+    header. Configured by `REDIS_*` env vars; unset `REDIS_ADDR` disables caching.
   - **External Ingestion**: PokeAPI ingestion in `api/refresh`, run by the standalone `api/cmd/refresh-db` binary as a
     Kubernetes CronJob (`apps/poke-db/base/refresh-db-cronjob.yaml` in `cluster-gitops`) and an Argo CD PostSync seed
     hook (`-if-empty`).
@@ -43,9 +46,10 @@ swag init --parseDependency --parseInternal  # Regenerate Swagger API docs (in d
 
 ### Backend Testing
 
-Tests connect to a real PostgreSQL 15+ database. The refresh suite uses `MockPokeAPIClient` and `storage.MemoryStore`
-(no internet). `scripts/test-db.sh` manages local test containers: Postgres on port 5433 and MinIO on port 9002
-(the `storage` integration suite is skipped unless `S3_ENDPOINT` is set):
+Tests connect to a real PostgreSQL 15+ database. The refresh suite uses `MockPokeAPIClient`, `storage.MemoryStore` and
+`cache.MemoryCache` (no internet). `scripts/test-db.sh` manages local test containers: Postgres on port 5433, MinIO on
+port 9002 and Redis on port 6380 (the `storage` and `cache` integration suites are skipped unless `S3_ENDPOINT` /
+`REDIS_ADDR` are set):
 
 ```bash
 # Run tests using the test-db script from repo root
@@ -87,9 +91,10 @@ psql -h localhost -U postgres -d pokedb -f api/seed/mock-dump.sql
 ## 3. Backend Architecture & Conventions
 
 ### Startup & Router Configuration
-- `api/main.go` loads environment variables from `.env`, initializes database connection via `models.ConnectDatabase()`, connects to MinIO (`S3_*` env vars) and ensures the bucket exists, builds the router with `routes.SetupRouter(models.DB, store)`, and registers Swagger (`/swagger/*any`) and CORS middleware. If MinIO is unavailable, `store` is nil and only `/api/v1/assets/*` fails (503).
+- `api/main.go` loads environment variables from `.env`, initializes database connection via `models.ConnectDatabase()`, connects to MinIO (`S3_*` env vars) and ensures the bucket exists, connects to Redis (`REDIS_*` env vars), builds the router with `routes.SetupRouter(models.DB, store, cache)`, and registers Swagger (`/swagger/*any`) and CORS middleware. If MinIO is unavailable, `store` is nil and only `/api/v1/assets/*` fails (503). If `REDIS_ADDR` is unset the cache is nil; if Redis is unreachable requests fall back to the database.
 - `routes/setup.go` establishes the `/api/v1` route group and delegates to feature-specific route packages (`routes/pokemonroutes`, `routes/typeroutes`, `routes/evolutionroutes`, `routes/assetroutes`).
-- **Constructor Injection**: Controllers in `controllers/` receive their `*gorm.DB` instance via constructor functions (e.g. `NewPokemonHandler(db)`), avoiding reliance on global state.
+- **Constructor Injection**: Controllers in `controllers/` receive their `*gorm.DB` instance (and `cache.Cache`, which may be nil) via constructor functions (e.g. `NewPokemonHandler(db, cache)`), avoiding reliance on global state.
+- **Cache-Aside**: Cached handlers wrap their query in `serveCached(c, cache, key, ttl, load)` (`controllers/cache.go`). Keys and TTLs live in `api/cache/cache.go` under the `poke:` prefix, which `refresh-db` flushes after each successful run.
 
 ### Split Migration Architecture
 Database migrations are split into two stages:
@@ -107,6 +112,7 @@ Database migrations are split into two stages:
 7. Evolution chains & details (`refreshEvolutionChains`)
 8. Asset mirroring (`MirrorAssets`) — copies upstream sprites/artwork/cries/icons into MinIO and rewrites URLs to
    `/api/v1/assets/<key>` (keys in `api/storage/keys.go`). Skipped when `RefreshDB.Store` is nil.
+9. Cache flush (`FlushCache`) — deletes `poke:*` response cache keys in Redis. Skipped when `RefreshDB.Cache` is nil.
 
 ### Go Coding Standards (Go 1.23)
 - Use `any` instead of `interface{}`.
@@ -178,7 +184,7 @@ type PokemonTestSuite struct {
 
 func (s *PokemonTestSuite) SetupTest() {
 	models.ConnectDatabase()
-	s.router = routes.SetupRouter(models.DB)
+	s.router = routes.SetupRouter(models.DB, nil, nil)
 }
 
 func TestPokemonSuite(t *testing.T) {
