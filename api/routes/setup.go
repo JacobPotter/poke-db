@@ -2,6 +2,7 @@ package routes
 
 import (
 	"github.com/JacobPotter/poke-db/api/cache"
+	"github.com/JacobPotter/poke-db/api/metrics"
 	"github.com/JacobPotter/poke-db/api/routes/assetroutes"
 	"github.com/JacobPotter/poke-db/api/routes/evolutionroutes"
 	"github.com/JacobPotter/poke-db/api/routes/healthroutes"
@@ -21,6 +22,8 @@ import (
 func SetupRouter(db *gorm.DB, store storage.ObjectStore, c cache.Cache) *gin.Engine {
 
 	router := gin.Default()
+	router.Use(metrics.Middleware())
+	metrics.RegisterRoutes(router)
 
 	healthroutes.RegisterRoutes(router, db)
 
