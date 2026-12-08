@@ -44,6 +44,15 @@ func (m *MemoryCache) Set(_ context.Context, key string, val []byte, ttl time.Du
 	return nil
 }
 
+func (m *MemoryCache) Delete(_ context.Context, keys ...string) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	for _, k := range keys {
+		delete(m.entries, k)
+	}
+	return nil
+}
+
 func (m *MemoryCache) DeletePrefix(_ context.Context, prefix string) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()

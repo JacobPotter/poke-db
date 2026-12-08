@@ -81,3 +81,18 @@ func (s *RedisCacheTestSuite) TestDeletePrefix() {
 	s.Require().NoError(err)
 	s.Equal("y", string(got))
 }
+
+func (s *RedisCacheTestSuite) TestDelete() {
+	ctx := context.Background()
+	s.Require().NoError(s.cache.Set(ctx, testPrefix+"a", []byte("1"), time.Minute))
+	s.Require().NoError(s.cache.Set(ctx, testPrefix+"b", []byte("2"), time.Minute))
+
+	s.Require().NoError(s.cache.Delete(ctx, testPrefix+"a", testPrefix+"missing"))
+	s.Require().NoError(s.cache.Delete(ctx))
+
+	_, err := s.cache.Get(ctx, testPrefix+"a")
+	s.True(errors.Is(err, ErrMiss))
+	got, err := s.cache.Get(ctx, testPrefix+"b")
+	s.Require().NoError(err)
+	s.Equal("2", string(got))
+}

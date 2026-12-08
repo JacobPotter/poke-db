@@ -4,6 +4,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"slices"
+	"sync"
 	"sync/atomic"
 	"testing"
 
@@ -105,4 +106,36 @@ func (s *CacheTestSuite) TestNilCache_ServesFromDatabase() {
 		s.Equal(http.StatusOK, w.Code)
 		s.Equal(controllers.CacheMiss, w.Header().Get(controllers.CacheHeader))
 	}
+}
+
+func (s *CacheTestSuite) TestCachedEndpoint_ConcurrentMissesQueryOnce() {
+	const path = "/api/v1/pokemon/1"
+	const requests = 100
+
+	// Queries made by a single cold request.
+	start := s.queries.Load()
+	s.Require().Equal(http.StatusOK, s.get(s.router, path).Code)
+	baseline := s.queries.Load() - start
+	s.Require().Positive(baseline)
+
+	router := routes.SetupRouter(s.db, nil, cache.NewMemoryCache())
+	start = s.queries.Load()
+	codes := make([]int, requests)
+	ready := make(chan struct{})
+	var wg sync.WaitGroup
+	for i := range requests {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			<-ready
+			codes[i] = s.get(router, path).Code
+		}()
+	}
+	close(ready)
+	wg.Wait()
+
+	for _, code := range codes {
+		s.Equal(http.StatusOK, code)
+	}
+	s.Equal(baseline, s.queries.Load()-start, "concurrent cold requests must query the database once")
 }

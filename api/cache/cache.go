@@ -35,6 +35,8 @@ type Cache interface {
 	Get(ctx context.Context, key string) ([]byte, error)
 	// Set stores val under key for ttl.
 	Set(ctx context.Context, key string, val []byte, ttl time.Duration) error
+	// Delete removes the given keys. Missing keys are ignored.
+	Delete(ctx context.Context, keys ...string) error
 	// DeletePrefix removes every key that starts with prefix.
 	DeletePrefix(ctx context.Context, prefix string) error
 }
