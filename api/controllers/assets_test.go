@@ -33,7 +33,7 @@ func (s *AssetTestSuite) SetupTest() {
 	s.store = storage.NewMemoryStore()
 	s.Require().NoError(s.store.Put(context.Background(), storage.PokemonSpriteKey(1),
 		bytes.NewReader(pngBody), int64(len(pngBody)), "image/png"))
-	s.router = routes.SetupRouter(nil, s.store)
+	s.router = routes.SetupRouter(nil, s.store, nil)
 }
 
 func (s *AssetTestSuite) get(path string, headers map[string]string) *httptest.ResponseRecorder {
@@ -88,7 +88,7 @@ func (s *AssetTestSuite) TestGetAsset_InvalidKey() {
 }
 
 func (s *AssetTestSuite) TestGetAsset_StoreUnavailable() {
-	router := routes.SetupRouter(nil, nil)
+	router := routes.SetupRouter(nil, nil, nil)
 	w := httptest.NewRecorder()
 	req, err := http.NewRequest(http.MethodGet, "/api/v1/assets/pokemon/1/front_default.png", nil)
 	s.Require().NoError(err)

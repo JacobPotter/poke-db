@@ -1,4 +1,4 @@
-# Test database and object storage for GitHub Actions CI pipeline. Seeds from api/seed/mock-dump.sql the
+# Test database, object storage and cache for GitHub Actions CI pipeline. Seeds from api/seed/mock-dump.sql the
 # first time the volume is created.
 services:
   postgres:
@@ -29,6 +29,16 @@ services:
       - "9002:9000"
     healthcheck:
       test: ["CMD", "mc", "ready", "local"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6380:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
       interval: 2s
       timeout: 3s
       retries: 30

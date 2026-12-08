@@ -9,6 +9,7 @@ import (
 	"sync"
 	"testing"
 
+	"github.com/JacobPotter/poke-db/api/cache"
 	"github.com/JacobPotter/poke-db/api/models"
 	"github.com/JacobPotter/poke-db/api/storage"
 	"github.com/JacobPotter/pokeapi-go/structs"
@@ -61,14 +62,21 @@ func (s *MockRefreshDbTestSuite) TestRefreshDb() {
 
 	store := storage.NewMemoryStore()
 	fetcher := &fakeAssetFetcher{missing: map[string]bool{officialArtworkURL(4): true}}
+	respCache := cache.NewMemoryCache()
+	ctx := context.Background()
+	s.Require().NoError(respCache.Set(ctx, cache.SpeciesKey("1"), []byte(`{"stale":true}`), cache.SpeciesTTL))
+	s.Require().NoError(respCache.Set(ctx, cache.TypesKey(1, 100), []byte(`{"stale":true}`), cache.TypesTTL))
+	s.Require().NoError(respCache.Set(ctx, "unrelated:key", []byte("keep"), 0))
 	r := RefreshDB{
 		DB:      models.DB,
 		Test:    true,
 		API:     NewMockPokeAPIClient(),
 		Store:   store,
 		Fetcher: fetcher,
+		Cache:   respCache,
 	}
 	s.Require().NoError(r.Run())
+	s.Equal([]string{"unrelated:key"}, respCache.Keys(), "refresh must flush cached poke:* responses")
 
 	var items []models.Item
 	s.Require().NoError(models.DB.Find(&items).Error, "finding items")

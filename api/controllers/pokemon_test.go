@@ -19,7 +19,7 @@ type PokmemonTestSuite struct {
 func (s *PokmemonTestSuite) SetupTest() {
 	// Setup code before each test
 	models.ConnectDatabase()
-	s.router = routes.SetupRouter(models.DB.Debug(), nil)
+	s.router = routes.SetupRouter(models.DB.Debug(), nil, nil)
 
 }
 

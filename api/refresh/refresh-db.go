@@ -5,8 +5,11 @@ package refresh
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log"
+	"time"
 
+	"github.com/JacobPotter/poke-db/api/cache"
 	"github.com/JacobPotter/poke-db/api/storage"
 	"gorm.io/gorm"
 )
@@ -21,7 +24,13 @@ type RefreshDB struct {
 	Store storage.ObjectStore
 	// Fetcher downloads upstream assets. Defaults to NewHTTPAssetFetcher().
 	Fetcher AssetFetcher
+	// Cache holds the API's cached responses, which are flushed after a
+	// successful run so clients see the new data. When nil, nothing is flushed.
+	Cache cache.Cache
 }
+
+// cacheFlushTimeout bounds FlushCache.
+const cacheFlushTimeout = 30 * time.Second
 
 type DamageLink struct {
 	Name string `json:"name"`
@@ -49,7 +58,24 @@ func (r RefreshDB) Run() error {
 
 	if r.Store == nil {
 		log.Print("refresh: no asset store configured, skipping asset mirroring")
+	} else if err := r.MirrorAssets(context.Background()); err != nil {
+		return err
+	}
+	return r.FlushCache(context.Background())
+}
+
+// FlushCache deletes every cached API response (keys under cache.Prefix).
+// It does nothing when Cache is nil.
+func (r RefreshDB) FlushCache(ctx context.Context) error {
+	if r.Cache == nil {
+		log.Print("refresh: no cache configured, skipping cache flush")
 		return nil
 	}
-	return r.MirrorAssets(context.Background())
+	ctx, cancel := context.WithTimeoutCause(ctx, cacheFlushTimeout, errors.New("timed out flushing cache"))
+	defer cancel()
+	if err := r.Cache.DeletePrefix(ctx, cache.Prefix); err != nil {
+		return fmt.Errorf("refresh: flushing cache: %w", err)
+	}
+	log.Printf("refresh: flushed cached responses under %q", cache.Prefix)
+	return nil
 }

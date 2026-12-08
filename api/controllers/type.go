@@ -1,6 +1,7 @@
 package controllers
 
 import (
+	"github.com/JacobPotter/poke-db/api/cache"
 	"github.com/JacobPotter/poke-db/api/models"
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
@@ -12,15 +13,17 @@ import (
 
 // TypeHandler represents a handler for managing moveTypes in the application.
 type TypeHandler struct {
-	db *gorm.DB
+	db    *gorm.DB
+	cache cache.Cache
 }
 
 // NewTypeHandler creates a new instance of TypeHandler with the given *gorm.DB.
+// c caches GET /type responses; it may be nil to disable caching.
 // It returns a pointer to the created TypeHandler.
 //
 // Example Usage:
 //
-//	handler := NewTypeHandler(db)
+//	handler := NewTypeHandler(db, c)
 //
 //	router.POST("/type", handler.CreateType)
 //	router.GET("/type/:id", handler.GetType)
@@ -31,12 +34,13 @@ type TypeHandler struct {
 // Implementation Example:
 //
 //		func RegisterRoutes(router *gin.RouterGroup, db *gorm.DB) {
-//	 	   handler := NewTypeHandler(db)
+//	 	   handler := NewTypeHandler(db, c)
 //	    	...
 //		}
-func NewTypeHandler(db *gorm.DB) *TypeHandler {
+func NewTypeHandler(db *gorm.DB, c cache.Cache) *TypeHandler {
 	return &TypeHandler{
-		db: db,
+		db:    db,
+		cache: c,
 	}
 }
 
@@ -110,6 +114,8 @@ func (h *TypeHandler) GetType(c *gin.Context) {
 // If there is an error in fetching the moveTypes, it returns an internal server error.
 // Otherwise, it returns the list of moveTypes in the response body
 // with a status code of 200.
+// Responses are cached under poke:types:matrix (default page) for 7d
+// (X-Cache: HIT or MISS).
 //
 // @Summary List Types
 //
@@ -123,17 +129,24 @@ func (h *TypeHandler) GetType(c *gin.Context) {
 //
 // @Success 200 {array} models.MoveType
 //
+// @Header 200 {string} X-Cache "HIT or MISS"
+//
 // @Router /type [get]
 func (h *TypeHandler) ListType(c *gin.Context) {
-	var types []models.MoveType
 	page, pageSize := models.GetPaginationQueryParams(c)
-	tx := h.db.Model(models.MoveType{}).Scopes(models.Paginate(page, pageSize)).Find(&types)
-	if tx.Error != nil {
-		log.Printf("Error getting moveTypes: %v", tx.Error)
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to fetch Types"})
+	if c.Writer.Written() {
+		// GetPaginationQueryParams already responded 400 Bad Request.
 		return
 	}
-	c.JSON(http.StatusOK, gin.H{"data": types, "page": page, "pageSize": pageSize, "total": tx.RowsAffected})
+	serveCached(c, h.cache, cache.TypesKey(page, pageSize), cache.TypesTTL, func() (int, any) {
+		var types []models.MoveType
+		tx := h.db.Model(models.MoveType{}).Scopes(models.Paginate(page, pageSize)).Find(&types)
+		if tx.Error != nil {
+			log.Printf("Error getting moveTypes: %v", tx.Error)
+			return http.StatusInternalServerError, gin.H{"error": "Failed to fetch Types"}
+		}
+		return http.StatusOK, gin.H{"data": types, "page": page, "pageSize": pageSize, "total": tx.RowsAffected}
+	})
 }
 
 // UpdateType updates a type in the application with the specified GenericId.

@@ -28,6 +28,8 @@ graph TD
         RefreshBinary -->|Models & Evolutions Ingestion| Postgres
         MinIO[("MinIO bucket poke-assets")]
         RefreshBinary -->|Mirror sprites, artwork, cries| MinIO
+        Redis[("Redis response cache (poke:*)")]
+        RefreshBinary -->|Flush poke:* after refresh| Redis
     end
 
     subgraph BackendAPI ["Backend API (Go 1.23 / Gin)"]
@@ -39,6 +41,7 @@ graph TD
         Routes --> GormORM
         GormORM <-->|SQL Queries / Connection Pool| Postgres
         Routes -->|GET /api/v1/assets/*| MinIO
+        Routes <-->|Cache-aside: pokemon/:id, type, evolution| Redis
     end
 
     subgraph Clients ["Client Layer"]
@@ -219,7 +222,8 @@ flowchart TD
     Step5 --> Step6[6. Evolution Triggers: refreshEvolutionTriggers]
     Step6 --> Step7[7. Evolution Chains & Links: refreshEvolutionChains]
     Step7 --> Step8[8. Asset Mirroring: MirrorAssets]
-    Step8 --> Complete([Ingestion Complete])
+    Step8 --> Step9[9. Cache Flush: FlushCache]
+    Step9 --> Complete([Ingestion Complete])
 ```
 
 1. **Move Types (`refreshTypes`)**: Critical foundational dependency. If this step fails, the entire ingestion job aborts.
@@ -232,6 +236,16 @@ flowchart TD
 8. **Asset Mirroring (`MirrorAssets`)**: Copies Pokémon sprites, official artwork, cries, type icons and item sprites into the
    MinIO `poke-assets` bucket and rewrites their URLs to `/api/v1/assets/<key>`, so browsers never contact
    `raw.githubusercontent.com`. Existing objects are reused; `refresh-db -assets-only` runs only this step.
+9. **Cache Flush (`FlushCache`)**: Deletes every cached API response (`poke:*` keys) from Redis so the API serves the
+   new data. Skipped when `REDIS_ADDR` is unset.
+
+### Response Cache
+
+The API caches hot, rarely-changing reads in Redis using cache-aside (`controllers/cache.go`, `api/cache`):
+`GET /pokemon/:id` → `poke:species:{id}` (24h), `GET /type` → `poke:types:matrix` (7d),
+`GET /evolution/:id` → `poke:evolution:{id}` (24h) and `GET /evolution/chain/:id` → `poke:evolution:chain:{id}` (24h).
+A hit is written straight from Redis without querying Postgres; responses carry `X-Cache: HIT` or `X-Cache: MISS`.
+Redis errors fall back to the database and never fail a request.
 
 ---
 
