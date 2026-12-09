@@ -11,7 +11,7 @@ import (
 	"github.com/stretchr/testify/suite"
 )
 
-// MinioStoreTestSuite runs against a real MinIO server. It is skipped unless
+// MinioStoreTestSuite runs against a real S3-compatible server. It is skipped unless
 // S3_ENDPOINT is set (scripts/test-db.sh exports it for the test container).
 type MinioStoreTestSuite struct {
 	suite.Suite
@@ -24,7 +24,7 @@ func TestMinioStoreSuite(t *testing.T) {
 
 func (s *MinioStoreTestSuite) SetupSuite() {
 	if os.Getenv("S3_ENDPOINT") == "" {
-		s.T().Skip("S3_ENDPOINT not set; skipping MinIO integration tests")
+		s.T().Skip("S3_ENDPOINT not set; skipping S3 integration tests")
 	}
 	store, err := NewMinioStoreFromEnv()
 	s.Require().NoError(err)

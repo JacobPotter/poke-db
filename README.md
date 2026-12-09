@@ -130,6 +130,8 @@ assets into S3 storage (`docker compose up -d s3`, SeaweedFS locally) so the fro
 `/api/v1/assets/*` instead of GitHub.
 Run the dispatcher with `--wait` to process dependencies in order: types, items/regions, Pokémon, then moves/evolutions.
 Workers flush the response cache after each phase completes, including when a task reaches the dead-letter queue.
+For existing developers upgrading from the former MinIO dev stack, see the
+[storage migration note](api/README.md#upgrading-from-the-minio-dev-stack).
 
 ```bash
 cd api
