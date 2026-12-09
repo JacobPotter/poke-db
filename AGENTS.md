@@ -24,9 +24,9 @@ root-level build tool; commands are run from `api/`, `frontend/`, or the reposit
     the worker pool consumes, retries, reclaims abandoned entries and writes terminal failures to
     `stream:poke:tasks:dlq`. The stream defaults to a 5,000-entry approximate max length and requires `noeviction`
     plus persistence, unlike the disposable response cache.
-  - **External Ingestion**: PokeAPI ingestion in `api/refresh`, run by the standalone `api/cmd/refresh-db` binary as a
-    Kubernetes CronJob (`apps/poke-db/templates/refresh-db-cronjob.yaml` in `cluster-gitops`) and an Argo CD PostSync seed
-    hook (`-if-empty`).
+  - **External Ingestion**: The dispatcher publishes dependency-ordered PokeAPI tasks to Redis; the worker pool syncs
+    entities, mirrors assets and flushes the response cache after each job phase. `cluster-gitops` runs the dispatcher
+    nightly and as an Argo CD PostSync seed hook.
 - **Frontend (`/frontend`)**:
   - **Runtime & Build**: Node.js 18+ (tested with Node 23 & npm 10), Vite 5, TypeScript 5.5, Tailwind CSS 3.4.
   - **State & Data Fetching**: `@tanstack/react-query` v5, `axios-hooks`.
@@ -44,9 +44,9 @@ root-level build tool; commands are run from `api/`, `frontend/`, or the reposit
 ```bash
 go build -v ./...                       # Compile all backend packages
 go run main.go                          # Start API server on :8080 (base path /api/v1)
-go run ./cmd/refresh-db                 # Ingest data from PokeAPI + mirror assets to MinIO (REFRESH_TEST_MODE=true for small sample)
-go run ./cmd/refresh-db -assets-only    # Only mirror assets already referenced in the DB into MinIO
-go run ./cmd/dispatcher --all           # Publish full type/species/evolution sync tasks
+go run ./cmd/dispatcher --all --wait    # Sync types, items/regions, Pokemon, moves/evolutions and assets in phases
+go run ./cmd/dispatcher --assets-only   # Dispatch mirror tasks for upstream assets already referenced in the DB
+go run ./cmd/dispatcher --all --wait --if-empty # Seed only when types or species are missing
 go run ./cmd/dispatcher --pokemon-only --gen 1
 go run ./cmd/dispatcher --serve         # Admin API on :8081; set DISPATCHER_BEARER_TOKEN in production
 go run ./cmd/worker                    # Consume tasks; metrics and health on :8082
@@ -72,7 +72,7 @@ cd api
 go test -v ./...                                                    # Run all backend tests
 go test -v ./controllers                                            # Run handler test suites
 go test -v ./controllers -run TestPokemonSuite/TestPokemonHandler_ListPokemon_Basic # Specific test method
-go test -v ./refresh -run TestMockRefreshDBSuite                    # Refresh test (mock PokeAPI + in-memory store)
+go test -v ./refresh                                                # Per-entity sync, Postgres + mock PokeAPI tests
 go test -v ./dispatcher ./worker                                    # Dispatcher/worker tests; Redis tests skip without REDIS_ADDR
 ```
 
@@ -110,25 +110,25 @@ psql -h localhost -U postgres -d pokedb -f api/seed/mock-dump.sql
 - `api/main.go` loads environment variables from `.env`, initializes database connection via `models.ConnectDatabase()`, connects to MinIO (`S3_*` env vars) and ensures the bucket exists, connects to Redis (`REDIS_*` env vars), builds the router with `routes.SetupRouter(models.DB, store, cache)`, and registers Swagger (`/swagger/*any`) and CORS middleware. If MinIO is unavailable, `store` is nil and only `/api/v1/assets/*` fails (503). If `REDIS_ADDR` is unset the cache is nil; if Redis is unreachable requests fall back to the database.
 - `routes/setup.go` establishes the `/api/v1` route group and delegates to feature-specific route packages (`routes/pokemonroutes`, `routes/typeroutes`, `routes/evolutionroutes`, `routes/assetroutes`).
 - **Constructor Injection**: Controllers in `controllers/` receive their `*gorm.DB` instance (and `cache.Cache`, which may be nil) via constructor functions (e.g. `NewPokemonHandler(db, cache)`), avoiding reliance on global state.
-- **Cache-Aside**: Cached handlers wrap their query in `serveCached(c, cache, key, ttl, load)` (`controllers/cache.go`), which coalesces concurrent misses per key with `singleflight` so an expired hot key costs one DB query. Keys and TTLs live in `api/cache/cache.go` under the `poke:` prefix. Invalidate through `cache.Invalidator` (`InvalidatePokemon`, `InvalidateAll`, in `api/cache/invalidation.go`); `refresh-db` calls `InvalidateAll` after each successful run.
+- **Cache-Aside**: Cached handlers wrap their query in `serveCached(c, cache, key, ttl, load)` (`controllers/cache.go`), which coalesces concurrent misses per key with `singleflight` so an expired hot key costs one DB query. Keys and TTLs live in `api/cache/cache.go` under the `poke:` prefix. Pokémon sync invalidates each species; the worker flushes `poke:*` when the last task in a job phase completes.
 
 ### Split Migration Architecture
 Database migrations are split into two stages:
 1. **Core Models (`models.ConnectDatabase()`)**: Executed on API server startup and integration test initialization. Runs `AutoMigrate` for `PokemonSpecies`, `Pokemon`, `MoveType`, `Item`, `Move`, `Location`, `Region`, and `EvolutionTrigger`.
-2. **Evolution Graph Models (`models.MigrateAll()`)**: Creates `EvolutionChain`, `EvolutionChainLink`, and `EvolutionDetails`. `EvolutionDetails` requires a `NULLS NOT DISTINCT` unique index (PostgreSQL 15+). This migration is executed only during data ingestion by `refresh-db`, `refresh-db_test.go`, and the ArgoCD PostSync hook.
+2. **Evolution Graph Models (`models.MigrateAll()`)**: Creates `EvolutionChain`, `EvolutionChainLink`, and `EvolutionDetails`. `EvolutionDetails` requires a `NULLS NOT DISTINCT` unique index (PostgreSQL 15+). The worker runs this migration at startup; the PostSync dispatcher hook runs before it consumes seed tasks.
 
 ### Ingestion Subsystem (`api/refresh`)
-`RefreshDB.Run()` ingests entities in strict dependency order:
-1. Move types (`refreshTypes` — hard dependency; failure aborts the run)
-2. Items (`refreshItems`)
-3. Locations & regions (`refreshLocations`)
-4. Pokémon & species (`refreshPokemon`)
-5. Moves & type damage relations (`refreshMoves`)
-6. Evolution triggers (`refreshEvolutionTriggers`)
-7. Evolution chains & details (`refreshEvolutionChains`)
-8. Asset mirroring (`MirrorAssets`) — copies upstream sprites/artwork/cries/icons into MinIO and rewrites URLs to
-   `/api/v1/assets/<key>` (keys in `api/storage/keys.go`). Skipped when `RefreshDB.Store` is nil.
-9. Cache flush (`FlushCache`) — deletes `poke:*` response cache keys in Redis. Skipped when `RefreshDB.Cache` is nil.
+The dispatcher publishes tasks in four dependency phases and `--wait` does not continue until every task in the phase
+is acknowledged or dead-lettered:
+1. Move types (rows are upserted before damage relations so concurrent type tasks can resolve cyclic references).
+2. Items and regions/locations.
+3. Pokémon species and varieties (requires types).
+4. Moves and evolution chains (moves link any learned-by Pokémon already present; chains require species).
+
+Workers enqueue asset tasks for Pokémon sprites/artwork/cries, type icons and item sprites while preserving the parent
+`JobID`. `--assets-only` scans the database for upstream URLs and dispatches mirror tasks. Assets are copied into MinIO
+and database URLs are rewritten to `/api/v1/assets/<key>`; missing upstream assets clear the URL, while other failures
+are retried by the worker. The worker flushes `poke:*` response cache keys when a job phase's final task completes.
 
 ### Go Coding Standards (Go 1.23)
 - Use `any` instead of `interface{}`.

@@ -1,5 +1,4 @@
-// Package refresh ingests data from the PokeAPI into the database.
-// It is run as a standalone binary (cmd/refresh-db), scheduled by a Kubernetes CronJob.
+// Package refresh syncs individual PokeAPI resources into the database.
 package refresh
 
 import (
@@ -16,8 +15,6 @@ import (
 
 type RefreshDB struct {
 	DB *gorm.DB
-	// Test limits the number of records fetched from the PokeAPI.
-	Test bool
 	// API provides the PokeAPI data source. Inject a mock for unit tests.
 	API PokeAPIClient
 	// Store receives mirrored assets. When nil, asset mirroring is skipped.
@@ -39,33 +36,6 @@ var ErrDependencyMissing = errors.New("refresh: dependency missing")
 type DamageLink struct {
 	Name string `json:"name"`
 	URL  string `json:"url"`
-}
-
-// Run executes every refresh step in dependency order.
-// Types are a hard dependency for later steps, so a failure there aborts the run.
-func (r RefreshDB) Run() error {
-	if r.DB == nil {
-		return errors.New("refresh: DB is nil")
-	}
-	if r.API == nil {
-		return errors.New("refresh: API client is nil")
-	}
-	if err := r.refreshTypes(); err != nil {
-		return err
-	}
-	r.refreshItems()
-	r.refreshLocations()
-	r.refreshPokemon()
-	r.refreshMoves()
-	r.refreshEvolutionTriggers()
-	r.refreshEvolutionsChains()
-
-	if r.Store == nil {
-		log.Print("refresh: no asset store configured, skipping asset mirroring")
-	} else if err := r.MirrorAssets(context.Background()); err != nil {
-		return err
-	}
-	return r.FlushCache(context.Background())
 }
 
 // FlushCache deletes every cached API response (keys under cache.Prefix).

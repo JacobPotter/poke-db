@@ -25,6 +25,9 @@ func main() {
 		log.Fatal(err)
 	}
 	models.ConnectDatabase()
+	if err := models.MigrateAll(models.DB); err != nil {
+		log.Fatalf("worker: migrating database: %v", err)
+	}
 	stream, err := queue.NewStreamFromEnv()
 	if err != nil {
 		log.Fatal(err)
@@ -56,7 +59,12 @@ func main() {
 		DB: models.DB, API: worker.NewPokeAPIHTTPClient(), Store: store, Cache: responseCache,
 	}
 	router := worker.NewRouter(refreshDB, stream)
-	consumer := &worker.Consumer{Queue: stream, Router: router, Config: config.Config}
+	consumer := &worker.Consumer{
+		Queue: stream, Router: router, Config: config.Config,
+		OnJobComplete: func(ctx context.Context, _ string) error {
+			return refreshDB.FlushCache(ctx)
+		},
+	}
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()

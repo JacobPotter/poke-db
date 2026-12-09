@@ -124,26 +124,35 @@ There are two methods to populate the database:
 psql -h localhost -U postgres -d pokedb -f api/seed/mock-dump.sql
 ```
 
-### 2. Live PokeAPI Ingestion (`api/refresh`)
-The standalone ingestion command (`api/cmd/refresh-db`) fetches live data directly from PokeAPI, then mirrors
-sprites, artwork, cries and icons into MinIO (`docker compose up -d minio`) so the frontend loads them from
-`/api/v1/assets/*` instead of GitHub.
+### 2. Live PokeAPI Ingestion
+The dispatcher publishes granular sync tasks to Redis; the worker pool applies idempotent database upserts and mirrors
+assets into MinIO (`docker compose up -d minio`) so the frontend loads them from `/api/v1/assets/*` instead of GitHub.
+Run the dispatcher with `--wait` to process dependencies in order: types, items/regions, Pokémon, then moves/evolutions.
+Workers flush the response cache after each phase completes, including when a task reaches the dead-letter queue.
 
-- **Refresh test (mock PokeAPI client + in-memory store, no internet)**:
-  ```bash
-  cd api
-  go test -v ./refresh -run TestMockRefreshDBSuite
-  ```
-- **Mirror assets for a database restored from the seed dump**:
-  ```bash
-  cd api
-  go run ./cmd/refresh-db -assets-only
-  ```
-- **Direct CLI binary execution**:
-  ```bash
-  cd api
-  REFRESH_TEST_MODE=true go run ./cmd/refresh-db
-  ```
+```bash
+cd api
+go run ./cmd/queue-admin init
+```
+
+Start the worker pool in one terminal:
+```bash
+cd api
+go run ./cmd/worker
+```
+
+In a second terminal, dispatch jobs:
+```bash
+cd api
+go run ./cmd/dispatcher --all --wait
+go run ./cmd/dispatcher --all --wait --if-empty # Seed only when types or species are missing
+go run ./cmd/dispatcher --assets-only --wait    # Mirror existing upstream URLs from the database
+```
+
+Refresh integration tests use a mock PokeAPI client and memory object store while exercising isolated PostgreSQL:
+```bash
+../scripts/test-db.sh test ./refresh
+```
 
 ---
 

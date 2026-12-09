@@ -69,7 +69,7 @@ func (m *MockPokeAPIClient) Resource(endpoint string, offset, limit int) (struct
 	case "evolution-chain":
 		for _, c := range m.evolutionChains {
 			id := strconv.Itoa(c.ID)
-			// Real PokeAPI URLs end in "/"; refreshEvolutionsChains relies on it to parse the ID.
+			// Evolution-chain resource URLs expose the ID in their final path segment.
 			results = append(results, structs.Result{
 				Name: "chain-" + id,
 				URL:  "https://pokeapi.co/api/v2/evolution-chain/" + id + "/",
@@ -287,6 +287,8 @@ func mockTypes() []structs.Type {
 				},
 			},
 		},
+		{ID: 11, Name: "water"},
+		{ID: 6, Name: "rock"},
 	}
 }
 

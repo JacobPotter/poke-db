@@ -27,6 +27,9 @@ type Type string
 const (
 	TypeSyncPokemon    Type = "sync_pokemon"
 	TypeSyncType       Type = "sync_type"
+	TypeSyncItem       Type = "sync_item"
+	TypeSyncRegion     Type = "sync_region"
+	TypeSyncMove       Type = "sync_move"
 	TypeSyncEvolution  Type = "sync_evolution"
 	TypeDownloadAsset  Type = "download_asset"
 	TypeGenerateVector Type = "generate_vector"
@@ -66,6 +69,48 @@ func (SyncTypeTask) TaskType() Type { return TypeSyncType }
 func (t SyncTypeTask) Validate() error {
 	if t.Name == "" {
 		return errors.New("tasks: sync_type: name is required")
+	}
+	return nil
+}
+
+// SyncItemTask refreshes one item from PokeAPI.
+type SyncItemTask struct {
+	Name string `json:"name"`
+}
+
+func (SyncItemTask) TaskType() Type { return TypeSyncItem }
+
+func (t SyncItemTask) Validate() error {
+	if t.Name == "" {
+		return errors.New("tasks: sync_item: name is required")
+	}
+	return nil
+}
+
+// SyncRegionTask refreshes one region and its locations from PokeAPI.
+type SyncRegionTask struct {
+	Name string `json:"name"`
+}
+
+func (SyncRegionTask) TaskType() Type { return TypeSyncRegion }
+
+func (t SyncRegionTask) Validate() error {
+	if t.Name == "" {
+		return errors.New("tasks: sync_region: name is required")
+	}
+	return nil
+}
+
+// SyncMoveTask refreshes one move and its learned-by Pokémon relations.
+type SyncMoveTask struct {
+	Name string `json:"name"`
+}
+
+func (SyncMoveTask) TaskType() Type { return TypeSyncMove }
+
+func (t SyncMoveTask) Validate() error {
+	if t.Name == "" {
+		return errors.New("tasks: sync_move: name is required")
 	}
 	return nil
 }
@@ -197,6 +242,12 @@ func (m Message) Validate() error {
 		_, err = Decode[SyncPokemonTask](m)
 	case TypeSyncType:
 		_, err = Decode[SyncTypeTask](m)
+	case TypeSyncItem:
+		_, err = Decode[SyncItemTask](m)
+	case TypeSyncRegion:
+		_, err = Decode[SyncRegionTask](m)
+	case TypeSyncMove:
+		_, err = Decode[SyncMoveTask](m)
 	case TypeSyncEvolution:
 		_, err = Decode[SyncEvolutionTask](m)
 	case TypeDownloadAsset:

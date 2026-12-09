@@ -112,24 +112,11 @@ func (s *Stream) EnsureGroup(ctx context.Context) error {
 
 // Publish appends m to the stream (XADD) and returns the stream entry ID.
 func (s *Stream) Publish(ctx context.Context, m tasks.Message) (string, error) {
-	if err := m.Validate(); err != nil {
-		return "", err
-	}
-	fields, err := m.StreamFields()
+	ids, err := s.PublishBatch(ctx, []tasks.Message{m})
 	if err != nil {
 		return "", err
 	}
-	args := &redis.XAddArgs{Stream: s.stream, Values: fields}
-	if s.maxLen > 0 {
-		args.MaxLen = s.maxLen
-		args.Approx = true
-	}
-	id, err := s.client.XAdd(ctx, args).Result()
-	if err != nil {
-		return "", fmt.Errorf("queue: publish to %q: %w", s.stream, err)
-	}
-	slog.Info("published ingestion task", "stream", s.stream, "message_id", m.ID, "type", m.Type, "entry_id", id)
-	return id, nil
+	return ids[0], nil
 }
 
 // PublishBatch validates all messages before publishing them in pipelines of
@@ -150,8 +137,22 @@ func (s *Stream) PublishBatch(ctx context.Context, messages []tasks.Message) ([]
 	ids := make([]string, len(messages))
 	for start := 0; start < len(messages); start += PublishBatchSize {
 		end := min(start+PublishBatchSize, len(messages))
-		pipe := s.client.Pipeline()
+		pipe := s.client.TxPipeline()
 		commands := make([]*redis.StringCmd, end-start)
+		jobCounts := make(map[string]int64)
+		for i := start; i < end; i++ {
+			if messages[i].JobID != "" {
+				jobCounts[messages[i].JobID]++
+			}
+		}
+		for jobID, count := range jobCounts {
+			key := jobKey(jobID)
+			pipe.HIncrBy(ctx, key, "total", count)
+			pipe.HIncrBy(ctx, key, "pending", count)
+			pipe.HIncrBy(ctx, key, "succeeded", 0)
+			pipe.HIncrBy(ctx, key, "failed", 0)
+			pipe.Expire(ctx, key, JobTTL)
+		}
 		for i := start; i < end; i++ {
 			args := &redis.XAddArgs{Stream: s.stream, Values: fields[i]}
 			if s.maxLen > 0 {

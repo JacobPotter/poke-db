@@ -16,26 +16,24 @@ graph TD
     end
 
     subgraph DataIngestion ["Data Ingestion Subsystem"]
-        CronJob["Legacy refresh-db CronJob (kept as safe path)"]
-        RefreshBinary["refresh-db binary (api/refresh)"]
-        CronJob --> RefreshBinary
-        PokeAPI -->|HTTP REST / Pagination| RefreshBinary
-        GitHubSprites -->|Asset download| RefreshBinary
+        CronJob["dispatcher CronJob"]
+        SeedHook["dispatcher PostSync seed hook"]
         Dispatcher["dispatcher (CLI / optional admin API)"]
         Worker["worker deployment (bounded consumers)"]
+        CronJob --> Dispatcher
+        SeedHook --> Dispatcher
         Dispatcher -->|batch task publish| TaskStream["Redis Stream"]
         TaskStream --> Worker
         PokeAPI -->|rate-limited entity sync| Worker
+        GitHubSprites -->|asset download| Worker
     end
 
     subgraph DatabaseLayer ["Database Layer"]
         Postgres[("PostgreSQL 15+ (GORM / Tables / Indexes)")]
-        RefreshBinary -->|Models & Evolutions Ingestion| Postgres
+        Worker -->|Models & Evolutions Ingestion| Postgres
         MinIO[("MinIO bucket poke-assets")]
-        RefreshBinary -->|Mirror sprites, artwork, cries| MinIO
         Redis[("Redis response cache (poke:*)")]
-        RefreshBinary -->|Flush poke:* after refresh| Redis
-        Worker -->|invalidate refreshed entity keys| Redis
+        Worker -->|invalidate species / flush after job phase| Redis
         Worker -->|asset tasks| MinIO
         Worker -->|upsert entity rows| Postgres
         TaskStream -->|terminal failures| DLQ["Redis DLQ stream"]
@@ -131,10 +129,9 @@ To decouple API startup from heavy migration logic and ensure schema stability:
 
    > **PostgreSQL 15+ Requirement**: `EvolutionDetails` utilizes a unique index with `NULLS NOT DISTINCT` to support flexible branching criteria while enforcing uniqueness across nullable fields.
 
-   `models.MigrateAll()` is invoked exclusively by:
-   - The standalone `refresh-db` binary (`api/cmd/refresh-db`)
-   - The refresh test suite (`api/refresh/refresh-db_test.go`)
-   - The ArgoCD PostSync hook (`apps/poke-db/templates/refresh-db-seed-hook.yaml` in `cluster-gitops`)
+   The worker runs `models.MigrateAll()` at startup, and refresh integration tests run it before syncing evolution data.
+   Kubernetes waits for the healthy worker Deployment before running the PostSync dispatcher seed hook. The API server
+   continues to run only the core migrations.
 
 ```mermaid
 classDiagram
@@ -219,34 +216,34 @@ The data ingestion engine fetches relational entity data from PokeAPI and transf
 
 ### Execution Dependency Order
 
-Because relational foreign keys and associations must be established accurately, `RefreshDB.Run()` executes ingestion in strict dependency order:
+Relational foreign keys and associations are handled by dispatcher phases; `--wait` waits for each phase's tracked tasks
+to reach a terminal state before publishing the next:
 
 ```mermaid
 flowchart TD
-    Start([Run Ingestion]) --> Step1[1. Types: refreshTypes]
-    Step1 -->|Hard Dependency - Errors Abort| Step2[2. Items: refreshItems]
-    Step2 --> Step3[3. Locations & Regions: refreshLocations]
-    Step3 --> Step4[4. Pokemon & Species: refreshPokemon]
-    Step4 --> Step5[5. Moves & Damage Relations: refreshMoves]
-    Step5 --> Step6[6. Evolution Triggers: refreshEvolutionTriggers]
-    Step6 --> Step7[7. Evolution Chains & Links: refreshEvolutionChains]
-    Step7 --> Step8[8. Asset Mirroring: MirrorAssets]
-    Step8 --> Step9[9. Cache Flush: FlushCache]
-    Step9 --> Complete([Ingestion Complete])
+    Start([Dispatcher]) --> Types[Types]
+    Types --> Wait1[Wait for job pending = 0]
+    Wait1 --> ItemsRegions[Items + Regions/Locations]
+    ItemsRegions --> Wait2[Wait for job pending = 0]
+    Wait2 --> Pokemon[Pokemon + Species]
+    Pokemon --> Wait3[Wait for job pending = 0]
+    Wait3 --> MovesEvolution[Moves + Evolution Chains]
+    MovesEvolution --> Wait4[Wait for job pending = 0]
+    Wait4 --> Complete([Ingestion Complete])
 ```
 
-1. **Move Types (`refreshTypes`)**: Critical foundational dependency. If this step fails, the entire ingestion job aborts.
-2. **Items (`refreshItems`)**: Evolution and held items.
-3. **Locations & Regions (`refreshLocations`)**: Regional encounter areas.
-4. **Pokemon & Species (`refreshPokemon`)**: Pokémon stats, base forms, types, and species data.
-5. **Moves (`refreshMoves`)**: Move associations and type damage multipliers.
-6. **Evolution Triggers (`refreshEvolutionTriggers`)**: Trigger mechanisms (level-up, trade, use-item, etc.).
-7. **Evolution Chains (`refreshEvolutionChains`)**: Recursive evolution trees, branching links, and exact detail constraints.
-8. **Asset Mirroring (`MirrorAssets`)**: Copies Pokémon sprites, official artwork, cries, type icons and item sprites into the
-   MinIO `poke-assets` bucket and rewrites their URLs to `/api/v1/assets/<key>`, so browsers never contact
-   `raw.githubusercontent.com`. Existing objects are reused; `refresh-db -assets-only` runs only this step.
-9. **Cache Flush (`FlushCache`)**: Deletes every cached API response (`poke:*` keys) from Redis so the API serves the
-   new data. Skipped when `REDIS_ADDR` is unset.
+1. **Move Types**: Rows are upserted before damage relations so simultaneous type tasks can resolve cyclic references.
+2. **Items and Locations/Regions**: Item sprites are enqueued by workers; each region sync fetches its locations.
+3. **Pokémon and Species**: Requires move types and syncs each species with all of its varieties.
+4. **Moves and Evolution Chains**: Moves link learned-by Pokémon already present; chains require species and upsert any
+   missing evolution triggers.
+
+Each task increments its job's Redis counters before publication. Workers atomically acknowledge and decrement on
+success or after DLQ publication; the dispatcher treats a phase with terminal failures as an error. When object storage
+is configured, Pokémon, type and item syncs enqueue asset mirror tasks with the same `JobID`, so the phase cannot finish
+before its dependent assets. `--assets-only` publishes tasks for upstream URLs currently stored in the database.
+Workers reuse existing MinIO objects, rewrite mirrored URLs to `/api/v1/assets/<key>`, clear URLs for upstream 404s,
+and retry other failures. The last task in each phase flushes `poke:*` response cache keys.
 
 ### Response Cache
 
@@ -259,7 +256,8 @@ Redis errors fall back to the database and never fail a request.
 ### Ingestion Task Stream
 
 Granular ingestion work is described by typed payloads in `api/tasks` (`SyncPokemonTask`, `SyncEvolutionTask`,
-`SyncTypeTask`, `DownloadAssetTask`, `GenerateVectorTask`) wrapped in a `tasks.Message` envelope with a job correlation ID.
+`SyncTypeTask`, `SyncItemTask`, `SyncRegionTask`, `SyncMoveTask`, `DownloadAssetTask`, `GenerateVectorTask`) wrapped in a
+`tasks.Message` envelope with a job correlation ID.
 `api/dispatcher` filters PokeAPI indexes by entity, generation, explicit IDs or inclusive ID range, then publishes
 in chunks of at most 100 messages to `stream:poke:tasks`. The optional admin service accepts `POST /api/v1/admin/sync`
 and can require `DISPATCHER_BEARER_TOKEN`; `/healthz` and `/metrics` expose service and queue state.
@@ -267,13 +265,10 @@ and can require `DISPATCHER_BEARER_TOKEN`; `/healthz` and `/metrics` expose serv
 `api/worker` runs a bounded consumer pool (`COUNT 10`, blocking reads, hostname consumer IDs), limits upstream PokeAPI
 requests to 20/s with burst 5, retries transient failures with exponential backoff, reclaims deliveries idle for five
 minutes, and acknowledges only after processing or successful DLQ publication. Permanent errors and exhausted retries
-are copied to `stream:poke:tasks:dlq`. Per-item syncs are ID-based upserts; type/evolution syncs invalidate all cached
-responses and Pokemon sync invalidates each variety key. When object storage is configured, Pokemon sync enqueues asset
-download tasks for the worker to mirror.
-
-The legacy `refresh-db` binary remains the safe full-refresh path and does not enqueue queue tasks. Its CronJob stays
-suspended by default while dispatcher/worker rollout is validated; the ArgoCD PostSync seed hook continues to use
-`refresh-db -if-empty`.
+are copied to `stream:poke:tasks:dlq`. Per-item syncs are ID-based upserts; Pokémon sync invalidates its species key,
+and each phase's completion hook flushes all response cache entries. Job counters live at `stream:poke:job:<id>` for
+seven days and track total, pending, succeeded and failed tasks; `XACK` and counter updates are atomic, so reclaimed or
+duplicate deliveries cannot complete a job twice.
 
 Unlike the response cache, the stream is not disposable: the Redis instance holding it must use `maxmemory-policy
 noeviction` (or be separate from the cache) and have persistence enabled. `go run ./cmd/queue-admin init|info|publish-sample`

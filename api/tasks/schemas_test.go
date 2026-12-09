@@ -10,6 +10,9 @@ func TestNewMessageAndDecodeRoundTrip(t *testing.T) {
 	cases := []Payload{
 		SyncPokemonTask{PokemonID: 25, Name: "pikachu"},
 		SyncTypeTask{Name: "electric"},
+		SyncItemTask{Name: "master-ball"},
+		SyncRegionTask{Name: "kanto"},
+		SyncMoveTask{Name: "thunderbolt"},
 		SyncEvolutionTask{ChainID: 10},
 		DownloadAssetTask{Kind: AssetArtwork, EntityID: 25, SourceURL: "https://example.test/25.png", Key: "pokemon/25/official_artwork.png"},
 		GenerateVectorTask{PokemonID: 25, Model: "text-embedding"},
@@ -54,6 +57,19 @@ func TestSyncTypeTaskValidation(t *testing.T) {
 	got, err := Decode[SyncTypeTask](m)
 	require.NoError(t, err)
 	require.Equal(t, want, got)
+}
+
+func TestNewSyncTasksRequireNames(t *testing.T) {
+	for name, payload := range map[string]Payload{
+		"item":   SyncItemTask{},
+		"region": SyncRegionTask{},
+		"move":   SyncMoveTask{},
+	} {
+		t.Run(name, func(t *testing.T) {
+			_, err := NewMessage(payload)
+			require.ErrorContains(t, err, "name is required")
+		})
+	}
 }
 
 func TestMessageJobIDRoundTrip(t *testing.T) {
