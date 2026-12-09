@@ -1,4 +1,4 @@
-# Go build + tests against the compose test database, MinIO and Redis (same as scripts/test-db.sh).
+# Go build + tests against the compose test database, S3 storage (SeaweedFS) and Redis (same as scripts/test-db.sh).
 name: Test backend
 
 on:
@@ -30,9 +30,9 @@ jobs:
           go-version-file: api/go.mod
           cache-dependency-path: api/go.sum
 
-      # Postgres seeds from api/seed/mock-dump.sql; MinIO backs the storage tests
-      # and Redis the cache tests.
-      - name: Start test database, MinIO and Redis
+      # Postgres seeds from api/seed/mock-dump.sql; SeaweedFS (S3) backs the storage
+      # tests and Redis the cache tests.
+      - name: Start test database, S3 storage and Redis
         working-directory: .
         run: docker compose -f compose.test.yaml up -d --wait
 

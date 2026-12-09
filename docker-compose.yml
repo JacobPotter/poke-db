@@ -17,19 +17,19 @@ services:
       timeout: 3s
       retries: 30
 
-  minio:
-    image: cgr.dev/chainguard/minio:latest
-    command: server /data --console-address ":9001"
+  # S3-compatible object storage. MinIO community images are no longer published, so local dev uses SeaweedFS.
+  s3:
+    image: chrislusf/seaweedfs:4.57
+    command: server -s3 -dir=/data -ip.bind=0.0.0.0
     environment:
-      MINIO_ROOT_USER: minioadmin
-      MINIO_ROOT_PASSWORD: minioadmin
+      AWS_ACCESS_KEY_ID: minioadmin
+      AWS_SECRET_ACCESS_KEY: minioadmin
     ports:
-      - "9000:9000"
-      - "9001:9001"
+      - "9000:8333"
     volumes:
-      - minio-data:/data
+      - s3-data:/data
     healthcheck:
-      test: ["CMD", "mc", "ready", "local"]
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8333/healthz"]
       interval: 2s
       timeout: 3s
       retries: 30
@@ -58,7 +58,7 @@ services:
       DB_PASSWORD: postgres
       DB_NAME: pokedb
       PORT: "8080"
-      S3_ENDPOINT: minio:9000
+      S3_ENDPOINT: s3:8333
       S3_ACCESS_KEY: minioadmin
       S3_SECRET_KEY: minioadmin
       S3_BUCKET: poke-assets
@@ -69,7 +69,7 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
-      minio:
+      s3:
         condition: service_healthy
       redis:
         condition: service_healthy
@@ -85,5 +85,5 @@ services:
 
 volumes:
   pokedb-data:
-  minio-data:
+  s3-data:
   redis-data:

@@ -118,7 +118,8 @@ REDIS_ADDR=localhost:6379
 | `WORKER_METRICS_ADDR` | Worker health/metrics listener | `:8082` |
 | `DISPATCHER_BEARER_TOKEN` | Optional bearer token for dispatcher admin API | Unset (no auth) |
 
-`docker compose up -d minio` starts a local MinIO on `:9000` (console on `:9001`, `minioadmin`/`minioadmin`).
+`docker compose up -d s3` starts a local SeaweedFS S3 gateway on `:9000` (`minioadmin`/`minioadmin`). MinIO community
+images are no longer published; any S3-compatible store works through `minio-go`.
 If object storage is unreachable at startup the API logs the error and keeps serving; only `/api/v1/assets/*` returns `503`.
 
 `docker compose up -d redis` starts a local Redis on `:6379`. If Redis is unreachable the API serves every request from

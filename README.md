@@ -126,7 +126,8 @@ psql -h localhost -U postgres -d pokedb -f api/seed/mock-dump.sql
 
 ### 2. Live PokeAPI Ingestion
 The dispatcher publishes granular sync tasks to Redis; the worker pool applies idempotent database upserts and mirrors
-assets into MinIO (`docker compose up -d minio`) so the frontend loads them from `/api/v1/assets/*` instead of GitHub.
+assets into S3 storage (`docker compose up -d s3`, SeaweedFS locally) so the frontend loads them from
+`/api/v1/assets/*` instead of GitHub.
 Run the dispatcher with `--wait` to process dependencies in order: types, items/regions, Pokémon, then moves/evolutions.
 Workers flush the response cache after each phase completes, including when a task reaches the dead-letter queue.
 
