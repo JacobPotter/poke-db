@@ -12,6 +12,8 @@ The backend follows clean dependency injection principles: handlers receive data
 api/
 ├── cache/                 # Cache interface, Redis client (go-redis/v9), in-memory cache, keys & TTLs
 ├── cmd/
+│   ├── queue-admin/       # Create/inspect the ingestion task stream (init, info, publish-sample)
+│   │   └── main.go
 │   └── refresh-db/        # Standalone binary for PokeAPI data ingestion
 │       └── main.go
 ├── controllers/           # HTTP handlers & Testify integration test suites
@@ -56,7 +58,9 @@ api/
 │   ├── pokemonroutes/
 │   ├── typeroutes/
 │   └── setup.go
+├── queue/                 # Redis Stream client: publish tasks, create consumer group, inspect stream
 ├── storage/               # ObjectStore interface, MinIO client, in-memory store, asset keys
+├── tasks/                 # Typed ingestion task payloads and the stream message envelope
 ├── seed/                  # Offline pre-seeded database dump
 │   └── mock-dump.sql
 ├── main.go                # API server entrypoint & Swagger annotations
