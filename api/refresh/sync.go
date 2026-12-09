@@ -101,10 +101,10 @@ func (r RefreshDB) SyncType(name string) error {
 	icon := typeData.Sprites.GenerationViii.LegendsArceus.NameIcon
 	row := models.MoveType{GenericId: models.GenericId(typeData.ID), Name: typeData.Name, ImgUrl: icon}
 
+	if err := r.DB.Clauses(upsertByID).Create(&row).Error; err != nil {
+		return fmt.Errorf("refresh: upsert type %q: %w", name, err)
+	}
 	return r.DB.Transaction(func(tx *gorm.DB) error {
-		if err := tx.Clauses(upsertByID).Create(&row).Error; err != nil {
-			return fmt.Errorf("refresh: upsert type %q: %w", name, err)
-		}
 		relations := []struct {
 			column string
 			value  any
@@ -129,6 +129,112 @@ func (r RefreshDB) SyncType(name string) error {
 		}
 		return nil
 	})
+}
+
+// SyncItem fetches and upserts one item.
+func (r RefreshDB) SyncItem(name string) error {
+	if r.DB == nil || r.API == nil {
+		return errors.New("refresh: DB and API client are required")
+	}
+	item, err := r.API.Item(name)
+	if err != nil {
+		return fmt.Errorf("refresh: get item %q: %w", name, err)
+	}
+	if item.ID == 0 || item.Name == "" {
+		return fmt.Errorf("refresh: empty item response for %q", name)
+	}
+	row := models.Item{
+		GenericId: models.GenericId(item.ID),
+		Name:      item.Name,
+		SpriteUrl: item.Sprites.Default,
+	}
+	if err := r.DB.Clauses(upsertByID).Create(&row).Error; err != nil {
+		return fmt.Errorf("refresh: upsert item %q: %w", name, err)
+	}
+	return nil
+}
+
+// SyncRegion fetches one region and upserts it with its locations.
+func (r RefreshDB) SyncRegion(name string) error {
+	if r.DB == nil || r.API == nil {
+		return errors.New("refresh: DB and API client are required")
+	}
+	region, err := r.API.Region(name)
+	if err != nil {
+		return fmt.Errorf("refresh: get region %q: %w", name, err)
+	}
+	if region.ID == 0 || region.Name == "" {
+		return fmt.Errorf("refresh: empty region response for %q", name)
+	}
+	locations := make([]models.Location, 0, len(region.Locations))
+	for _, result := range region.Locations {
+		location, err := r.API.Location(result.Name)
+		if err != nil {
+			return fmt.Errorf("refresh: get location %q in region %q: %w", result.Name, name, err)
+		}
+		if location.ID == 0 || location.Name == "" {
+			return fmt.Errorf("refresh: empty location response for %q", result.Name)
+		}
+		locations = append(locations, models.Location{
+			ID:   uint(location.ID),
+			Name: location.Name,
+		})
+	}
+	regionRow := models.Region{ID: uint(region.ID), Name: region.Name}
+	return r.DB.Transaction(func(tx *gorm.DB) error {
+		if err := tx.Clauses(upsertByID).Create(&regionRow).Error; err != nil {
+			return fmt.Errorf("refresh: upsert region %q: %w", name, err)
+		}
+		for i := range locations {
+			locations[i].RegionID = regionRow.ID
+			if err := tx.Clauses(upsertByID).Create(&locations[i]).Error; err != nil {
+				return fmt.Errorf("refresh: upsert location %q: %w", locations[i].Name, err)
+			}
+		}
+		return nil
+	})
+}
+
+// SyncMove upserts one move and links the learned-by Pokémon already present.
+func (r RefreshDB) SyncMove(name string) error {
+	if r.DB == nil || r.API == nil {
+		return errors.New("refresh: DB and API client are required")
+	}
+	move, err := r.API.Move(name)
+	if err != nil {
+		return fmt.Errorf("refresh: get move %q: %w", name, err)
+	}
+	if move.ID == 0 || move.Name == "" || move.Type.Name == "" {
+		return fmt.Errorf("refresh: empty move response for %q", name)
+	}
+	typeID, err := r.typeID(move.Type.Name)
+	if err != nil {
+		return err
+	}
+	var learnedBy []models.Pokemon
+	if len(move.LearnedByPokemon) > 0 {
+		names := make([]string, len(move.LearnedByPokemon))
+		for i, pokemon := range move.LearnedByPokemon {
+			names[i] = pokemon.Name
+		}
+		if err := r.DB.Where("name IN ?", names).Find(&learnedBy).Error; err != nil {
+			return fmt.Errorf("refresh: lookup learned-by Pokémon for move %q: %w", name, err)
+		}
+	}
+	row := models.Move{
+		Id:               move.ID,
+		Name:             move.Name,
+		Accuracy:         move.Accuracy,
+		Pp:               move.Pp,
+		Priority:         move.Priority,
+		Power:            move.Power,
+		MoveTypeID:       typeID,
+		LearnedByPokemon: learnedBy,
+	}
+	if err := r.DB.Clauses(upsertByID).Create(&row).Error; err != nil {
+		return fmt.Errorf("refresh: upsert move %q: %w", name, err)
+	}
+	return nil
 }
 
 func typeRelationIDs(tx *gorm.DB, value any) ([]int64, error) {
@@ -294,6 +400,45 @@ func (r RefreshDB) MirrorAssetTask(ctx context.Context, task tasks.DownloadAsset
 		return fmt.Errorf("refresh: mirror asset %q: %w", task.Key, err)
 	}
 	return nil
+}
+
+// AssetTasks returns mirror tasks for upstream assets still referenced by DB rows.
+func (r RefreshDB) AssetTasks() ([]tasks.DownloadAssetTask, error) {
+	if r.DB == nil {
+		return nil, errors.New("refresh: DB is nil")
+	}
+	jobs, err := r.collectAssetJobs()
+	if err != nil {
+		return nil, err
+	}
+	tasksToPublish := make([]tasks.DownloadAssetTask, 0, len(jobs))
+	for _, job := range jobs {
+		var kind tasks.AssetKind
+		switch job.model.(type) {
+		case *models.Pokemon:
+			switch job.column {
+			case "sprite_url":
+				kind = tasks.AssetSprite
+			case "artwork_url":
+				kind = tasks.AssetArtwork
+			case "cry":
+				kind = tasks.AssetCry
+			}
+		case *models.MoveType:
+			kind = tasks.AssetTypeIcon
+		case *models.Item:
+			kind = tasks.AssetItemSprite
+		}
+		if kind == "" {
+			return nil, fmt.Errorf("refresh: unsupported asset source %T.%s", job.model, job.column)
+		}
+		task := tasks.DownloadAssetTask{Kind: kind, EntityID: job.id, SourceURL: job.upstream, Key: job.key}
+		if err := task.Validate(); err != nil {
+			return nil, err
+		}
+		tasksToPublish = append(tasksToPublish, task)
+	}
+	return tasksToPublish, nil
 }
 
 var upsertByID = clause.OnConflict{

@@ -171,6 +171,47 @@ func (s *RedisStreamTestSuite) TestPublishBatch1000Messages() {
 	s.EqualValues(len(messages), n)
 }
 
+func (s *RedisStreamTestSuite) TestJobCountersAndDuplicateCompletion() {
+	ctx := context.Background()
+	jobID := uuid.NewString()
+	defer s.stream.client.Del(ctx, jobKey(jobID))
+	s.Require().NoError(s.stream.EnsureGroup(ctx))
+	messages := make([]tasks.Message, 2)
+	for i := range messages {
+		message, err := tasks.NewMessage(tasks.SyncItemTask{Name: "fire-stone"})
+		s.Require().NoError(err)
+		message.JobID = jobID
+		messages[i] = message
+	}
+	_, err := s.stream.PublishBatch(ctx, messages)
+	s.Require().NoError(err)
+
+	status, err := s.stream.JobStatus(ctx, jobID)
+	s.Require().NoError(err)
+	s.EqualValues(2, status.Total)
+	s.EqualValues(2, status.Pending)
+
+	deliveries, err := s.stream.Read(ctx, "job-consumer", 2, 50*time.Millisecond)
+	s.Require().NoError(err)
+	s.Require().Len(deliveries, 2)
+	remaining, err := s.stream.Complete(ctx, deliveries[0], false)
+	s.Require().NoError(err)
+	s.EqualValues(1, remaining)
+	remaining, err = s.stream.Complete(ctx, deliveries[0], false)
+	s.Require().NoError(err)
+	s.EqualValues(-1, remaining, "duplicate completion must not decrement job counters")
+	remaining, err = s.stream.Complete(ctx, deliveries[1], true)
+	s.Require().NoError(err)
+	s.Zero(remaining)
+
+	status, err = s.stream.JobStatus(ctx, jobID)
+	s.Require().NoError(err)
+	s.EqualValues(2, status.Total)
+	s.Zero(status.Pending)
+	s.EqualValues(1, status.Succeeded)
+	s.EqualValues(1, status.Failed)
+}
+
 func (s *RedisStreamTestSuite) TestReadMalformedEntryAckAndDeadLetter() {
 	ctx := context.Background()
 	s.Require().NoError(s.stream.EnsureGroup(ctx))

@@ -15,7 +15,11 @@ type Entity string
 const (
 	EntityPokemon   Entity = "pokemon"
 	EntityTypes     Entity = "types"
+	EntityItems     Entity = "items"
+	EntityRegions   Entity = "regions"
+	EntityMoves     Entity = "moves"
 	EntityEvolution Entity = "evolution"
+	EntityAssets    Entity = "assets"
 )
 
 type IDRange struct {
@@ -59,7 +63,7 @@ func (f Filter) Validate() error {
 	}
 	for _, entity := range f.Entities {
 		switch entity {
-		case EntityPokemon, EntityTypes, EntityEvolution:
+		case EntityPokemon, EntityTypes, EntityItems, EntityRegions, EntityMoves, EntityEvolution:
 		default:
 			return fmt.Errorf("dispatcher: unknown entity %q", entity)
 		}
@@ -69,7 +73,7 @@ func (f Filter) Validate() error {
 
 func (f Filter) SelectedEntities() []Entity {
 	if f.All || len(f.Entities) == 0 {
-		return []Entity{EntityTypes, EntityPokemon, EntityEvolution}
+		return []Entity{EntityTypes, EntityItems, EntityRegions, EntityPokemon, EntityMoves, EntityEvolution}
 	}
 	return f.Entities
 }

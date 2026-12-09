@@ -36,10 +36,11 @@ func DefaultConfig() Config {
 }
 
 type Consumer struct {
-	Queue  *queue.Stream
-	Router *Router
-	Config Config
-	Logger *slog.Logger
+	Queue         *queue.Stream
+	Router        *Router
+	Config        Config
+	Logger        *slog.Logger
+	OnJobComplete func(context.Context, string) error
 }
 
 func (c *Consumer) Run(ctx context.Context) error {
@@ -157,9 +158,7 @@ func (c *Consumer) process(runCtx context.Context, config Config, delivery queue
 		return c.Router.Handle(ctx, delivery.Message)
 	})
 	if err == nil {
-		if err := c.Queue.Ack(ctx, delivery.ID); err != nil {
-			logger.Error("acknowledge task failed", "entry_id", delivery.ID, "error", err)
-		}
+		c.complete(ctx, delivery, false, logger)
 		return
 	}
 	c.deadLetter(ctx, delivery, err.Error(), logger)
@@ -170,11 +169,21 @@ func (c *Consumer) deadLetter(ctx context.Context, delivery queue.Delivery, reas
 		logger.Error("write task to dead-letter stream failed", "entry_id", delivery.ID, "error", err)
 		return
 	}
-	if err := c.Queue.Ack(ctx, delivery.ID); err != nil {
-		logger.Error("acknowledge dead-lettered task failed", "entry_id", delivery.ID, "error", err)
+	c.complete(ctx, delivery, true, logger)
+	logger.Warn("task moved to dead-letter stream", "entry_id", delivery.ID, "message_id", delivery.Message.ID, "reason", reason)
+}
+
+func (c *Consumer) complete(ctx context.Context, delivery queue.Delivery, failed bool, logger *slog.Logger) {
+	remaining, err := c.Queue.Complete(ctx, delivery, failed)
+	if err != nil {
+		logger.Error("complete task failed", "entry_id", delivery.ID, "error", err)
 		return
 	}
-	logger.Warn("task moved to dead-letter stream", "entry_id", delivery.ID, "message_id", delivery.Message.ID, "reason", reason)
+	if remaining == 0 && delivery.Message.JobID != "" && c.OnJobComplete != nil {
+		if err := c.OnJobComplete(ctx, delivery.Message.JobID); err != nil {
+			logger.Error("job completion hook failed", "job_id", delivery.Message.JobID, "error", err)
+		}
+	}
 }
 
 func (c *Consumer) reclaimLoop(ctx context.Context, consumerID string, config Config, jobs chan<- queue.Delivery, logger *slog.Logger) {

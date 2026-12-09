@@ -98,6 +98,69 @@ func TestConsumerRedisScenarios(t *testing.T) {
 	})
 }
 
+func TestConsumerCompletesJobAfterFinalSuccessOrDeadLetter(t *testing.T) {
+	if os.Getenv("REDIS_ADDR") == "" {
+		t.Skip("REDIS_ADDR not set; skipping worker consumer integration tests")
+	}
+	stream, client := newTestWorkerStream(t)
+	ctx := context.Background()
+	jobID := uuid.NewString()
+	defer client.Del(ctx, "stream:poke:job:"+jobID)
+	var handled atomic.Int32
+	var hooks atomic.Int32
+	var hookJobID atomic.Value
+	router := NewRouter(nil, stream)
+	router.Register(tasks.TypeSyncPokemon, func(_ context.Context, message tasks.Message) error {
+		handled.Add(1)
+		task, err := tasks.Decode[tasks.SyncPokemonTask](message)
+		if err != nil {
+			return err
+		}
+		if task.Name == "last" {
+			return Permanent(errors.New("permanent task failure"))
+		}
+		return nil
+	})
+	config := DefaultConfig()
+	config.Concurrency = 1
+	config.ReadCount = 2
+	config.ReadBlock = 10 * time.Millisecond
+	consumer := &Consumer{
+		Queue: stream, Router: router, Config: config,
+		OnJobComplete: func(_ context.Context, completedJob string) error {
+			hooks.Add(1)
+			hookJobID.Store(completedJob)
+			return nil
+		},
+	}
+	consumerCtx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	done := make(chan error, 1)
+	go func() { done <- consumer.Run(consumerCtx) }()
+	messages := make([]tasks.Message, 0, 2)
+	for _, name := range []string{"first", "last"} {
+		message, err := tasks.NewMessage(tasks.SyncPokemonTask{Name: name})
+		require.NoError(t, err)
+		message.JobID = jobID
+		messages = append(messages, message)
+	}
+	_, err := stream.PublishBatch(ctx, messages)
+	require.NoError(t, err)
+	waitFor(t, func() bool {
+		status, err := stream.JobStatus(ctx, jobID)
+		return err == nil && status.Pending == 0 && handled.Load() == 2 && hooks.Load() == 1
+	})
+	cancel()
+	require.NoError(t, <-done)
+	require.Equal(t, jobID, hookJobID.Load())
+	status, err := stream.JobStatus(ctx, jobID)
+	require.NoError(t, err)
+	require.EqualValues(t, 2, status.Total)
+	require.EqualValues(t, 1, status.Succeeded)
+	require.EqualValues(t, 1, status.Failed)
+	require.Zero(t, status.Pending)
+}
+
 func newTestWorkerStream(t *testing.T) (*queue.Stream, *redis.Client) {
 	t.Helper()
 	name := "test:worker:" + uuid.NewString()
@@ -118,10 +181,13 @@ func newTestWorkerStream(t *testing.T) (*queue.Stream, *redis.Client) {
 	return stream, client
 }
 
-func startTestConsumer(t *testing.T, stream *queue.Stream, router *Router, config Config) (context.CancelFunc, <-chan error) {
+func startTestConsumer(t *testing.T, stream *queue.Stream, router *Router, config Config, hooks ...func(context.Context, string) error) (context.CancelFunc, <-chan error) {
 	t.Helper()
 	ctx, cancel := context.WithCancel(context.Background())
 	consumer := &Consumer{Queue: stream, Router: router, Config: config}
+	if len(hooks) > 0 {
+		consumer.OnJobComplete = hooks[0]
+	}
 	done := make(chan error, 1)
 	go func() { done <- consumer.Run(ctx) }()
 	return cancel, done

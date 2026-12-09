@@ -16,8 +16,6 @@ api/
 │   │   └── main.go
 │   ├── dispatcher/        # Build and publish batched sync jobs
 │   │   └── main.go
-│   ├── refresh-db/        # Standalone binary for PokeAPI data ingestion
-│   │   └── main.go
 │   └── worker/            # Bounded Redis Stream consumer pool
 │       └── main.go
 ├── controllers/           # HTTP handlers & Testify integration test suites
@@ -49,13 +47,8 @@ api/
 │   ├── pokeapi_client.go  # PokeAPIClient interface + live implementation
 │   ├── mock_pokeapi_client.go
 │   ├── refresh-assets.go  # Mirrors assets into object storage
-│   ├── refresh-db.go
-│   ├── refresh-evolutions.go
-│   ├── refresh-items.go
-│   ├── refresh-locations.go
-│   ├── refresh-moves.go
-│   ├── refresh-pokemon.go
-│   └── refresh-types.go
+│   ├── refresh-evolutions.go # Evolution detail conversion helpers
+│   └── sync.go             # Per-entity idempotent sync and asset task discovery
 ├── routes/                # Gin router setup & route registration
 │   ├── assetroutes/
 │   ├── evolutionroutes/
@@ -145,7 +138,7 @@ PokeDB splits database migrations into two distinct tiers:
    Required for evolution graph tables:
    - `EvolutionChain`, `EvolutionChainLink`, `EvolutionDetails`.
    - `EvolutionDetails` utilizes a `NULLS NOT DISTINCT` unique index, requiring **PostgreSQL 15+**.
-   - Invoked exclusively during offline dump restoration, the standalone ingestion binary (`cmd/refresh-db`), and refresh test suites.
+   - Invoked by the worker at startup and by refresh integration tests. Kubernetes waits for the healthy worker Deployment before running the PostSync dispatcher seed hook.
 
 ---
 
@@ -163,58 +156,46 @@ Populate tables and sequences immediately without making network calls:
   psql -h localhost -U postgres -d pokedb -f seed/mock-dump.sql
   ```
 
-### Option B: Live PokeAPI Ingestion (`api/refresh`)
-The ingestion engine fetches live records from [PokeAPI](https://pokeapi.co/) in strict dependency order:
-`Types -> Items -> Locations -> Pokemon -> Moves -> Evolution Triggers -> Evolution Chains -> Assets`.
+### Option B: Live PokeAPI Ingestion
 
-The final **asset mirroring** step downloads every Pokémon sprite, official artwork, cry, type icon and item sprite
-still referenced by an upstream URL, stores it in MinIO and rewrites the column to `/api/v1/assets/<key>`.
-Objects already in the bucket are not downloaded again. Assets missing upstream (404) clear the column; other
-failures keep the upstream URL so the next run retries. `refresh-db` requires object storage and exits if it is unreachable.
+Live ingestion uses the Redis task dispatcher and worker pool. The dispatcher publishes four dependency phases:
+`Types -> Items + Regions -> Pokemon -> Moves + Evolutions`. With `--wait`, it waits for each phase's pending task count
+to reach zero before publishing dependent work. Workers sync individual entities with idempotent upserts; type rows are
+saved before damage links to allow cyclic type references to resolve across retries.
 
-After a successful run (including `-assets-only`) `refresh-db` deletes every cached API response (`poke:*` keys) when
-`REDIS_ADDR` is set, so clients see the new data immediately. A failed flush fails the job.
-
-- **Refresh test against the mock PokeAPI client and an in-memory store (no internet)**:
-  ```bash
-  cd api
-  go test -v ./refresh -run TestMockRefreshDBSuite
-  ```
-- **Run standalone binary in sample test mode**:
-  ```bash
-  cd api
-  REFRESH_TEST_MODE=true go run ./cmd/refresh-db
-  ```
-- **Run standalone binary with `-if-empty` flag** (skips only when both move types and Pokémon species exist, so a partial seed is retried):
-  ```bash
-  cd api
-  go run ./cmd/refresh-db -if-empty
-  ```
-- **Mirror assets only** (e.g. after restoring `seed/mock-dump.sql`, whose URLs still point upstream):
-  ```bash
-  cd api
-  go run ./cmd/refresh-db -assets-only
-  ```
-
-### Option C: Asynchronous task dispatch
-
-The legacy `refresh-db` binary remains the safe full-refresh path and is not replaced by task dispatch. The dispatcher
-and worker are available for validating granular updates; the dispatcher CronJob is intended to remain suspended by
-default until its behavior is verified in the cluster. The ArgoCD PostSync seed hook continues using `refresh-db -if-empty`.
+Workers enqueue assets for synced Pokémon, types and items while preserving their parent job ID. `--assets-only` scans
+the database for remaining upstream URLs and dispatches mirror tasks, for example after restoring the SQL dump. Existing
+MinIO objects are reused; 404 assets clear their database URL, and other failures are retried. After the last task in a
+job phase completes (successfully or through DLQ), the worker flushes `poke:*` response cache keys. Configure MinIO and
+Redis in the worker environment for asset mirroring and cache invalidation.
 
 ```bash
 cd api
 go run ./cmd/queue-admin init
-go run ./cmd/dispatcher --all
+```
+
+Start the worker pool in a separate terminal before dispatching jobs (or use the Kubernetes worker Deployment):
+```bash
+cd api
+go run ./cmd/worker
+```
+
+In another terminal, dispatch and inspect jobs:
+```bash
+cd api
+go run ./cmd/dispatcher --all --wait
+go run ./cmd/dispatcher --all --wait --if-empty
+go run ./cmd/dispatcher --assets-only --wait
 go run ./cmd/dispatcher --pokemon-only --gen 1
 go run ./cmd/dispatcher --types-only --limit 5
 go run ./cmd/dispatcher --serve # POST /api/v1/admin/sync, GET /healthz, GET /metrics
-go run ./cmd/worker # GET /healthz and /metrics on WORKER_METRICS_ADDR (:8082 by default)
 go run ./cmd/queue-admin info
 ```
 
-Dispatcher filters accept `--gen` (1..9), `--ids` (comma-separated), `--range start-end`, entity-only switches and
-`--limit`. Admin requests accept the same fields as JSON and can be protected with `DISPATCHER_BEARER_TOKEN`. Worker
+Dispatcher filters accept `--gen` (1..9), `--ids` (comma-separated), `--range start-end`, entity-only switches for
+types, items, regions, moves, Pokémon and evolutions, plus `--limit`. `--if-empty` connects to Postgres and skips only
+when move types and Pokémon species are both already present. Admin requests accept the same filters as JSON and can be
+protected with `DISPATCHER_BEARER_TOKEN`. Worker
 PokeAPI calls use a shared 20 requests/second limiter with burst 5; transient errors are retried, abandoned deliveries
 are reclaimed after five minutes, and terminal failures are written to `stream:poke:tasks:dlq`. Keep the task-stream
 Redis deployment durable (`noeviction` and persistence); the stream is not the disposable response cache.
@@ -257,7 +238,8 @@ Redis, no database query) or `X-Cache: MISS` (read from Postgres, then cached if
 requests on an expired key.
 
 **Invalidation:** `cache.Invalidator` (`cache/invalidation.go`) provides `InvalidatePokemon(ctx, id)` (one species
-key) and `InvalidateAll(ctx)` (every `poke:*` key). `refresh-db` calls `InvalidateAll` after each successful run.
+key) and `InvalidateAll(ctx)` (every `poke:*` key). Pokémon tasks invalidate the species key immediately; the worker
+flushes all `poke:*` keys when the final task in a dispatched phase completes.
 
 ---
 

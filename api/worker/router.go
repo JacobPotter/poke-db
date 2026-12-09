@@ -26,6 +26,9 @@ func NewRouter(refreshDB *refresh.RefreshDB, publisher *queue.Stream) *Router {
 	router := &Router{Refresh: refreshDB, Publisher: publisher, handlers: make(map[tasks.Type]TaskHandler)}
 	router.handlers[tasks.TypeSyncPokemon] = router.syncPokemon
 	router.handlers[tasks.TypeSyncType] = router.syncType
+	router.handlers[tasks.TypeSyncItem] = router.syncItem
+	router.handlers[tasks.TypeSyncRegion] = router.syncRegion
+	router.handlers[tasks.TypeSyncMove] = router.syncMove
 	router.handlers[tasks.TypeSyncEvolution] = router.syncEvolution
 	router.handlers[tasks.TypeDownloadAsset] = router.downloadAsset
 	return router
@@ -61,28 +64,21 @@ func (r *Router) syncPokemon(ctx context.Context, message tasks.Message) error {
 	if err := refreshDB.SyncPokemon(task.Name); err != nil {
 		return err
 	}
-	species, err := refreshDB.API.PokemonSpecies(task.Name)
-	if err != nil {
-		return err
+	var species models.PokemonSpecies
+	if err := refreshDB.DB.Select("id").Where("name = ?", task.Name).First(&species).Error; err != nil {
+		return fmt.Errorf("worker: load synced species %q: %w", task.Name, err)
 	}
-	if species.ID == 0 {
-		return fmt.Errorf("worker: species %q has no ID after sync", task.Name)
-	}
-	var pokemon []models.Pokemon
-	if err := refreshDB.DB.Where("pokemon_species_id = ?", species.ID).Find(&pokemon).Error; err != nil {
-		return fmt.Errorf("worker: load synced Pokemon for species %q: %w", task.Name, err)
-	}
-	invalidator := cache.Invalidator{Cache: refreshDB.Cache}
-	if err := invalidator.InvalidatePokemon(ctx, species.ID); err != nil {
+	if err := (cache.Invalidator{Cache: refreshDB.Cache}).InvalidatePokemon(ctx, int(species.ID)); err != nil {
 		return fmt.Errorf("worker: invalidate Pokemon species %d: %w", species.ID, err)
 	}
 	if refreshDB.Store == nil {
 		return nil
 	}
-	if r.Publisher == nil {
-		return errors.New("worker: queue publisher required to enqueue asset tasks")
+	var pokemon []models.Pokemon
+	if err := refreshDB.DB.Where("pokemon_species_id = ?", species.ID).Find(&pokemon).Error; err != nil {
+		return fmt.Errorf("worker: load synced Pokemon for species %q: %w", task.Name, err)
 	}
-	var assetMessages []tasks.Message
+	var assetTasks []tasks.DownloadAssetTask
 	for _, row := range pokemon {
 		assets := []struct {
 			kind tasks.AssetKind
@@ -97,22 +93,12 @@ func (r *Router) syncPokemon(ctx context.Context, message tasks.Message) error {
 			if asset.url == "" {
 				continue
 			}
-			assetMessage, err := tasks.NewMessage(tasks.DownloadAssetTask{
+			assetTasks = append(assetTasks, tasks.DownloadAssetTask{
 				Kind: asset.kind, EntityID: row.ID, SourceURL: asset.url, Key: asset.key,
 			})
-			if err != nil {
-				return Permanent(err)
-			}
-			assetMessage.JobID = message.JobID
-			assetMessages = append(assetMessages, assetMessage)
 		}
 	}
-	if len(assetMessages) > 0 {
-		if _, err := r.Publisher.PublishBatch(ctx, assetMessages); err != nil {
-			return fmt.Errorf("worker: enqueue asset tasks for species %q: %w", task.Name, err)
-		}
-	}
-	return nil
+	return r.enqueueAssets(ctx, message.JobID, assetTasks)
 }
 
 func (r *Router) syncType(ctx context.Context, message tasks.Message) error {
@@ -127,7 +113,72 @@ func (r *Router) syncType(ctx context.Context, message tasks.Message) error {
 	if err := refreshDB.SyncType(task.Name); err != nil {
 		return err
 	}
-	return (cache.Invalidator{Cache: refreshDB.Cache}).InvalidateAll(ctx)
+	if refreshDB.Store == nil {
+		return nil
+	}
+	var moveType models.MoveType
+	if err := refreshDB.DB.Where("name = ?", task.Name).First(&moveType).Error; err != nil {
+		return fmt.Errorf("worker: load synced type %q: %w", task.Name, err)
+	}
+	if moveType.ImgUrl == "" {
+		return nil
+	}
+	return r.enqueueAssets(ctx, message.JobID, []tasks.DownloadAssetTask{{
+		Kind: tasks.AssetTypeIcon, EntityID: uint(moveType.GenericId), SourceURL: moveType.ImgUrl,
+		Key: storage.TypeIconKey(uint(moveType.GenericId)),
+	}})
+}
+
+func (r *Router) syncItem(ctx context.Context, message tasks.Message) error {
+	task, err := tasks.Decode[tasks.SyncItemTask](message)
+	if err != nil {
+		return Permanent(err)
+	}
+	refreshDB, err := r.refreshForContext(ctx)
+	if err != nil {
+		return err
+	}
+	if err := refreshDB.SyncItem(task.Name); err != nil {
+		return err
+	}
+	if refreshDB.Store == nil {
+		return nil
+	}
+	var item models.Item
+	if err := refreshDB.DB.Where("name = ?", task.Name).First(&item).Error; err != nil {
+		return fmt.Errorf("worker: load synced item %q: %w", task.Name, err)
+	}
+	if item.SpriteUrl == "" {
+		return nil
+	}
+	return r.enqueueAssets(ctx, message.JobID, []tasks.DownloadAssetTask{{
+		Kind: tasks.AssetItemSprite, EntityID: uint(item.GenericId), SourceURL: item.SpriteUrl,
+		Key: storage.ItemSpriteKey(uint(item.GenericId)),
+	}})
+}
+
+func (r *Router) syncRegion(ctx context.Context, message tasks.Message) error {
+	task, err := tasks.Decode[tasks.SyncRegionTask](message)
+	if err != nil {
+		return Permanent(err)
+	}
+	refreshDB, err := r.refreshForContext(ctx)
+	if err != nil {
+		return err
+	}
+	return refreshDB.SyncRegion(task.Name)
+}
+
+func (r *Router) syncMove(ctx context.Context, message tasks.Message) error {
+	task, err := tasks.Decode[tasks.SyncMoveTask](message)
+	if err != nil {
+		return Permanent(err)
+	}
+	refreshDB, err := r.refreshForContext(ctx)
+	if err != nil {
+		return err
+	}
+	return refreshDB.SyncMove(task.Name)
 }
 
 func (r *Router) syncEvolution(ctx context.Context, message tasks.Message) error {
@@ -142,7 +193,29 @@ func (r *Router) syncEvolution(ctx context.Context, message tasks.Message) error
 	if err := refreshDB.SyncEvolutionChain(strconv.FormatUint(uint64(task.ChainID), 10)); err != nil {
 		return err
 	}
-	return (cache.Invalidator{Cache: refreshDB.Cache}).InvalidateAll(ctx)
+	return nil
+}
+
+func (r *Router) enqueueAssets(ctx context.Context, jobID string, assets []tasks.DownloadAssetTask) error {
+	if len(assets) == 0 || r.Refresh == nil || r.Refresh.Store == nil {
+		return nil
+	}
+	if r.Publisher == nil {
+		return errors.New("worker: queue publisher required to enqueue asset tasks")
+	}
+	messages := make([]tasks.Message, 0, len(assets))
+	for _, asset := range assets {
+		message, err := tasks.NewMessage(asset)
+		if err != nil {
+			return Permanent(err)
+		}
+		message.JobID = jobID
+		messages = append(messages, message)
+	}
+	if _, err := r.Publisher.PublishBatch(ctx, messages); err != nil {
+		return fmt.Errorf("worker: enqueue asset tasks: %w", err)
+	}
+	return nil
 }
 
 func (r *Router) downloadAsset(ctx context.Context, message tasks.Message) error {

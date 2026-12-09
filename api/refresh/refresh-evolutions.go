@@ -1,143 +1,11 @@
 package refresh
 
 import (
-	"fmt"
 	"log"
-	"strings"
 
 	"github.com/JacobPotter/poke-db/api/models"
 	"github.com/JacobPotter/pokeapi-go/structs"
-	"gorm.io/gorm/clause"
 )
-
-func (r RefreshDB) refreshEvolutionTriggers() {
-	resources, err := r.API.Resource("evolution-trigger", 0, 1500)
-
-	if err != nil {
-		log.Printf("Error getting evolution triggers: %s", err)
-		return
-	}
-
-	log.Printf("Found %d evolution triggers", len(resources.Results))
-
-	evolutionTriggers := make([]*models.EvolutionTrigger, 0, len(resources.Results))
-
-	for _, result := range resources.Results {
-		clientTrigger, err := r.API.EvolutionTrigger(result.Name)
-		if err != nil {
-			log.Printf("Error getting evolution trigger: %s", err)
-			continue
-		}
-
-		if clientTrigger.ID == 0 {
-			log.Printf("Skipping evolution trigger %q: empty response", result.Name)
-			continue
-		}
-		evolutionTriggers = append(evolutionTriggers, &models.EvolutionTrigger{
-			ID:   uint(clientTrigger.ID),
-			Name: clientTrigger.Name,
-		})
-
-	}
-
-	tx := r.DB.Clauses(clause.OnConflict{UpdateAll: true}).CreateInBatches(evolutionTriggers, 25)
-
-	if tx.Error != nil {
-		log.Printf("Error creating evolution triggers: %s", tx.Error)
-	}
-
-	log.Printf("Created %d evolution triggers", len(evolutionTriggers))
-
-}
-
-func (r RefreshDB) refreshEvolutionsChains() {
-	var count int
-
-	if r.Test {
-		count = 10
-	} else {
-		count = 1500
-	}
-
-	resources, err := r.API.Resource("evolution-chain", 0, count)
-
-	if err != nil {
-		log.Printf("Error getting evolution chain: %s", err)
-		return
-	}
-
-	log.Printf("Found %d evolution chains", len(resources.Results))
-
-	evolutionChains := make([]*models.EvolutionChain, 0, len(resources.Results))
-
-	for _, result := range resources.Results {
-		split := strings.Split(result.URL, "/")
-		id := fmt.Sprintf(split[len(split)-2])
-		clientChain, err := r.API.EvolutionChain(id)
-		if err != nil {
-			log.Printf("Error getting evolution chain: %s", err)
-			continue
-		}
-		if clientChain.ID == 0 {
-			log.Printf("Skipping evolution chain %s: empty response", id)
-			continue
-		}
-
-		clientChainLink := clientChain.Chain
-
-		var chainLink = r.getChainLinkModelFromApi(clientChainLink)
-
-		var babyTriggerItem *models.Item
-
-		if babyTriggerResult, ok := clientChain.BabyTriggerItem.(structs.Result); ok {
-			splitUrl := strings.Split(babyTriggerResult.URL, "/")
-			id := splitUrl[len(splitUrl)-2]
-			tx := r.DB.Model(models.Item{}).Where("id = ?", id).Find(&babyTriggerItem)
-			if tx.Error != nil {
-				log.Printf("Error getting item from db: %s", tx.Error)
-			}
-		} else {
-			babyTriggerItem = nil
-		}
-
-		evolutionChains = append(evolutionChains, &models.EvolutionChain{
-			ID:              uint(clientChain.ID),
-			BabyTriggerItem: babyTriggerItem,
-			ChainLink:       chainLink,
-		})
-	}
-
-	if len(evolutionChains) == 0 {
-		return
-	}
-
-	tx := r.DB.Clauses(clause.OnConflict{UpdateAll: true}).Create(evolutionChains)
-
-	if tx.Error != nil {
-		log.Printf("Error creating evolution chains: %s", tx.Error)
-	}
-
-	log.Printf("Created %d evolution chains", len(evolutionChains))
-
-}
-
-func (r RefreshDB) getChainLinkModelFromApi(clientChainLink *structs.ChainLink) (chainLink models.EvolutionChainLink) {
-
-	if clientChainLink == nil {
-		return
-	}
-
-	species := *r.getPokemonSpeciesFromName(clientChainLink.Species.Name)
-	chainLink = models.EvolutionChainLink{
-		ID:               species.ID,
-		IsBaby:           clientChainLink.IsBaby,
-		PokemonSpeciesId: species.ID,
-		EvolutionDetails: r.getEvolutionDetailsModelFromApi(clientChainLink.EvolutionDetails),
-		EvolvesTo:        r.getEvolvesToFromApi(clientChainLink.EvolvesTo, species.ID),
-	}
-
-	return chainLink
-}
 
 func (r RefreshDB) getPokemonSpeciesFromName(name string) (species *models.PokemonSpecies) {
 	tx := r.DB.Where("name = ?", name).Find(&species)
@@ -148,24 +16,6 @@ func (r RefreshDB) getPokemonSpeciesFromName(name string) (species *models.Pokem
 	}
 
 	return species
-}
-
-func (r RefreshDB) getEvolvesToFromApi(evolvesToApi []structs.ChainLink, previousSpeciesId uint) (evolvesTo []models.EvolutionChainLink) {
-	for _, link := range evolvesToApi {
-
-		species := *r.getPokemonSpeciesFromName(link.Species.Name)
-		evolvesTo = append(evolvesTo, models.EvolutionChainLink{
-			ID:               species.ID,
-			IsBaby:           link.IsBaby,
-			PokemonSpeciesId: species.ID,
-			EvolutionDetails: r.getEvolutionDetailsModelFromApi(link.EvolutionDetails),
-			EvolvesTo:        r.getEvolvesToFromApi(link.EvolvesTo, species.ID),
-			EvolvesFromId:    &previousSpeciesId,
-		})
-	}
-
-	return evolvesTo
-
 }
 
 func (r RefreshDB) getEvolutionDetailsModelFromApi(clientDetails []structs.EvolutionDetail) (evolutionDetails []models.EvolutionDetails) {
