@@ -23,7 +23,7 @@ root-level build tool; commands are run from `api/`, `frontend/`, or the reposit
     tasks (`api/tasks` payloads, `api/queue` client, `api/cmd/queue-admin`). Publish and inspect only; no consumers yet.
     Needs `noeviction` and persistence, unlike the disposable response cache.
   - **External Ingestion**: PokeAPI ingestion in `api/refresh`, run by the standalone `api/cmd/refresh-db` binary as a
-    Kubernetes CronJob (`apps/poke-db/base/refresh-db-cronjob.yaml` in `cluster-gitops`) and an Argo CD PostSync seed
+    Kubernetes CronJob (`apps/poke-db/templates/refresh-db-cronjob.yaml` in `cluster-gitops`) and an Argo CD PostSync seed
     hook (`-if-empty`).
 - **Frontend (`/frontend`)**:
   - **Runtime & Build**: Node.js 18+ (tested with Node 23 & npm 10), Vite 5, TypeScript 5.5, Tailwind CSS 3.4.
