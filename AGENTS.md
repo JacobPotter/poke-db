@@ -57,9 +57,10 @@ swag init --parseDependency --parseInternal  # Regenerate Swagger API docs (in d
 ### Backend Testing
 
 Tests connect to a real PostgreSQL 15+ database. The refresh suite uses `MockPokeAPIClient`, `storage.MemoryStore` and
-`cache.MemoryCache` (no internet). `scripts/test-db.sh` manages local test containers: Postgres on port 5433, MinIO on
-port 9002 and Redis on port 6380 (the `storage` and `cache` integration suites are skipped unless `S3_ENDPOINT` /
-`REDIS_ADDR` are set):
+`cache.MemoryCache` (no internet). `scripts/test-db.sh` manages local test containers: Postgres on port 5433, SeaweedFS
+S3 on port 9002 and Redis on port 6380 (the `storage` and `cache` integration suites are skipped unless `S3_ENDPOINT` /
+`REDIS_ADDR` are set). MinIO community images are no longer published, so the compose files use SeaweedFS as the
+S3-compatible store:
 
 ```bash
 # Run tests using the test-db script from repo root

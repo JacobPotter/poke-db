@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Manage the local test database, MinIO and Redis via Docker Compose and run backend tests.
+# Manage the local test database, S3 storage (SeaweedFS) and Redis via Docker Compose and run backend tests.
 #   scripts/test-db.sh up                 start test database container
 #   scripts/test-db.sh down               stop and remove test database container
 #   scripts/test-db.sh env                print DB_*, S3_* and REDIS_* exports: eval "$(scripts/test-db.sh env)"
@@ -22,7 +22,7 @@ export_env() {
 ensure_up() {
   echo "==> Starting test database via Docker Compose..."
   docker compose -f "$ROOT/compose.test.yaml" up -d --wait
-  echo "==> Test database ready on port ${PORT}, MinIO on port ${S3_PORT}, Redis on port ${REDIS_PORT}."
+  echo "==> Test database ready on port ${PORT}, S3 on port ${S3_PORT}, Redis on port ${REDIS_PORT}."
 }
 
 down() {

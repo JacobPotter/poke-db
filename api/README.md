@@ -118,8 +118,39 @@ REDIS_ADDR=localhost:6379
 | `WORKER_METRICS_ADDR` | Worker health/metrics listener | `:8082` |
 | `DISPATCHER_BEARER_TOKEN` | Optional bearer token for dispatcher admin API | Unset (no auth) |
 
-`docker compose up -d minio` starts a local MinIO on `:9000` (console on `:9001`, `minioadmin`/`minioadmin`).
+`docker compose up -d s3` starts a local SeaweedFS S3 gateway on `:9000` (`minioadmin`/`minioadmin`). MinIO community
+images are no longer published; any S3-compatible store works through `minio-go`.
 If object storage is unreachable at startup the API logs the error and keeps serving; only `/api/v1/assets/*` returns `503`.
+
+### Upgrading from the MinIO dev stack
+
+The SeaweedFS `s3-data` volume is separate from the old `minio-data` volume. An old `minio` container may still be
+holding host port `9000`, so from the repository root remove the old Compose containers and orphans before starting the
+new service:
+
+```bash
+docker compose down --remove-orphans
+docker compose up -d s3
+```
+
+The old named volume is left in place by `docker compose down`. If you are sure you no longer need its contents, remove
+it separately (the default project name for this checkout is `poke-db`; use your Compose project name if different):
+
+```bash
+docker volume rm poke-db_minio-data
+```
+
+Assets mirrored before the switch remain in that old volume, while their database URLs point to `/api/v1/assets/...`;
+those requests will return `404` until the assets are mirrored into `s3-data`. With the worker running and the database
+available, run a full re-seed from `api/` to restore upstream URLs and enqueue all asset mirrors:
+
+```bash
+go run ./cmd/dispatcher --all --wait
+```
+
+`--assets-only` only dispatches records that still have upstream HTTP URLs in the database, so it does not restore
+objects whose URLs were already rewritten to `/api/v1/assets/...`. The SeaweedFS filer UI is available at
+`http://localhost:8888`.
 
 `docker compose up -d redis` starts a local Redis on `:6379`. If Redis is unreachable the API serves every request from
 the database (`X-Cache: MISS`) and starts caching again once Redis is back.
