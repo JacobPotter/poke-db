@@ -1,5 +1,7 @@
 package models
 
+import "time"
+
 type ListPokemonResponse struct {
 	Pokemon  []PokemonSpecies  `json:"pokemon"`
 	Page     int               `json:"page"`
@@ -26,6 +28,7 @@ type Pokemon struct {
 	Height           int             `json:"height,omitempty"`
 	IsDefault        bool            `json:"is_default,omitempty"`
 	LearnableMoves   []Move          `gorm:"many2many:pokemon_move_sets;" json:"learnable_moves,omitempty"`
+	UpdatedAt        time.Time       `json:"-"`
 }
 
 //TODO: add species JSONb column to table
@@ -50,6 +53,7 @@ type PokemonSpecies struct {
 	IsMythical           bool      `json:"is_mythical,omitempty"`
 	Name                 string    `json:"name,omitempty"`
 	Varieties            []Pokemon `json:"varieties,omitempty"`
+	UpdatedAt            time.Time `json:"-"`
 }
 
 type ListPokemonParams struct {

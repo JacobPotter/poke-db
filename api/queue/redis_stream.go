@@ -1,17 +1,26 @@
-// Package queue wraps a Redis Stream and its consumer group for publishing
-// ingestion tasks and inspecting the stream (see package tasks). Consuming
-// (XREADGROUP, acks, redelivery) is not implemented yet.
+// Package queue wraps a Redis Stream and its consumer group for publishing,
+// consuming, recovering and inspecting ingestion tasks (see package tasks).
 package queue
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 	"strings"
+	"time"
 
 	"github.com/JacobPotter/poke-db/api/cache"
 	"github.com/JacobPotter/poke-db/api/tasks"
 	"github.com/redis/go-redis/v9"
+)
+
+const (
+	// DefaultMaxLen bounds the task stream while retaining recent history.
+	DefaultMaxLen int64 = 5000
+	// PublishBatchSize caps each Redis pipeline to limit memory use and latency.
+	PublishBatchSize = 100
 )
 
 // Stream publishes to one Redis Stream and inspects its consumer group.
@@ -31,8 +40,8 @@ func WithStreamName(name string) Option { return func(s *Stream) { s.stream = na
 // WithGroupName overrides tasks.GroupName.
 func WithGroupName(name string) Option { return func(s *Stream) { s.group = name } }
 
-// WithMaxLen trims the stream to approximately n entries on each Publish.
-// 0 (the default) keeps every entry.
+// WithMaxLen trims the stream to approximately n entries on each publish.
+// Passing 0 disables trimming.
 func WithMaxLen(n int64) Option { return func(s *Stream) { s.maxLen = n } }
 
 // NewStream creates a Stream connected lazily to cfg.Addr. It does not contact
@@ -41,7 +50,7 @@ func NewStream(cfg cache.Config, opts ...Option) (*Stream, error) {
 	if cfg.Addr == "" {
 		return nil, errors.New("queue: redis address is empty")
 	}
-	s := &Stream{stream: tasks.StreamName, group: tasks.GroupName}
+	s := &Stream{stream: tasks.StreamName, group: tasks.GroupName, maxLen: DefaultMaxLen}
 	for _, opt := range opts {
 		opt(s)
 	}
@@ -119,7 +128,216 @@ func (s *Stream) Publish(ctx context.Context, m tasks.Message) (string, error) {
 	if err != nil {
 		return "", fmt.Errorf("queue: publish to %q: %w", s.stream, err)
 	}
+	slog.Info("published ingestion task", "stream", s.stream, "message_id", m.ID, "type", m.Type, "entry_id", id)
 	return id, nil
+}
+
+// PublishBatch validates all messages before publishing them in pipelines of
+// at most PublishBatchSize commands. It returns one stream entry ID per message.
+func (s *Stream) PublishBatch(ctx context.Context, messages []tasks.Message) ([]string, error) {
+	fields := make([]map[string]any, len(messages))
+	for i, m := range messages {
+		if err := m.Validate(); err != nil {
+			return nil, fmt.Errorf("queue: validate batch message %d: %w", i, err)
+		}
+		var err error
+		fields[i], err = m.StreamFields()
+		if err != nil {
+			return nil, err
+		}
+	}
+
+	ids := make([]string, len(messages))
+	for start := 0; start < len(messages); start += PublishBatchSize {
+		end := min(start+PublishBatchSize, len(messages))
+		pipe := s.client.Pipeline()
+		commands := make([]*redis.StringCmd, end-start)
+		for i := start; i < end; i++ {
+			args := &redis.XAddArgs{Stream: s.stream, Values: fields[i]}
+			if s.maxLen > 0 {
+				args.MaxLen = s.maxLen
+				args.Approx = true
+			}
+			commands[i-start] = pipe.XAdd(ctx, args)
+		}
+		_, err := pipe.Exec(ctx)
+		if err != nil {
+			return ids[:start], fmt.Errorf("queue: publish batch to %q at message %d: %w", s.stream, start, err)
+		}
+		for i, command := range commands {
+			id, err := command.Result()
+			if err != nil {
+				return ids[:start+i], fmt.Errorf("queue: publish batch to %q at message %d: %w", s.stream, start+i, err)
+			}
+			ids[start+i] = id
+		}
+	}
+	slog.Info("published ingestion task batch", "stream", s.stream, "count", len(messages))
+	return ids, nil
+}
+
+// Delivery is one stream entry. Err is set when its stored message is corrupt;
+// the entry remains available for dead-lettering and acknowledgement.
+type Delivery struct {
+	ID      string
+	Message tasks.Message
+	Fields  map[string]any
+	Err     error
+}
+
+// Read reads new group entries. Redis requires BLOCK to be positive here; a
+// zero block would wait forever and prevent graceful worker shutdown.
+func (s *Stream) Read(ctx context.Context, consumer string, count int64, block time.Duration) ([]Delivery, error) {
+	if consumer == "" {
+		return nil, errors.New("queue: consumer name is required")
+	}
+	if count <= 0 {
+		return nil, errors.New("queue: read count must be positive")
+	}
+	if block <= 0 {
+		return nil, errors.New("queue: read block duration must be positive")
+	}
+	streams, err := s.client.XReadGroup(ctx, &redis.XReadGroupArgs{
+		Group: s.group, Consumer: consumer, Streams: []string{s.stream, ">"}, Count: count, Block: block,
+	}).Result()
+	if errors.Is(err, redis.Nil) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("queue: read from %q: %w", s.stream, err)
+	}
+	return deliveries(streams), nil
+}
+
+// Ack acknowledges entries after successful processing or dead-lettering.
+func (s *Stream) Ack(ctx context.Context, ids ...string) error {
+	if len(ids) == 0 {
+		return nil
+	}
+	if err := s.client.XAck(ctx, s.stream, s.group, ids...).Err(); err != nil {
+		return fmt.Errorf("queue: acknowledge entries on %q: %w", s.stream, err)
+	}
+	return nil
+}
+
+// AutoClaim reassigns pending entries idle for at least idle to consumer. The
+// returned cursor should be passed back on the next call; use "0-0" initially.
+func (s *Stream) AutoClaim(ctx context.Context, consumer string, idle time.Duration, start string, count int64) ([]Delivery, string, error) {
+	if consumer == "" {
+		return nil, "", errors.New("queue: consumer name is required")
+	}
+	if idle <= 0 || count <= 0 {
+		return nil, "", errors.New("queue: auto-claim idle duration and count must be positive")
+	}
+	if start == "" {
+		start = "0-0"
+	}
+	entries, next, err := s.client.XAutoClaim(ctx, &redis.XAutoClaimArgs{
+		Stream: s.stream, Group: s.group, Consumer: consumer, MinIdle: idle, Start: start, Count: count,
+	}).Result()
+	if err != nil {
+		return nil, "", fmt.Errorf("queue: claim pending entries on %q: %w", s.stream, err)
+	}
+	return deliveries([]redis.XStream{{Messages: entries}}), next, nil
+}
+
+func deliveries(streams []redis.XStream) []Delivery {
+	var result []Delivery
+	for _, stream := range streams {
+		for _, entry := range stream.Messages {
+			fields := make(map[string]any, len(entry.Values))
+			for key, value := range entry.Values {
+				fields[key] = value
+			}
+			delivery := Delivery{ID: entry.ID, Fields: fields}
+			message, err := tasks.MessageFromStreamFields(fields)
+			if err == nil {
+				err = message.Validate()
+			}
+			delivery.Message, delivery.Err = message, err
+			result = append(result, delivery)
+		}
+	}
+	return result
+}
+
+// DeadLetter copies a failed delivery to the dedicated DLQ stream.
+func (s *Stream) DeadLetter(ctx context.Context, delivery Delivery, reason string) (string, error) {
+	raw, err := json.Marshal(delivery.Fields)
+	if err != nil {
+		return "", fmt.Errorf("queue: encode dead-letter fields: %w", err)
+	}
+	id, err := s.client.XAdd(ctx, &redis.XAddArgs{
+		Stream: tasks.DLQStreamName,
+		Values: map[string]any{
+			"source_stream": s.stream,
+			"source_id":     delivery.ID,
+			"message_id":    delivery.Message.ID,
+			"type":          string(delivery.Message.Type),
+			"reason":        reason,
+			"failed_at":     time.Now().UTC().Format(time.RFC3339Nano),
+			"fields":        string(raw),
+		},
+	}).Result()
+	if err != nil {
+		return "", fmt.Errorf("queue: dead-letter entry %s: %w", delivery.ID, err)
+	}
+	return id, nil
+}
+
+// PendingEntries returns detailed pending records (XPENDING extended).
+func (s *Stream) PendingEntries(ctx context.Context, start, end string, count int64) ([]redis.XPendingExt, error) {
+	if start == "" {
+		start = "-"
+	}
+	if end == "" {
+		end = "+"
+	}
+	if count <= 0 {
+		return nil, errors.New("queue: pending entry count must be positive")
+	}
+	entries, err := s.client.XPendingExt(ctx, &redis.XPendingExtArgs{
+		Stream: s.stream, Group: s.group, Start: start, End: end, Count: count,
+	}).Result()
+	if err != nil {
+		return nil, fmt.Errorf("queue: extended pending entries on %q: %w", s.stream, err)
+	}
+	return entries, nil
+}
+
+// Consumers returns the consumer list for this stream group.
+func (s *Stream) Consumers(ctx context.Context) ([]redis.XInfoConsumer, error) {
+	consumers, err := s.client.XInfoConsumers(ctx, s.stream, s.group).Result()
+	if err != nil {
+		return nil, fmt.Errorf("queue: consumers on %q: %w", s.stream, err)
+	}
+	return consumers, nil
+}
+
+// Stats is the queue's current stream and consumer-group state.
+type Stats struct {
+	StreamLength int64
+	Pending      int64
+	Lag          int64
+	Consumers    int64
+	DLQLength    int64
+}
+
+// Stats returns the stream, group and DLQ counters used by /metrics and admin.
+func (s *Stream) Stats(ctx context.Context) (Stats, error) {
+	length, err := s.Len(ctx)
+	if err != nil {
+		return Stats{}, err
+	}
+	group, err := s.GroupInfo(ctx)
+	if err != nil {
+		return Stats{}, err
+	}
+	dlqLength, err := s.client.XLen(ctx, tasks.DLQStreamName).Result()
+	if err != nil {
+		return Stats{}, fmt.Errorf("queue: length of DLQ %q: %w", tasks.DLQStreamName, err)
+	}
+	return Stats{StreamLength: length, Pending: group.Pending, Lag: group.Lag, Consumers: group.Consumers, DLQLength: dlqLength}, nil
 }
 
 // Len returns the number of entries in the stream (XLEN).

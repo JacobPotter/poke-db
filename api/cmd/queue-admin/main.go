@@ -67,16 +67,30 @@ func main() {
 }
 
 func info(ctx context.Context, s *queue.Stream) {
-	n, err := s.Len(ctx)
+	stats, err := s.Stats(ctx)
 	if err != nil {
 		log.Fatalf("queue-admin: %v", err)
 	}
-	fmt.Printf("stream %q length: %d\n", s.StreamName(), n)
-
 	g, err := s.GroupInfo(ctx)
 	if err != nil {
 		log.Fatalf("queue-admin: %v", err)
 	}
+	fmt.Printf("stream %q length=%d dlq_length=%d\n", s.StreamName(), stats.StreamLength, stats.DLQLength)
 	fmt.Printf("group %q: consumers=%d pending=%d last_delivered=%s lag=%d\n",
-		g.Name, g.Consumers, g.Pending, g.LastDeliveredID, g.Lag)
+		g.Name, stats.Consumers, stats.Pending, g.LastDeliveredID, stats.Lag)
+
+	consumers, err := s.Consumers(ctx)
+	if err != nil {
+		log.Fatalf("queue-admin: %v", err)
+	}
+	for _, consumer := range consumers {
+		fmt.Printf("consumer %q: pending=%d idle=%s\n", consumer.Name, consumer.Pending, consumer.Idle)
+	}
+	pending, err := s.PendingEntries(ctx, "", "", 100)
+	if err != nil {
+		log.Fatalf("queue-admin: %v", err)
+	}
+	for _, entry := range pending {
+		fmt.Printf("pending %s: consumer=%q deliveries=%d idle=%s\n", entry.ID, entry.Consumer, entry.RetryCount, entry.Idle)
+	}
 }

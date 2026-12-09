@@ -15,6 +15,9 @@ import (
 // StreamName is the Redis Stream that carries ingestion tasks.
 const StreamName = "stream:poke:tasks"
 
+// DLQStreamName stores tasks that cannot be processed after retrying.
+const DLQStreamName = "stream:poke:tasks:dlq"
+
 // GroupName is the consumer group that reads StreamName.
 const GroupName = "poke-ingest-group"
 
@@ -23,6 +26,7 @@ type Type string
 
 const (
 	TypeSyncPokemon    Type = "sync_pokemon"
+	TypeSyncType       Type = "sync_type"
 	TypeSyncEvolution  Type = "sync_evolution"
 	TypeDownloadAsset  Type = "download_asset"
 	TypeGenerateVector Type = "generate_vector"
@@ -38,8 +42,9 @@ type Payload interface {
 
 // SyncPokemonTask refreshes one Pokémon (and its species) from PokeAPI.
 type SyncPokemonTask struct {
-	PokemonID uint   `json:"pokemon_id,omitempty"`
-	Name      string `json:"name"`
+	PokemonID  uint   `json:"pokemon_id,omitempty"`
+	Name       string `json:"name"`
+	Generation int    `json:"generation,omitempty"`
 }
 
 func (SyncPokemonTask) TaskType() Type { return TypeSyncPokemon }
@@ -47,6 +52,20 @@ func (SyncPokemonTask) TaskType() Type { return TypeSyncPokemon }
 func (t SyncPokemonTask) Validate() error {
 	if t.Name == "" {
 		return errors.New("tasks: sync_pokemon: name is required")
+	}
+	return nil
+}
+
+// SyncTypeTask refreshes one move type and its damage relations from PokeAPI.
+type SyncTypeTask struct {
+	Name string `json:"name"`
+}
+
+func (SyncTypeTask) TaskType() Type { return TypeSyncType }
+
+func (t SyncTypeTask) Validate() error {
+	if t.Name == "" {
+		return errors.New("tasks: sync_type: name is required")
 	}
 	return nil
 }
@@ -124,6 +143,7 @@ func (t GenerateVectorTask) Validate() error {
 // of the *Task types above.
 type Message struct {
 	ID        string          `json:"id"`
+	JobID     string          `json:"job_id,omitempty"`
 	Type      Type            `json:"type"`
 	Attempt   int             `json:"attempt"`
 	CreatedAt time.Time       `json:"created_at"`
@@ -175,6 +195,8 @@ func (m Message) Validate() error {
 	switch m.Type {
 	case TypeSyncPokemon:
 		_, err = Decode[SyncPokemonTask](m)
+	case TypeSyncType:
+		_, err = Decode[SyncTypeTask](m)
 	case TypeSyncEvolution:
 		_, err = Decode[SyncEvolutionTask](m)
 	case TypeDownloadAsset:

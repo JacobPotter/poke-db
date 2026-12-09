@@ -16,11 +16,16 @@ graph TD
     end
 
     subgraph DataIngestion ["Data Ingestion Subsystem"]
-        CronJob["K8s CronJob (Nightly) / PostSync Seed Hook"]
+        CronJob["Legacy refresh-db CronJob (kept as safe path)"]
         RefreshBinary["refresh-db binary (api/refresh)"]
         CronJob --> RefreshBinary
         PokeAPI -->|HTTP REST / Pagination| RefreshBinary
         GitHubSprites -->|Asset download| RefreshBinary
+        Dispatcher["dispatcher (CLI / optional admin API)"]
+        Worker["worker deployment (bounded consumers)"]
+        Dispatcher -->|batch task publish| TaskStream["Redis Stream"]
+        TaskStream --> Worker
+        PokeAPI -->|rate-limited entity sync| Worker
     end
 
     subgraph DatabaseLayer ["Database Layer"]
@@ -30,6 +35,10 @@ graph TD
         RefreshBinary -->|Mirror sprites, artwork, cries| MinIO
         Redis[("Redis response cache (poke:*)")]
         RefreshBinary -->|Flush poke:* after refresh| Redis
+        Worker -->|invalidate refreshed entity keys| Redis
+        Worker -->|asset tasks| MinIO
+        Worker -->|upsert entity rows| Postgres
+        TaskStream -->|terminal failures| DLQ["Redis DLQ stream"]
     end
 
     subgraph BackendAPI ["Backend API (Go 1.23 / Gin)"]
@@ -250,12 +259,26 @@ Redis errors fall back to the database and never fail a request.
 ### Ingestion Task Stream
 
 Granular ingestion work is described by typed payloads in `api/tasks` (`SyncPokemonTask`, `SyncEvolutionTask`,
-`DownloadAssetTask`, `GenerateVectorTask`) wrapped in a `tasks.Message` envelope. `api/queue` publishes them to the Redis
-Stream `stream:poke:tasks` (`XADD`) and manages the consumer group `poke-ingest-group` (`XGROUP CREATE ... MKSTREAM`).
-Only publishing and inspection exist so far; there are no consumers and `refresh-db` does not enqueue yet.
+`SyncTypeTask`, `DownloadAssetTask`, `GenerateVectorTask`) wrapped in a `tasks.Message` envelope with a job correlation ID.
+`api/dispatcher` filters PokeAPI indexes by entity, generation, explicit IDs or inclusive ID range, then publishes
+in chunks of at most 100 messages to `stream:poke:tasks`. The optional admin service accepts `POST /api/v1/admin/sync`
+and can require `DISPATCHER_BEARER_TOKEN`; `/healthz` and `/metrics` expose service and queue state.
+
+`api/worker` runs a bounded consumer pool (`COUNT 10`, blocking reads, hostname consumer IDs), limits upstream PokeAPI
+requests to 20/s with burst 5, retries transient failures with exponential backoff, reclaims deliveries idle for five
+minutes, and acknowledges only after processing or successful DLQ publication. Permanent errors and exhausted retries
+are copied to `stream:poke:tasks:dlq`. Per-item syncs are ID-based upserts; type/evolution syncs invalidate all cached
+responses and Pokemon sync invalidates each variety key. When object storage is configured, Pokemon sync enqueues asset
+download tasks for the worker to mirror.
+
+The legacy `refresh-db` binary remains the safe full-refresh path and does not enqueue queue tasks. Its CronJob stays
+suspended by default while dispatcher/worker rollout is validated; the ArgoCD PostSync seed hook continues to use
+`refresh-db -if-empty`.
+
 Unlike the response cache, the stream is not disposable: the Redis instance holding it must use `maxmemory-policy
 noeviction` (or be separate from the cache) and have persistence enabled. `go run ./cmd/queue-admin init|info|publish-sample`
-creates the group and inspects the stream; `redis-cli XINFO GROUPS stream:poke:tasks` shows the group.
+creates the group and inspects stream length, consumers, pending entries and DLQ length; `redis-cli XINFO GROUPS
+stream:poke:tasks` shows the group. Stream publishing defaults to an approximate max length of 5,000.
 
 ---
 

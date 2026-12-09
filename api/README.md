@@ -14,7 +14,11 @@ api/
 ├── cmd/
 │   ├── queue-admin/       # Create/inspect the ingestion task stream (init, info, publish-sample)
 │   │   └── main.go
-│   └── refresh-db/        # Standalone binary for PokeAPI data ingestion
+│   ├── dispatcher/        # Build and publish batched sync jobs
+│   │   └── main.go
+│   ├── refresh-db/        # Standalone binary for PokeAPI data ingestion
+│   │   └── main.go
+│   └── worker/            # Bounded Redis Stream consumer pool
 │       └── main.go
 ├── controllers/           # HTTP handlers & Testify integration test suites
 │   ├── assets.go          # GET /assets/* — streams assets from MinIO
@@ -59,8 +63,10 @@ api/
 │   ├── typeroutes/
 │   └── setup.go
 ├── queue/                 # Redis Stream client: publish tasks, create consumer group, inspect stream
+├── dispatcher/            # Filters, index chunking, batch publisher and admin HTTP server
 ├── storage/               # ObjectStore interface, MinIO client, in-memory store, asset keys
 ├── tasks/                 # Typed ingestion task payloads and the stream message envelope
+├── worker/                # Task routing, retry/DLQ, reclaim, rate-limited PokeAPI client
 ├── seed/                  # Offline pre-seeded database dump
 │   └── mock-dump.sql
 ├── main.go                # API server entrypoint & Swagger annotations
@@ -108,6 +114,16 @@ REDIS_ADDR=localhost:6379
 | `REDIS_POOL_SIZE` | Maximum pooled Redis connections | `10` |
 | `REDIS_MIN_IDLE_CONNS` | Idle Redis connections kept open | `2` |
 | `REDIS_TIMEOUT` | Dial/read/write timeout (Go duration) | `250ms` |
+| `WORKER_CONCURRENCY` | Maximum concurrent task handlers | `5` |
+| `WORKER_MAX_ATTEMPTS` | Attempts before a task is moved to the DLQ | `3` |
+| `WORKER_READ_COUNT` | Maximum stream entries read per batch | `10` |
+| `WORKER_READ_BLOCK` | Blocking read duration | `2s` |
+| `WORKER_RECLAIM_IDLE` | Minimum pending idle duration before reclaim | `5m` |
+| `WORKER_RECLAIM_INTERVAL` | Reclaim polling interval | `30s` |
+| `WORKER_RETRY_BASE_DELAY` | Exponential retry delay base | `250ms` |
+| `WORKER_DRAIN_TIMEOUT` | Per-task shutdown/drain deadline | `30s` |
+| `WORKER_METRICS_ADDR` | Worker health/metrics listener | `:8082` |
+| `DISPATCHER_BEARER_TOKEN` | Optional bearer token for dispatcher admin API | Unset (no auth) |
 
 `docker compose up -d minio` starts a local MinIO on `:9000` (console on `:9001`, `minioadmin`/`minioadmin`).
 If object storage is unreachable at startup the API logs the error and keeps serving; only `/api/v1/assets/*` returns `503`.
@@ -179,6 +195,29 @@ After a successful run (including `-assets-only`) `refresh-db` deletes every cac
   cd api
   go run ./cmd/refresh-db -assets-only
   ```
+
+### Option C: Asynchronous task dispatch
+
+The legacy `refresh-db` binary remains the safe full-refresh path and is not replaced by task dispatch. The dispatcher
+and worker are available for validating granular updates; the dispatcher CronJob is intended to remain suspended by
+default until its behavior is verified in the cluster. The ArgoCD PostSync seed hook continues using `refresh-db -if-empty`.
+
+```bash
+cd api
+go run ./cmd/queue-admin init
+go run ./cmd/dispatcher --all
+go run ./cmd/dispatcher --pokemon-only --gen 1
+go run ./cmd/dispatcher --types-only --limit 5
+go run ./cmd/dispatcher --serve # POST /api/v1/admin/sync, GET /healthz, GET /metrics
+go run ./cmd/worker # GET /healthz and /metrics on WORKER_METRICS_ADDR (:8082 by default)
+go run ./cmd/queue-admin info
+```
+
+Dispatcher filters accept `--gen` (1..9), `--ids` (comma-separated), `--range start-end`, entity-only switches and
+`--limit`. Admin requests accept the same fields as JSON and can be protected with `DISPATCHER_BEARER_TOKEN`. Worker
+PokeAPI calls use a shared 20 requests/second limiter with burst 5; transient errors are retried, abandoned deliveries
+are reclaimed after five minutes, and terminal failures are written to `stream:poke:tasks:dlq`. Keep the task-stream
+Redis deployment durable (`noeviction` and persistence); the stream is not the disposable response cache.
 
 ---
 

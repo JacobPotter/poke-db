@@ -32,6 +32,10 @@ type RefreshDB struct {
 // cacheFlushTimeout bounds FlushCache.
 const cacheFlushTimeout = 30 * time.Second
 
+// ErrDependencyMissing indicates that a task depends on a row not yet ingested.
+// Workers retry this error because upstream tasks may still be in flight.
+var ErrDependencyMissing = errors.New("refresh: dependency missing")
+
 type DamageLink struct {
 	Name string `json:"name"`
 	URL  string `json:"url"`
