@@ -125,7 +125,7 @@ To decouple API startup from heavy migration logic and ensure schema stability:
    `models.MigrateAll()` is invoked exclusively by:
    - The standalone `refresh-db` binary (`api/cmd/refresh-db`)
    - The refresh test suite (`api/refresh/refresh-db_test.go`)
-   - The ArgoCD PostSync hook (`apps/poke-db/base/refresh-db-seed-hook.yaml` in `cluster-gitops`)
+   - The ArgoCD PostSync hook (`apps/poke-db/templates/refresh-db-seed-hook.yaml` in `cluster-gitops`)
 
 ```mermaid
 classDiagram
