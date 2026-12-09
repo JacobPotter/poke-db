@@ -247,6 +247,16 @@ The API caches hot, rarely-changing reads in Redis using cache-aside (`controlle
 A hit is written straight from Redis without querying Postgres; responses carry `X-Cache: HIT` or `X-Cache: MISS`.
 Redis errors fall back to the database and never fail a request.
 
+### Ingestion Task Stream
+
+Granular ingestion work is described by typed payloads in `api/tasks` (`SyncPokemonTask`, `SyncEvolutionTask`,
+`DownloadAssetTask`, `GenerateVectorTask`) wrapped in a `tasks.Message` envelope. `api/queue` publishes them to the Redis
+Stream `stream:poke:tasks` (`XADD`) and manages the consumer group `poke-ingest-group` (`XGROUP CREATE ... MKSTREAM`).
+Only publishing and inspection exist so far; there are no consumers and `refresh-db` does not enqueue yet.
+Unlike the response cache, the stream is not disposable: the Redis instance holding it must use `maxmemory-policy
+noeviction` (or be separate from the cache) and have persistence enabled. `go run ./cmd/queue-admin init|info|publish-sample`
+creates the group and inspects the stream; `redis-cli XINFO GROUPS stream:poke:tasks` shows the group.
+
 ---
 
 ## 5. Frontend Architecture & State Management

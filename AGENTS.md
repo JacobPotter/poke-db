@@ -19,6 +19,9 @@ root-level build tool; commands are run from `api/`, `frontend/`, or the reposit
   - **Response Cache**: Redis 7 via `github.com/redis/go-redis/v9` (`api/cache`), cache-aside for
     `GET /pokemon/:id`, `GET /type`, `GET /evolution/:id` and `GET /evolution/chain/:id` with an `X-Cache: HIT|MISS`
     header. Configured by `REDIS_*` env vars; unset `REDIS_ADDR` disables caching.
+  - **Task Stream**: Redis Stream `stream:poke:tasks` with consumer group `poke-ingest-group` for granular ingestion
+    tasks (`api/tasks` payloads, `api/queue` client, `api/cmd/queue-admin`). Publish and inspect only; no consumers yet.
+    Needs `noeviction` and persistence, unlike the disposable response cache.
   - **External Ingestion**: PokeAPI ingestion in `api/refresh`, run by the standalone `api/cmd/refresh-db` binary as a
     Kubernetes CronJob (`apps/poke-db/base/refresh-db-cronjob.yaml` in `cluster-gitops`) and an Argo CD PostSync seed
     hook (`-if-empty`).
