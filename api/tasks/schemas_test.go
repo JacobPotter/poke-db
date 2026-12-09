@@ -9,6 +9,7 @@ import (
 func TestNewMessageAndDecodeRoundTrip(t *testing.T) {
 	cases := []Payload{
 		SyncPokemonTask{PokemonID: 25, Name: "pikachu"},
+		SyncTypeTask{Name: "electric"},
 		SyncEvolutionTask{ChainID: 10},
 		DownloadAssetTask{Kind: AssetArtwork, EntityID: 25, SourceURL: "https://example.test/25.png", Key: "pokemon/25/official_artwork.png"},
 		GenerateVectorTask{PokemonID: 25, Model: "text-embedding"},
@@ -41,6 +42,31 @@ func TestDecodeReturnsTypedPayload(t *testing.T) {
 	got, err := Decode[SyncPokemonTask](m)
 	require.NoError(t, err)
 	require.Equal(t, want, got)
+}
+
+func TestSyncTypeTaskValidation(t *testing.T) {
+	_, err := NewMessage(SyncTypeTask{})
+	require.ErrorContains(t, err, "name is required")
+
+	want := SyncTypeTask{Name: "electric"}
+	m, err := NewMessage(want)
+	require.NoError(t, err)
+	got, err := Decode[SyncTypeTask](m)
+	require.NoError(t, err)
+	require.Equal(t, want, got)
+}
+
+func TestMessageJobIDRoundTrip(t *testing.T) {
+	m, err := NewMessage(SyncPokemonTask{Name: "pikachu", Generation: 1})
+	require.NoError(t, err)
+	m.JobID = "job-123"
+
+	fields, err := m.StreamFields()
+	require.NoError(t, err)
+	got, err := MessageFromStreamFields(fields)
+	require.NoError(t, err)
+	require.Equal(t, m.JobID, got.JobID)
+	require.Equal(t, m.Payload, got.Payload)
 }
 
 func TestDecodeRejectsTypeMismatch(t *testing.T) {

@@ -1,0 +1,201 @@
+package worker
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"net/http"
+	"net/url"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/JacobPotter/poke-db/api/refresh"
+	"github.com/JacobPotter/pokeapi-go/structs"
+	"golang.org/x/time/rate"
+)
+
+const (
+	defaultPokeAPIURL  = "https://pokeapi.co/api/v2"
+	defaultMaxRetries  = 3
+	maxPokeAPIResponse = 16 << 20
+)
+
+// HTTPStatusError is returned for non-success PokeAPI responses.
+type HTTPStatusError struct {
+	StatusCode int
+	Endpoint   string
+	Body       string
+}
+
+func (e *HTTPStatusError) Error() string {
+	return fmt.Sprintf("PokeAPI %s returned HTTP %d: %s", e.Endpoint, e.StatusCode, e.Body)
+}
+
+// PokeAPIHTTPClient avoids pokeapi-go's error-response cache and shares a
+// bounded request rate across all worker goroutines.
+type PokeAPIHTTPClient struct {
+	Client     *http.Client
+	Limiter    *rate.Limiter
+	BaseURL    string
+	MaxRetries int
+	Context    context.Context
+}
+
+func NewPokeAPIHTTPClient() *PokeAPIHTTPClient {
+	return &PokeAPIHTTPClient{
+		Client:     &http.Client{Timeout: 30 * time.Second},
+		Limiter:    rate.NewLimiter(rate.Limit(20), 5),
+		BaseURL:    defaultPokeAPIURL,
+		MaxRetries: defaultMaxRetries,
+	}
+}
+
+func (c *PokeAPIHTTPClient) Resource(endpoint string, offset, limit int) (structs.Resource, error) {
+	query := url.Values{"offset": {strconv.Itoa(offset)}, "limit": {strconv.Itoa(limit)}}
+	return getResult[structs.Resource](c, endpoint, query)
+}
+
+func (c *PokeAPIHTTPClient) PokemonSpecies(name string) (structs.PokemonSpecies, error) {
+	return getResult[structs.PokemonSpecies](c, "pokemon-species/"+url.PathEscape(name), nil)
+}
+
+func (c *PokeAPIHTTPClient) Pokemon(name string) (structs.Pokemon, error) {
+	return getResult[structs.Pokemon](c, "pokemon/"+url.PathEscape(name), nil)
+}
+
+func (c *PokeAPIHTTPClient) Type(name string) (structs.Type, error) {
+	return getResult[structs.Type](c, "type/"+url.PathEscape(name), nil)
+}
+
+func (c *PokeAPIHTTPClient) Item(name string) (structs.Item, error) {
+	return getResult[structs.Item](c, "item/"+url.PathEscape(name), nil)
+}
+
+func (c *PokeAPIHTTPClient) Region(name string) (structs.Region, error) {
+	return getResult[structs.Region](c, "region/"+url.PathEscape(name), nil)
+}
+
+func (c *PokeAPIHTTPClient) Location(name string) (structs.Location, error) {
+	return getResult[structs.Location](c, "location/"+url.PathEscape(name), nil)
+}
+
+func (c *PokeAPIHTTPClient) Move(name string) (structs.Move, error) {
+	return getResult[structs.Move](c, "move/"+url.PathEscape(name), nil)
+}
+
+func (c *PokeAPIHTTPClient) EvolutionTrigger(name string) (structs.EvolutionTrigger, error) {
+	return getResult[structs.EvolutionTrigger](c, "evolution-trigger/"+url.PathEscape(name), nil)
+}
+
+func (c *PokeAPIHTTPClient) EvolutionChain(id string) (structs.EvolutionChain, error) {
+	return getResult[structs.EvolutionChain](c, "evolution-chain/"+url.PathEscape(id), nil)
+}
+
+func getResult[T any](c *PokeAPIHTTPClient, endpoint string, query url.Values) (T, error) {
+	var result T
+	ctx := c.Context
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	err := c.get(ctx, endpoint, query, &result)
+	return result, err
+}
+
+// WithContext returns a shallow client copy whose requests use ctx. The limiter
+// and HTTP connection pool remain shared across concurrent tasks.
+func (c *PokeAPIHTTPClient) WithContext(ctx context.Context) *PokeAPIHTTPClient {
+	copy := *c
+	copy.Context = ctx
+	return &copy
+}
+
+func (c *PokeAPIHTTPClient) get(ctx context.Context, endpoint string, query url.Values, target any) error {
+	if c.Client == nil {
+		return errors.New("worker: PokeAPI HTTP client is nil")
+	}
+	baseURL := c.BaseURL
+	if baseURL == "" {
+		baseURL = defaultPokeAPIURL
+	}
+	requestURL := strings.TrimRight(baseURL, "/") + "/" + strings.TrimLeft(endpoint, "/")
+	if len(query) > 0 {
+		requestURL += "?" + query.Encode()
+	}
+	retries := c.MaxRetries
+	if retries < 0 {
+		retries = 0
+	}
+	for attempt := 0; ; attempt++ {
+		if c.Limiter != nil {
+			if err := c.Limiter.Wait(ctx); err != nil {
+				return fmt.Errorf("worker: wait for PokeAPI rate limit: %w", err)
+			}
+		}
+		req, err := http.NewRequestWithContext(ctx, http.MethodGet, requestURL, nil)
+		if err != nil {
+			return fmt.Errorf("worker: create PokeAPI request: %w", err)
+		}
+		response, err := c.Client.Do(req)
+		if err != nil {
+			return fmt.Errorf("worker: request PokeAPI %s: %w", endpoint, err)
+		}
+		body, readErr := io.ReadAll(io.LimitReader(response.Body, maxPokeAPIResponse))
+		closeErr := response.Body.Close()
+		if readErr != nil {
+			return fmt.Errorf("worker: read PokeAPI response %s: %w", endpoint, readErr)
+		}
+		if closeErr != nil {
+			return fmt.Errorf("worker: close PokeAPI response %s: %w", endpoint, closeErr)
+		}
+		if response.StatusCode == http.StatusTooManyRequests && attempt < retries {
+			delay := retryAfter(response.Header.Get("Retry-After"), attempt)
+			if err := waitContext(ctx, delay); err != nil {
+				return fmt.Errorf("worker: wait to retry PokeAPI %s: %w", endpoint, err)
+			}
+			continue
+		}
+		if response.StatusCode < http.StatusOK || response.StatusCode >= http.StatusMultipleChoices {
+			return &HTTPStatusError{StatusCode: response.StatusCode, Endpoint: endpoint, Body: strings.TrimSpace(string(body))}
+		}
+		if err := json.Unmarshal(body, target); err != nil {
+			return fmt.Errorf("worker: decode PokeAPI response %s: %w", endpoint, err)
+		}
+		return nil
+	}
+}
+
+func retryAfter(value string, attempt int) time.Duration {
+	if seconds, err := strconv.Atoi(value); err == nil && seconds >= 0 {
+		return time.Duration(seconds) * time.Second
+	}
+	if retryAt, err := http.ParseTime(value); err == nil {
+		if delay := time.Until(retryAt); delay > 0 {
+			return delay
+		}
+		return 0
+	}
+	delay := 500 * time.Millisecond * time.Duration(1<<attempt)
+	if delay > 8*time.Second {
+		return 8 * time.Second
+	}
+	return delay
+}
+
+func waitContext(ctx context.Context, delay time.Duration) error {
+	if delay <= 0 {
+		return nil
+	}
+	timer := time.NewTimer(delay)
+	defer timer.Stop()
+	select {
+	case <-ctx.Done():
+		return ctx.Err()
+	case <-timer.C:
+		return nil
+	}
+}
+
+var _ refresh.PokeAPIClient = (*PokeAPIHTTPClient)(nil)

@@ -118,6 +118,42 @@ func (s *MockRefreshDbTestSuite) TestRefreshDb() {
 	s.assertAssetsMirrored(store)
 }
 
+func (s *MockRefreshDbTestSuite) TestPerItemSyncsAreIdempotent() {
+	r := RefreshDB{DB: models.DB, Test: true, API: NewMockPokeAPIClient()}
+	s.Require().NoError(r.Run(), "seed dependencies before item syncs")
+
+	for _, operation := range []struct {
+		name string
+		run  func() error
+	}{
+		{name: "pokemon", run: func() error { return r.SyncPokemon("bulbasaur") }},
+		{name: "type", run: func() error { return r.SyncType("grass") }},
+		{name: "evolution", run: func() error { return r.SyncEvolutionChain("1") }},
+	} {
+		s.Run(operation.name, func() {
+			s.Require().NoError(operation.run())
+			before := s.countRows(operation.name)
+			s.Require().NoError(operation.run())
+			s.Equal(before, s.countRows(operation.name), "repeated sync should update, not duplicate")
+		})
+	}
+}
+
+func (s *MockRefreshDbTestSuite) countRows(kind string) int64 {
+	var model any
+	switch kind {
+	case "pokemon":
+		model = &models.PokemonSpecies{}
+	case "type":
+		model = &models.MoveType{}
+	case "evolution":
+		model = &models.EvolutionChain{}
+	}
+	var count int64
+	s.Require().NoError(models.DB.Model(model).Count(&count).Error)
+	return count
+}
+
 func (s *MockRefreshDbTestSuite) assertAssetsMirrored(store *storage.MemoryStore) {
 	ctx := context.Background()
 

@@ -4,10 +4,12 @@ import (
 	"context"
 	"os"
 	"testing"
+	"time"
 
 	"github.com/JacobPotter/poke-db/api/cache"
 	"github.com/JacobPotter/poke-db/api/tasks"
 	"github.com/google/uuid"
+	"github.com/redis/go-redis/v9"
 	"github.com/stretchr/testify/require"
 	"github.com/stretchr/testify/suite"
 )
@@ -24,6 +26,13 @@ func TestDefaultNamesMatchTasksPackage(t *testing.T) {
 func TestNewStreamRequiresAddr(t *testing.T) {
 	_, err := NewStream(cache.Config{})
 	require.Error(t, err)
+}
+
+func TestDefaultMaxLen(t *testing.T) {
+	st, err := NewStream(cache.Config{Addr: "localhost:0"})
+	require.NoError(t, err)
+	defer st.Close()
+	require.Equal(t, DefaultMaxLen, st.maxLen)
 }
 
 // RedisStreamTestSuite runs against a real Redis server. It is skipped unless
@@ -142,4 +151,79 @@ func (s *RedisStreamTestSuite) TestGroupCreatedAfterPublishSeesEarlierTasks() {
 	g, err := s.stream.GroupInfo(ctx)
 	s.Require().NoError(err)
 	s.EqualValues(1, g.Lag, "group starts at the beginning of the stream")
+}
+
+func (s *RedisStreamTestSuite) TestPublishBatch1000Messages() {
+	ctx := context.Background()
+	messages := make([]tasks.Message, 1000)
+	for i := range messages {
+		message, err := tasks.NewMessage(tasks.SyncPokemonTask{Name: "pokemon"})
+		s.Require().NoError(err)
+		messages[i] = message
+	}
+	start := time.Now()
+	ids, err := s.stream.PublishBatch(ctx, messages)
+	s.Require().NoError(err)
+	s.Require().Len(ids, len(messages))
+	s.Less(time.Since(start), 2*time.Second)
+	n, err := s.stream.Len(ctx)
+	s.Require().NoError(err)
+	s.EqualValues(len(messages), n)
+}
+
+func (s *RedisStreamTestSuite) TestReadMalformedEntryAckAndDeadLetter() {
+	ctx := context.Background()
+	s.Require().NoError(s.stream.EnsureGroup(ctx))
+	m, err := tasks.NewMessage(tasks.SyncPokemonTask{Name: "pikachu"})
+	s.Require().NoError(err)
+	_, err = s.stream.Publish(ctx, m)
+	s.Require().NoError(err)
+	_, err = s.stream.client.XAdd(ctx, &redis.XAddArgs{
+		Stream: s.stream.StreamName(), Values: map[string]any{"message": "not-json", "type": "sync_pokemon"},
+	}).Result()
+	s.Require().NoError(err)
+
+	deliveries, err := s.stream.Read(ctx, "consumer-a", 10, 50*time.Millisecond)
+	s.Require().NoError(err)
+	s.Require().Len(deliveries, 2)
+	s.NoError(deliveries[0].Err)
+	s.Error(deliveries[1].Err)
+
+	_, err = s.stream.DeadLetter(ctx, deliveries[1], deliveries[1].Err.Error())
+	s.Require().NoError(err)
+	dlqLength, err := s.stream.client.XLen(ctx, tasks.DLQStreamName).Result()
+	s.Require().NoError(err)
+	s.Positive(dlqLength)
+	s.NoError(s.stream.Ack(ctx, deliveries[0].ID, deliveries[1].ID))
+	pending, err := s.stream.Pending(ctx)
+	s.Require().NoError(err)
+	s.Zero(pending.Count)
+}
+
+func (s *RedisStreamTestSuite) TestAutoClaimAndPendingDetails() {
+	ctx := context.Background()
+	s.Require().NoError(s.stream.EnsureGroup(ctx))
+	m, err := tasks.NewMessage(tasks.SyncEvolutionTask{ChainID: 1})
+	s.Require().NoError(err)
+	_, err = s.stream.Publish(ctx, m)
+	s.Require().NoError(err)
+	initial, err := s.stream.Read(ctx, "consumer-a", 1, 50*time.Millisecond)
+	s.Require().NoError(err)
+	s.Require().Len(initial, 1)
+
+	entries, err := s.stream.PendingEntries(ctx, "", "", 10)
+	s.Require().NoError(err)
+	s.Require().Len(entries, 1)
+	s.Equal(initial[0].ID, entries[0].ID)
+
+	time.Sleep(10 * time.Millisecond)
+	claimed, _, err := s.stream.AutoClaim(ctx, "consumer-b", time.Millisecond, "0-0", 10)
+	s.Require().NoError(err)
+	s.Require().Len(claimed, 1)
+	s.Equal(initial[0].ID, claimed[0].ID)
+
+	consumers, err := s.stream.Consumers(ctx)
+	s.Require().NoError(err)
+	s.Len(consumers, 2)
+	s.NoError(s.stream.Ack(ctx, claimed[0].ID))
 }

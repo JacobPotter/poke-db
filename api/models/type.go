@@ -1,6 +1,10 @@
 package models
 
-import "github.com/lib/pq"
+import (
+	"time"
+
+	"github.com/lib/pq"
+)
 
 // MoveType represents a type in the application. It contains properties such as GenericId, Name, DoubleDamage,
 // HalfDamage, and NoDamage. The GenericId field is the unique identifier of the type. The Name field represents
@@ -18,4 +22,5 @@ type MoveType struct {
 	HalfDamageFrom   pq.Int64Array `gorm:"type:integer[]"  json:"half_damage_from,omitempty"`
 	NoDamageFrom     pq.Int64Array `gorm:"type:integer[]"  json:"no_damage_from,omitempty"`
 	ImgUrl           string        `json:"img_url,omitempty"`
+	UpdatedAt        time.Time     `json:"-"`
 }

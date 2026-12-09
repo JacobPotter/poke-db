@@ -19,9 +19,11 @@ root-level build tool; commands are run from `api/`, `frontend/`, or the reposit
   - **Response Cache**: Redis 7 via `github.com/redis/go-redis/v9` (`api/cache`), cache-aside for
     `GET /pokemon/:id`, `GET /type`, `GET /evolution/:id` and `GET /evolution/chain/:id` with an `X-Cache: HIT|MISS`
     header. Configured by `REDIS_*` env vars; unset `REDIS_ADDR` disables caching.
-  - **Task Stream**: Redis Stream `stream:poke:tasks` with consumer group `poke-ingest-group` for granular ingestion
-    tasks (`api/tasks` payloads, `api/queue` client, `api/cmd/queue-admin`). Publish and inspect only; no consumers yet.
-    Needs `noeviction` and persistence, unlike the disposable response cache.
+  - **Task Stream**: Redis Stream `stream:poke:tasks` (consumer group `poke-ingest-group`) for granular ingestion
+    tasks (`api/tasks`, `api/queue`, `api/dispatcher`, `api/worker`). The dispatcher publishes typed work in batches;
+    the worker pool consumes, retries, reclaims abandoned entries and writes terminal failures to
+    `stream:poke:tasks:dlq`. The stream defaults to a 5,000-entry approximate max length and requires `noeviction`
+    plus persistence, unlike the disposable response cache.
   - **External Ingestion**: PokeAPI ingestion in `api/refresh`, run by the standalone `api/cmd/refresh-db` binary as a
     Kubernetes CronJob (`apps/poke-db/templates/refresh-db-cronjob.yaml` in `cluster-gitops`) and an Argo CD PostSync seed
     hook (`-if-empty`).
@@ -44,6 +46,11 @@ go build -v ./...                       # Compile all backend packages
 go run main.go                          # Start API server on :8080 (base path /api/v1)
 go run ./cmd/refresh-db                 # Ingest data from PokeAPI + mirror assets to MinIO (REFRESH_TEST_MODE=true for small sample)
 go run ./cmd/refresh-db -assets-only    # Only mirror assets already referenced in the DB into MinIO
+go run ./cmd/dispatcher --all           # Publish full type/species/evolution sync tasks
+go run ./cmd/dispatcher --pokemon-only --gen 1
+go run ./cmd/dispatcher --serve         # Admin API on :8081; set DISPATCHER_BEARER_TOKEN in production
+go run ./cmd/worker                    # Consume tasks; metrics and health on :8082
+go run ./cmd/queue-admin info          # Inspect stream, consumers, pending entries and DLQ
 swag init --parseDependency --parseInternal  # Regenerate Swagger API docs (in docs/)
 ```
 
@@ -66,7 +73,13 @@ go test -v ./...                                                    # Run all ba
 go test -v ./controllers                                            # Run handler test suites
 go test -v ./controllers -run TestPokemonSuite/TestPokemonHandler_ListPokemon_Basic # Specific test method
 go test -v ./refresh -run TestMockRefreshDBSuite                    # Refresh test (mock PokeAPI + in-memory store)
+go test -v ./dispatcher ./worker                                    # Dispatcher/worker tests; Redis tests skip without REDIS_ADDR
 ```
+
+Worker configuration uses `WORKER_CONCURRENCY`, `WORKER_MAX_ATTEMPTS`, `WORKER_READ_COUNT`, `WORKER_READ_BLOCK`,
+`WORKER_RECLAIM_IDLE`, `WORKER_RECLAIM_INTERVAL`, `WORKER_RETRY_BASE_DELAY`, `WORKER_DRAIN_TIMEOUT` and
+`WORKER_METRICS_ADDR`. PokeAPI requests are limited to 20/s with burst 5; worker retries use exponential backoff and
+move permanent or exhausted tasks to the DLQ.
 
 ### Frontend (run from `frontend/`)
 
