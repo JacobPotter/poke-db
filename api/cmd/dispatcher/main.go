@@ -18,6 +18,9 @@ import (
 	"github.com/JacobPotter/poke-db/api/models"
 	"github.com/JacobPotter/poke-db/api/queue"
 	"github.com/JacobPotter/poke-db/api/refresh"
+	"github.com/JacobPotter/poke-db/api/telemetry"
+	"go.opentelemetry.io/otel"
+	"go.opentelemetry.io/otel/trace"
 )
 
 func main() {
@@ -43,6 +46,17 @@ func main() {
 	if *ifEmpty && *assetsOnly {
 		log.Fatal("--if-empty and --assets-only cannot be combined")
 	}
+	telemetry.SetupLogging(os.Stdout)
+	shutdownTelemetry, err := telemetry.Setup(context.Background(), os.Getenv)
+	if err != nil {
+		log.Fatalf("telemetry: %v", err)
+	}
+	// log.Fatal skips deferred calls, so a failed run may lose its last spans.
+	defer func() {
+		flushCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		telemetry.Shutdown(flushCtx, shutdownTelemetry)
+	}()
 
 	stream, err := queue.NewStreamFromEnv()
 	if err != nil {
@@ -56,6 +70,13 @@ func main() {
 	ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer cancel()
 
+	if !*serve {
+		// One root span per CLI run; every task it publishes carries this
+		// trace to the worker.
+		var span trace.Span
+		ctx, span = otel.Tracer("github.com/JacobPotter/poke-db/api/cmd/dispatcher").Start(ctx, "dispatch")
+		defer span.End()
+	}
 	if *serve {
 		server := &http.Server{Addr: *addr, Handler: dispatcher.NewServer(orchestrator, stream, os.Getenv("DISPATCHER_BEARER_TOKEN")), ReadHeaderTimeout: 5 * time.Second}
 		ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)

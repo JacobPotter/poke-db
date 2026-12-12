@@ -9,6 +9,11 @@ import (
 	"time"
 
 	"github.com/JacobPotter/poke-db/api/queue"
+	"github.com/JacobPotter/poke-db/api/telemetry"
+	"go.opentelemetry.io/otel"
+	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/codes"
+	"go.opentelemetry.io/otel/trace"
 )
 
 type Config struct {
@@ -141,6 +146,18 @@ func (c *Consumer) Run(ctx context.Context) error {
 func (c *Consumer) process(runCtx context.Context, config Config, delivery queue.Delivery, logger *slog.Logger) {
 	ctx, cancel := context.WithTimeoutCause(context.WithoutCancel(runCtx), config.DrainTimeout, errors.New("worker: task drain deadline exceeded"))
 	defer cancel()
+	// One consumer span per task, in the trace of whoever published it.
+	ctx, span := otel.Tracer("github.com/JacobPotter/poke-db/api/worker").Start(
+		telemetry.Extract(ctx, delivery.Message.Traceparent),
+		"process "+string(delivery.Message.Type),
+		trace.WithSpanKind(trace.SpanKindConsumer),
+		trace.WithAttributes(
+			attribute.String("messaging.system", "redis"),
+			attribute.String("messaging.destination.name", c.Queue.StreamName()),
+			attribute.String("messaging.message.id", delivery.Message.ID),
+		),
+	)
+	defer span.End()
 	pending, err := c.Queue.PendingEntries(ctx, delivery.ID, delivery.ID, 1)
 	if err != nil {
 		logger.Error("inspect task delivery failed", "entry_id", delivery.ID, "error", err)
@@ -161,6 +178,8 @@ func (c *Consumer) process(runCtx context.Context, config Config, delivery queue
 		c.complete(ctx, delivery, false, logger)
 		return
 	}
+	span.RecordError(err)
+	span.SetStatus(codes.Error, "task failed")
 	c.deadLetter(ctx, delivery, err.Error(), logger)
 }
 
