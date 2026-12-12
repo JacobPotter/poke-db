@@ -104,7 +104,7 @@ func (h *PokemonHandler) GetPokemon(c *gin.Context) {
 	}
 	serveCached(c, h.cache, cache.SpeciesKey(key), cache.SpeciesTTL, func() (int, any) {
 		var pokemon models.PokemonSpecies
-		if err := h.db.First(&pokemon, id).Error; err != nil {
+		if err := h.db.WithContext(c.Request.Context()).First(&pokemon, id).Error; err != nil {
 			return http.StatusNotFound, gin.H{"error": "Pokemon not found"}
 		}
 		return http.StatusOK, pokemon
@@ -143,7 +143,7 @@ func (h *PokemonHandler) ListPokemon(c *gin.Context) {
 
 	var count int64
 
-	tx := h.db.Model(&models.PokemonSpecies{}).
+	tx := h.db.WithContext(c.Request.Context()).Model(&models.PokemonSpecies{}).
 		Session(&gorm.Session{})
 
 	if queryParams.PokemonName != "" {

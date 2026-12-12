@@ -10,6 +10,7 @@ import (
 	"github.com/joho/godotenv"
 	"gorm.io/driver/postgres"
 	"gorm.io/gorm"
+	"gorm.io/plugin/opentelemetry/tracing"
 )
 
 var DB *gorm.DB
@@ -41,6 +42,11 @@ func ConnectDatabase() {
 
 	if err != nil {
 		log.Fatalf("failed to connect database: %v", err.Error())
+	}
+	// A client span per query, under the caller's span when the query uses
+	// db.WithContext. Metrics stay with Prometheus, so only traces are on.
+	if err := database.Use(tracing.NewPlugin(tracing.WithoutMetrics(), tracing.WithDBSystem("postgresql"))); err != nil {
+		log.Fatalf("failed to enable database tracing: %v", err.Error())
 	}
 
 	if err = MigrateCore(database); err != nil {

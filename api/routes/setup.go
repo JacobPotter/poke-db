@@ -10,8 +10,12 @@ import (
 	"github.com/JacobPotter/poke-db/api/routes/typeroutes"
 	"github.com/JacobPotter/poke-db/api/storage"
 	"github.com/gin-gonic/gin"
+	"go.opentelemetry.io/contrib/instrumentation/github.com/gin-gonic/gin/otelgin"
 	"gorm.io/gorm"
 )
+
+// serviceName names the otelgin server spans when OTEL_SERVICE_NAME is unset.
+const serviceName = "poke-db-api"
 
 // SetupRouter initializes and configures a new gin.Engine instance with default middleware.
 // It registers various routes for handling Pokemon, Evolution, Move, and Type related operations.
@@ -22,6 +26,15 @@ import (
 func SetupRouter(db *gorm.DB, store storage.ObjectStore, c cache.Cache) *gin.Engine {
 
 	router := gin.Default()
+	// Server spans continue Envoy's trace (W3C traceparent). Health checks and
+	// metrics scrapes aren't traced.
+	router.Use(otelgin.Middleware(serviceName, otelgin.WithGinFilter(func(c *gin.Context) bool {
+		switch c.FullPath() {
+		case "/healthz", "/api/v1/healthz", "/metrics":
+			return false
+		}
+		return true
+	})))
 	router.Use(metrics.Middleware())
 	metrics.RegisterRoutes(router)
 

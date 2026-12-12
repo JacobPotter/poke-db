@@ -5,7 +5,11 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"log/slog"
+	"net/http"
 	"os"
+	"os/signal"
+	"syscall"
 	"time"
 
 	"github.com/JacobPotter/poke-db/api/cache"
@@ -13,6 +17,7 @@ import (
 	"github.com/JacobPotter/poke-db/api/models"
 	"github.com/JacobPotter/poke-db/api/routes"
 	"github.com/JacobPotter/poke-db/api/storage"
+	"github.com/JacobPotter/poke-db/api/telemetry"
 	"github.com/joho/godotenv"
 	cors "github.com/rs/cors/wrapper/gin"
 	swaggerfiles "github.com/swaggo/files"
@@ -38,10 +43,18 @@ import (
 // It connects to the database, sets up the router, and starts the server.
 // If an error occurs during the connection or server startup, a fatal log is generated.
 func main() {
+	telemetry.SetupLogging(os.Stdout)
 
 	err := godotenv.Load()
 	if err != nil {
-		log.Print("Error loading .env file")
+		slog.Info("no .env file loaded")
+	}
+
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	shutdownTelemetry, err := telemetry.Setup(ctx, os.Getenv)
+	if err != nil {
+		log.Fatalf("telemetry: %v", err)
 	}
 
 	docs.SwaggerInfo.BasePath = "/api/v1"
@@ -60,11 +73,31 @@ func main() {
 		port = "8080"
 	}
 
-	err = router.Run(fmt.Sprintf(":%s", port))
-
-	if err != nil {
-		log.Fatalf("router err: %v", err)
+	srv := &http.Server{
+		Addr:              fmt.Sprintf(":%s", port),
+		Handler:           router,
+		ReadHeaderTimeout: 10 * time.Second,
 	}
+	serveErr := make(chan error, 1)
+	go func() { serveErr <- srv.ListenAndServe() }()
+	slog.Info("listening", "addr", srv.Addr)
+
+	select {
+	case err := <-serveErr:
+		if !errors.Is(err, http.ErrServerClosed) {
+			slog.Error("server stopped", "error", err)
+		}
+	case <-ctx.Done():
+		slog.Info("shutting down")
+	}
+
+	// Let requests in progress finish, then flush the remaining spans.
+	shutdownCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	if err := srv.Shutdown(shutdownCtx); err != nil {
+		slog.Warn("requests were still in progress at shutdown", "error", err)
+	}
+	telemetry.Shutdown(shutdownCtx, shutdownTelemetry)
 }
 
 // connectAssetStore connects to MinIO and ensures the asset bucket exists.
@@ -73,7 +106,7 @@ func main() {
 func connectAssetStore() storage.ObjectStore {
 	store, err := storage.NewMinioStoreFromEnv()
 	if err != nil {
-		log.Printf("asset storage disabled: %v", err)
+		slog.Warn("asset storage disabled", "error", err)
 		return nil
 	}
 
@@ -82,7 +115,7 @@ func connectAssetStore() storage.ObjectStore {
 	defer cancel()
 
 	if err := store.EnsureBucket(ctx); err != nil {
-		log.Printf("asset storage disabled: %v", err)
+		slog.Warn("asset storage disabled", "error", err)
 		return nil
 	}
 	return store
@@ -95,11 +128,11 @@ func connectAssetStore() storage.ObjectStore {
 func connectCache() cache.Cache {
 	c, err := cache.NewRedisCacheFromEnv()
 	if err != nil {
-		log.Printf("response cache disabled: %v", err)
+		slog.Warn("response cache disabled", "error", err)
 		return nil
 	}
 	if c == nil {
-		log.Print("response cache disabled: REDIS_ADDR not set")
+		slog.Info("response cache disabled: REDIS_ADDR not set")
 		return nil
 	}
 
@@ -108,7 +141,7 @@ func connectCache() cache.Cache {
 	defer cancel()
 
 	if err := c.Ping(ctx); err != nil {
-		log.Printf("response cache unavailable, serving from the database until redis is reachable: %v", err)
+		slog.Warn("response cache unavailable, serving from the database until redis is reachable", "error", err)
 	}
 	return c
 }

@@ -14,6 +14,7 @@ import (
 
 	"github.com/JacobPotter/poke-db/api/refresh"
 	"github.com/JacobPotter/pokeapi-go/structs"
+	"go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp"
 	"golang.org/x/time/rate"
 )
 
@@ -46,7 +47,8 @@ type PokeAPIHTTPClient struct {
 
 func NewPokeAPIHTTPClient() *PokeAPIHTTPClient {
 	return &PokeAPIHTTPClient{
-		Client:     &http.Client{Timeout: 30 * time.Second},
+		// Client spans for PokeAPI calls, under the task's span.
+		Client:     &http.Client{Timeout: 30 * time.Second, Transport: otelhttp.NewTransport(http.DefaultTransport)},
 		Limiter:    rate.NewLimiter(rate.Limit(20), 5),
 		BaseURL:    defaultPokeAPIURL,
 		MaxRetries: defaultMaxRetries,

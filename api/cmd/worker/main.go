@@ -16,10 +16,21 @@ import (
 	"github.com/JacobPotter/poke-db/api/queue"
 	"github.com/JacobPotter/poke-db/api/refresh"
 	"github.com/JacobPotter/poke-db/api/storage"
+	"github.com/JacobPotter/poke-db/api/telemetry"
 	"github.com/JacobPotter/poke-db/api/worker"
 )
 
 func main() {
+	telemetry.SetupLogging(os.Stdout)
+	shutdownTelemetry, err := telemetry.Setup(context.Background(), os.Getenv)
+	if err != nil {
+		log.Fatalf("telemetry: %v", err)
+	}
+	defer func() {
+		flushCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		telemetry.Shutdown(flushCtx, shutdownTelemetry)
+	}()
 	config, err := configFromEnv()
 	if err != nil {
 		log.Fatal(err)
