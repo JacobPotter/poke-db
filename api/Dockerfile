@@ -1,4 +1,4 @@
-FROM golang:1.23-bookworm AS builder
+FROM golang:1.26-bookworm AS builder
 
 WORKDIR /app
 
@@ -7,10 +7,14 @@ RUN go mod download
 
 COPY . .
 
+# Reported as the service.version trace attribute; CI passes the image tag.
+ARG VERSION=dev
+ENV LDFLAGS="-X github.com/JacobPotter/poke-db/api/telemetry.Version=${VERSION}"
+
 # Build into /out: /app/dispatcher and /app/worker are source package directories.
-RUN go build -buildvcs=false -o /out/poke-api ./main.go \
-    && go build -buildvcs=false -o /out/dispatcher ./cmd/dispatcher \
-    && go build -buildvcs=false -o /out/worker ./cmd/worker
+RUN go build -buildvcs=false -ldflags="$LDFLAGS" -o /out/poke-api ./main.go \
+    && go build -buildvcs=false -ldflags="$LDFLAGS" -o /out/dispatcher ./cmd/dispatcher \
+    && go build -buildvcs=false -ldflags="$LDFLAGS" -o /out/worker ./cmd/worker
 
 FROM debian:bookworm-slim
 

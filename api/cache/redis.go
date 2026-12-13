@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/redis/go-redis/extra/redisotel/v9"
 	"github.com/redis/go-redis/v9"
 )
 
@@ -86,6 +87,10 @@ func NewRedisCache(cfg Config) (*RedisCache, error) {
 		MaxRetries:    -1,
 		DialerRetries: 1,
 	})
+	// A client span per command (without values), under the request's span.
+	if err := redisotel.InstrumentTracing(client, redisotel.WithDBStatement(false)); err != nil {
+		return nil, fmt.Errorf("cache: instrument redis tracing: %w", err)
+	}
 	return &RedisCache{client: client}, nil
 }
 

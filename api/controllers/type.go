@@ -102,7 +102,7 @@ func NewTypeHandler(db *gorm.DB, c cache.Cache) *TypeHandler {
 func (h *TypeHandler) GetType(c *gin.Context) {
 	id := c.Param("id")
 	var pokeType models.MoveType
-	if err := h.db.Where("id = ?", id).First(&pokeType).Error; err != nil {
+	if err := h.db.WithContext(c.Request.Context()).Where("id = ?", id).First(&pokeType).Error; err != nil {
 		c.JSON(http.StatusNotFound, gin.H{"error": "MoveType not found"})
 		return
 	}
@@ -140,7 +140,7 @@ func (h *TypeHandler) ListType(c *gin.Context) {
 	}
 	serveCached(c, h.cache, cache.TypesKey(page, pageSize), cache.TypesTTL, func() (int, any) {
 		var types []models.MoveType
-		tx := h.db.Model(models.MoveType{}).Scopes(models.Paginate(page, pageSize)).Find(&types)
+		tx := h.db.WithContext(c.Request.Context()).Model(models.MoveType{}).Scopes(models.Paginate(page, pageSize)).Find(&types)
 		if tx.Error != nil {
 			log.Printf("Error getting moveTypes: %v", tx.Error)
 			return http.StatusInternalServerError, gin.H{"error": "Failed to fetch Types"}

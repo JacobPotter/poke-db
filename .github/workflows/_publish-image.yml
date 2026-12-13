@@ -53,6 +53,8 @@ jobs:
           push: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
+          # The image tag, reported as service.version / app.version.
+          build-args: VERSION=${{ steps.meta.outputs.version }}
           # Separate cache per image; both images build from this same workflow.
           cache-from: type=gha,scope=${{ inputs.context }}
           cache-to: type=gha,mode=max,scope=${{ inputs.context }}

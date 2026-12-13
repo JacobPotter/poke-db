@@ -13,6 +13,8 @@ import (
 
 	"github.com/JacobPotter/poke-db/api/cache"
 	"github.com/JacobPotter/poke-db/api/tasks"
+	"github.com/JacobPotter/poke-db/api/telemetry"
+	"github.com/redis/go-redis/extra/redisotel/v9"
 	"github.com/redis/go-redis/v9"
 )
 
@@ -69,6 +71,14 @@ func NewStream(cfg cache.Config, opts ...Option) (*Stream, error) {
 		MaxRetries:    -1,
 		DialerRetries: 1,
 	})
+	// Command spans, except the worker's blocking XREADGROUP polls, which
+	// would add an empty span every ReadBlock.
+	if err := redisotel.InstrumentTracing(s.client,
+		redisotel.WithDBStatement(false),
+		redisotel.WithCommandFilter(func(cmd redis.Cmder) bool { return cmd.Name() != "xreadgroup" }),
+	); err != nil {
+		return nil, fmt.Errorf("queue: instrument redis tracing: %w", err)
+	}
 	return s, nil
 }
 
@@ -123,7 +133,12 @@ func (s *Stream) Publish(ctx context.Context, m tasks.Message) (string, error) {
 // at most PublishBatchSize commands. It returns one stream entry ID per message.
 func (s *Stream) PublishBatch(ctx context.Context, messages []tasks.Message) ([]string, error) {
 	fields := make([]map[string]any, len(messages))
+	traceparent := telemetry.Inject(ctx)
 	for i, m := range messages {
+		// Carry the publisher's trace to the worker that handles the task.
+		if m.Traceparent == "" {
+			m.Traceparent = traceparent
+		}
 		if err := m.Validate(); err != nil {
 			return nil, fmt.Errorf("queue: validate batch message %d: %w", i, err)
 		}

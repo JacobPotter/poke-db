@@ -235,6 +235,8 @@ func (r *Router) refreshForContext(ctx context.Context) (refresh.RefreshDB, erro
 		return refresh.RefreshDB{}, errors.New("worker: refresh dependencies are not configured")
 	}
 	refreshDB := *r.Refresh
+	// Database queries join the task's trace.
+	refreshDB.DB = refreshDB.DB.WithContext(ctx)
 	if apiClient, ok := refreshDB.API.(*PokeAPIHTTPClient); ok {
 		refreshDB.API = apiClient.WithContext(ctx)
 	}

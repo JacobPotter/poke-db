@@ -185,14 +185,16 @@ func (t GenerateVectorTask) Validate() error {
 }
 
 // Message is the envelope stored on the stream. Payload holds the JSON of one
-// of the *Task types above.
+// of the *Task types above. Traceparent is the W3C trace context of the
+// publisher, so the worker's span joins the dispatcher's trace.
 type Message struct {
-	ID        string          `json:"id"`
-	JobID     string          `json:"job_id,omitempty"`
-	Type      Type            `json:"type"`
-	Attempt   int             `json:"attempt"`
-	CreatedAt time.Time       `json:"created_at"`
-	Payload   json.RawMessage `json:"payload"`
+	ID          string          `json:"id"`
+	JobID       string          `json:"job_id,omitempty"`
+	Type        Type            `json:"type"`
+	Attempt     int             `json:"attempt"`
+	CreatedAt   time.Time       `json:"created_at"`
+	Traceparent string          `json:"traceparent,omitempty"`
+	Payload     json.RawMessage `json:"payload"`
 }
 
 // NewMessage validates p and wraps it in a Message with a new ID. Attempt
