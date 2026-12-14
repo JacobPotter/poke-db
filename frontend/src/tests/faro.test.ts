@@ -2,6 +2,7 @@ import {describe, expect, it, vi} from 'vitest';
 import {createFaroConfig, getDeploymentEnvironment, sanitizeTelemetryItem} from '../faro';
 
 vi.mock('@grafana/faro-web-sdk', () => ({
+    SessionInstrumentation: class SessionInstrumentation {},
     ErrorsInstrumentation: class ErrorsInstrumentation {},
     WebVitalsInstrumentation: class WebVitalsInstrumentation {},
     initializeFaro: vi.fn(),
@@ -36,11 +37,12 @@ describe('Faro configuration', () => {
 
         expect(config?.app).toEqual({name: 'poke-db-frontend', version: 'sha-test', environment: 'prod'});
         expect(config?.instrumentations.map(({constructor}) => constructor.name)).toEqual([
+            'SessionInstrumentation',
             'ErrorsInstrumentation',
             'WebVitalsInstrumentation',
             'TracingInstrumentation',
         ]);
-        expect(config?.ignoreUrls[0].test('/api/v1/pokemon?name=pikachu')).toBe(true);
+        expect(config).not.toHaveProperty('ignoreUrls');
     });
 
     it('is disabled for local development', () => {
@@ -63,5 +65,16 @@ describe('Faro URL privacy', () => {
                 message: 'GET https://poke-db.webwizardssoftware.com/api/v1/pokemon failed.',
             },
         });
+    });
+});
+
+describe('Faro span privacy', () => {
+    it('removes queries from URL attributes in trace items', () => {
+        const span = (url: string) => ({
+            resourceSpans: [{scopeSpans: [{spans: [{attributes: [{key: 'http.url', value: {stringValue: url}}]}]}]}],
+        });
+
+        expect(sanitizeTelemetryItem({type: 'trace', payload: span('https://poke-db.webwizardssoftware.com/api/v1/pokemon?page=2&pageSize=6')}))
+            .toEqual({type: 'trace', payload: span('https://poke-db.webwizardssoftware.com/api/v1/pokemon')});
     });
 });
