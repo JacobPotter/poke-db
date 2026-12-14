@@ -75,11 +75,18 @@ func NewStream(cfg cache.Config, opts ...Option) (*Stream, error) {
 	// would add an empty span every ReadBlock.
 	if err := redisotel.InstrumentTracing(s.client,
 		redisotel.WithDBStatement(false),
-		redisotel.WithCommandFilter(func(cmd redis.Cmder) bool { return cmd.Name() != "xreadgroup" }),
+		redisotel.WithCommandFilter(skipTracing),
 	); err != nil {
 		return nil, fmt.Errorf("queue: instrument redis tracing: %w", err)
 	}
 	return s, nil
+}
+
+// skipTracing reports whether redisotel should leave cmd out of tracing (true
+// means skip): the worker's blocking XREADGROUP polls, plus what redisotel
+// skips by default (AUTH, HELLO), since a custom filter replaces the default.
+func skipTracing(cmd redis.Cmder) bool {
+	return cmd.Name() == "xreadgroup" || redisotel.DefaultCommandFilter(cmd)
 }
 
 // NewStreamFromEnv creates a Stream from cache.ConfigFromEnv. It returns

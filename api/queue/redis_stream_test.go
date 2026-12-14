@@ -268,3 +268,18 @@ func (s *RedisStreamTestSuite) TestAutoClaimAndPendingDetails() {
 	s.Len(consumers, 2)
 	s.NoError(s.stream.Ack(ctx, claimed[0].ID))
 }
+
+func TestSkipTracing(t *testing.T) {
+	ctx := context.Background()
+	for _, tc := range []struct {
+		cmd  redis.Cmder
+		skip bool
+	}{
+		{redis.NewXStreamSliceCmd(ctx, "XREADGROUP", "GROUP", "g", "c", "STREAMS", "s", ">"), true},
+		{redis.NewStatusCmd(ctx, "auth", "secret"), true},
+		{redis.NewStringCmd(ctx, "xadd", "s", "*", "k", "v"), false},
+		{redis.NewIntCmd(ctx, "xack", "s", "g", "1-0"), false},
+	} {
+		require.Equal(t, tc.skip, skipTracing(tc.cmd), tc.cmd.Name())
+	}
+}
