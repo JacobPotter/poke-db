@@ -1,3 +1,4 @@
+import {initializeFaroInBrowser} from './faro'
 import {StrictMode} from 'react'
 import {createRoot} from 'react-dom/client'
 import Layout from './components/layout/Layout.tsx'
@@ -16,6 +17,9 @@ import {loader as pokemonLoader} from "./loaders/pokemon.ts";
 import {loader as evolutionChainLoader} from "./loaders/evolutionChain.ts";
 import {ReactQueryDevtools} from "@tanstack/react-query-devtools";
 
+
+// Before rendering, so errors during the first render are reported.
+initializeFaroInBrowser()
 
 export const router = createBrowserRouter([
     {
