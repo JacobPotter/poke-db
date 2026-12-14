@@ -83,10 +83,15 @@ func NewStream(cfg cache.Config, opts ...Option) (*Stream, error) {
 }
 
 // skipTracing reports whether redisotel should leave cmd out of tracing (true
-// means skip): the worker's blocking XREADGROUP polls, plus what redisotel
-// skips by default (AUTH, HELLO), since a custom filter replaces the default.
+// means skip): the worker's blocking XREADGROUP polls, the PING behind every
+// worker and dispatcher /healthz probe, plus what redisotel skips by default
+// (AUTH, HELLO), since a custom filter replaces the default.
 func skipTracing(cmd redis.Cmder) bool {
-	return cmd.Name() == "xreadgroup" || redisotel.DefaultCommandFilter(cmd)
+	switch cmd.Name() {
+	case "xreadgroup", "ping":
+		return true
+	}
+	return redisotel.DefaultCommandFilter(cmd)
 }
 
 // NewStreamFromEnv creates a Stream from cache.ConfigFromEnv. It returns
