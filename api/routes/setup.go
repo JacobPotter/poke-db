@@ -25,16 +25,15 @@ const serviceName = "poke-db-api"
 // Returns the configured gin.Engine instance.
 func SetupRouter(db *gorm.DB, store storage.ObjectStore, c cache.Cache) *gin.Engine {
 
-	router := gin.Default()
+	// gin.New, not gin.Default: requests are logged by requestLogger (JSON
+	// with trace_id) instead of gin's text logger.
+	router := gin.New()
+	router.Use(gin.Recovery())
 	// Server spans continue Envoy's trace (W3C traceparent). Health checks and
-	// metrics scrapes aren't traced.
-	router.Use(otelgin.Middleware(serviceName, otelgin.WithGinFilter(func(c *gin.Context) bool {
-		switch c.FullPath() {
-		case "/healthz", "/api/v1/healthz", "/metrics":
-			return false
-		}
-		return true
-	})))
+	// metrics scrapes are neither traced nor logged.
+	router.Use(otelgin.Middleware(serviceName, otelgin.WithGinFilter(observed)))
+	// After otelgin, so the request context carries the server span.
+	router.Use(requestLogger(observed))
 	router.Use(metrics.Middleware())
 	metrics.RegisterRoutes(router)
 
@@ -49,4 +48,14 @@ func SetupRouter(db *gorm.DB, store storage.ObjectStore, c cache.Cache) *gin.Eng
 		healthroutes.RegisterRoutes(v1, db)
 	}
 	return router
+}
+
+// observed reports whether a request is traced and logged: everything except
+// health checks and metrics scrapes.
+func observed(c *gin.Context) bool {
+	switch c.FullPath() {
+	case "/healthz", "/api/v1/healthz", "/metrics":
+		return false
+	}
+	return true
 }
