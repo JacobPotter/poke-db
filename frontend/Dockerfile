@@ -7,6 +7,10 @@ RUN npm ci
 
 COPY . .
 
+# The image tag (CI build arg), reported as Faro app.version.
+ARG VERSION=dev
+ENV VITE_APP_VERSION=$VERSION
+
 RUN npm run build
 
 FROM nginx:1.27-alpine
