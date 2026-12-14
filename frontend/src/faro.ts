@@ -5,6 +5,7 @@
 import {
     ErrorsInstrumentation,
     initializeFaro as initializeFaroSdk,
+    SessionInstrumentation,
     WebVitalsInstrumentation,
 } from '@grafana/faro-web-sdk';
 import {TracingInstrumentation} from '@grafana/faro-web-tracing';
@@ -45,11 +46,14 @@ export function createFaroConfig(hostname: string, version: string) {
             version,
             environment: getDeploymentEnvironment(hostname),
         },
-        // Skip requests and page URLs with query strings or fragments, and scrub
-        // any URL fields left in error and performance events before they leave.
-        ignoreUrls: [/[?#]/],
+        // Drop query strings and fragments from every URL before an item leaves,
+        // spans included. Requests aren't skipped: /api calls with a query string
+        // still get a trace.
         beforeSend: sanitizeTelemetryItem,
         instrumentations: [
+            // Required for tracing: the trace sampler keeps spans only for a sampled
+            // session. The session ID lives in sessionStorage (per tab).
+            new SessionInstrumentation(),
             new ErrorsInstrumentation(),
             new WebVitalsInstrumentation(),
             new TracingInstrumentation(),

@@ -42,7 +42,7 @@ jobs:
           tags: |
             type=raw,value=pr-${{ github.event.pull_request.number }},enable=${{ github.event_name == 'pull_request' }}
             type=raw,value=latest,enable=${{ github.event_name == 'push' }}
-            type=sha,format=short,prefix=sha-
+            type=sha,format=short,prefix=sha-,priority=300
             type=sha,format=short,prefix=,enable=${{ github.event_name == 'push' }}
 
       - name: Build and push
@@ -53,7 +53,8 @@ jobs:
           push: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
-          # The image tag, reported as service.version / app.version.
+          # The sha-<short> tag (highest priority above), reported as
+          # service.version / app.version.
           build-args: VERSION=${{ steps.meta.outputs.version }}
           # Separate cache per image; both images build from this same workflow.
           cache-from: type=gha,scope=${{ inputs.context }}
