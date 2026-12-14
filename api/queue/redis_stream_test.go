@@ -276,6 +276,8 @@ func TestSkipTracing(t *testing.T) {
 		skip bool
 	}{
 		{redis.NewXStreamSliceCmd(ctx, "XREADGROUP", "GROUP", "g", "c", "STREAMS", "s", ">"), true},
+		{redis.NewStatusCmd(ctx, "ping"), true},
+		{redis.NewStatusCmd(ctx, "PING"), true},
 		{redis.NewStatusCmd(ctx, "auth", "secret"), true},
 		{redis.NewStringCmd(ctx, "xadd", "s", "*", "k", "v"), false},
 		{redis.NewIntCmd(ctx, "xack", "s", "g", "1-0"), false},
