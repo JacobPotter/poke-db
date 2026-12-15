@@ -187,6 +187,19 @@ Populate tables and sequences immediately without making network calls:
   psql -h localhost -U postgres -d pokedb -f seed/mock-dump.sql
   ```
 
+The dump loads into the default `public` schema of an empty database, which is how both compose files seed Postgres
+on first start (`docker-entrypoint-initdb.d`). Asset URLs in it point upstream; run `--assets-only` to mirror them.
+
+**Regenerating the dump** after a schema change: load the current dump into a scratch database, run a worker with
+`DB_NAME` pointing at it, re-sync the changed entities (for example `go run ./cmd/dispatcher --pokemon-only --wait`),
+then dump it with the `postgres:17` image's `pg_dump` and delete the `\restrict` / `\unrestrict` lines, which older
+`psql` clients reject:
+
+```bash
+docker exec poke-db-postgres-1 pg_dump -U postgres -d pokedb_seed > api/seed/mock-dump.sql
+sed -i '' -e '/^\\restrict /d' -e '/^\\unrestrict /d' api/seed/mock-dump.sql
+```
+
 ### Option B: Live PokeAPI Ingestion
 
 Live ingestion uses the Redis task dispatcher and worker pool. The dispatcher publishes four dependency phases:
