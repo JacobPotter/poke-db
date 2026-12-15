@@ -272,7 +272,8 @@ duplicate deliveries cannot complete a job twice.
 
 Unlike the response cache, the stream is not disposable: the Redis instance holding it must use `maxmemory-policy
 noeviction` (or be separate from the cache) and have persistence enabled. `go run ./cmd/queue-admin init|info|publish-sample`
-creates the group and inspects stream length, consumers, pending entries and DLQ length; `redis-cli XINFO GROUPS
+creates the group and inspects stream length, consumers, pending entries and DLQ length; `queue-admin drain-dlq
+[-dry-run]` summarizes dead-lettered tasks by type and reason and deletes the entries present when it starts; `redis-cli XINFO GROUPS
 stream:poke:tasks` shows the group. Stream publishing defaults to an approximate max length of 5,000.
 
 ---

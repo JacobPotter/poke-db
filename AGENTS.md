@@ -51,6 +51,7 @@ go run ./cmd/dispatcher --pokemon-only --gen 1
 go run ./cmd/dispatcher --serve         # Admin API on :8081; set DISPATCHER_BEARER_TOKEN in production
 go run ./cmd/worker                    # Consume tasks; metrics and health on :8082
 go run ./cmd/queue-admin info          # Inspect stream, consumers, pending entries and DLQ
+go run ./cmd/queue-admin drain-dlq -dry-run # Summarize the DLQ; without -dry-run, delete those entries
 swag init --parseDependency --parseInternal  # Regenerate Swagger API docs (in docs/)
 ```
 
