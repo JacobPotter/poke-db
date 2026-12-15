@@ -101,24 +101,21 @@ func main() {
 }
 
 // connectAssetStore connects to MinIO and ensures the asset bucket exists.
-// Failures are logged and nil is returned so the rest of the API keeps serving;
-// asset requests then return 503 Service Unavailable.
+// If the client can't be built, nil is returned and asset requests return 503.
+// If the bucket check fails, the store is kept and rechecked on later asset
+// requests (503 until it succeeds), so a MinIO restart doesn't disable assets
+// until the API restarts.
 func connectAssetStore() storage.ObjectStore {
 	store, err := storage.NewMinioStoreFromEnv()
 	if err != nil {
 		slog.Warn("asset storage disabled", "error", err)
 		return nil
 	}
-
-	ctx, cancel := context.WithTimeoutCause(context.Background(), 10*time.Second,
-		errors.New("timed out ensuring asset bucket"))
-	defer cancel()
-
-	if err := store.EnsureBucket(ctx); err != nil {
-		slog.Warn("asset storage disabled", "error", err)
-		return nil
+	lazyStore := storage.NewLazyStore(store)
+	if err := lazyStore.EnsureBucket(context.Background()); err != nil {
+		slog.Warn("asset storage not ready; retrying on later asset requests", "error", err)
 	}
-	return store
+	return lazyStore
 }
 
 // connectCache connects to Redis (REDIS_* env vars) for cache-aside reads.
