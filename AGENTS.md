@@ -52,6 +52,7 @@ go run ./cmd/dispatcher --serve         # Admin API on :8081; set DISPATCHER_BEA
 go run ./cmd/worker                    # Consume tasks; metrics and health on :8082
 go run ./cmd/queue-admin info          # Inspect stream, consumers, pending entries and DLQ
 go run ./cmd/queue-admin drain-dlq -dry-run # Summarize the DLQ; without -dry-run, delete those entries
+go run ./cmd/queue-admin prune-consumers -dry-run # Consumers idle 1h+ with nothing pending; without -dry-run, delete them
 swag init --parseDependency --parseInternal  # Regenerate Swagger API docs (in docs/)
 ```
 

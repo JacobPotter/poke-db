@@ -321,6 +321,54 @@ func TestDLQNameDefault(t *testing.T) {
 	require.Equal(t, tasks.DLQStreamName, st.DLQName())
 }
 
+func (s *RedisStreamTestSuite) TestDeleteConsumer() {
+	ctx := context.Background()
+	s.Require().NoError(s.stream.EnsureGroup(ctx))
+	for _, name := range []string{"keep", "drop"} {
+		s.Require().NoError(s.stream.client.XGroupCreateConsumer(ctx, s.stream.StreamName(), s.stream.GroupName(), name).Err())
+	}
+	n, err := s.stream.DeleteConsumer(ctx, "drop")
+	s.Require().NoError(err)
+	s.Zero(n)
+	consumers, err := s.stream.Consumers(ctx)
+	s.Require().NoError(err)
+	s.Require().Len(consumers, 1)
+	s.Equal("keep", consumers[0].Name)
+
+	n, err = s.stream.DeleteConsumer(ctx, "missing")
+	s.Require().NoError(err)
+	s.Zero(n)
+}
+
+func (s *RedisStreamTestSuite) TestConsumerPending() {
+	ctx := context.Background()
+	s.Require().NoError(s.stream.EnsureGroup(ctx))
+	n, err := s.stream.ConsumerPending(ctx, "consumer-a")
+	s.Require().NoError(err)
+	s.Zero(n, "unknown consumer")
+
+	for range 2 {
+		m, err := tasks.NewMessage(tasks.SyncPokemonTask{Name: "pikachu"})
+		s.Require().NoError(err)
+		_, err = s.stream.Publish(ctx, m)
+		s.Require().NoError(err)
+	}
+	deliveries, err := s.stream.Read(ctx, "consumer-a", 2, 50*time.Millisecond)
+	s.Require().NoError(err)
+	s.Require().Len(deliveries, 2)
+	n, err = s.stream.ConsumerPending(ctx, "consumer-a")
+	s.Require().NoError(err)
+	s.EqualValues(1, n, "capped at 1")
+	n, err = s.stream.ConsumerPending(ctx, "consumer-b")
+	s.Require().NoError(err)
+	s.Zero(n, "other consumers are not counted")
+
+	s.Require().NoError(s.stream.Ack(ctx, deliveries[0].ID, deliveries[1].ID))
+	n, err = s.stream.ConsumerPending(ctx, "consumer-a")
+	s.Require().NoError(err)
+	s.Zero(n)
+}
+
 func TestSkipTracing(t *testing.T) {
 	ctx := context.Background()
 	for _, tc := range []struct {

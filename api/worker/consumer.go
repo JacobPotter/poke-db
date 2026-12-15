@@ -46,7 +46,13 @@ type Consumer struct {
 	Config        Config
 	Logger        *slog.Logger
 	OnJobComplete func(context.Context, string) error
+	// Name is the consumer name in the group. Empty means the hostname, which
+	// is the pod name in Kubernetes.
+	Name string
 }
+
+// leaveTimeout bounds the consumer-group cleanup after a graceful shutdown.
+const leaveTimeout = 5 * time.Second
 
 func (c *Consumer) Run(ctx context.Context) error {
 	if c.Queue == nil || c.Router == nil {
@@ -85,9 +91,13 @@ func (c *Consumer) Run(ctx context.Context) error {
 	if err := c.Queue.EnsureGroup(ctx); err != nil {
 		return err
 	}
-	consumerID, err := os.Hostname()
-	if err != nil || consumerID == "" {
-		consumerID = "worker"
+	consumerID := c.Name
+	if consumerID == "" {
+		hostname, err := os.Hostname()
+		if err != nil || hostname == "" {
+			hostname = "worker"
+		}
+		consumerID = hostname
 	}
 	jobs := make(chan queue.Delivery, config.Concurrency*int(config.ReadCount))
 	var workers sync.WaitGroup
@@ -140,7 +150,35 @@ func (c *Consumer) Run(ctx context.Context) error {
 	reclaim.Wait()
 	close(jobs)
 	workers.Wait()
+	c.leaveGroup(ctx, consumerID, logger)
 	return nil
+}
+
+// leaveGroup removes this worker's consumer from the group once it has stopped,
+// so rollouts don't leave a dead consumer per pod behind. It runs after the
+// reads, the reclaim loop and every in-flight task have finished, so nothing
+// can add entries under this name between the check and the delete; other
+// workers' XAUTOCLAIM only moves entries away from it. A consumer that still
+// has pending entries is kept: deleting it would drop them, while keeping it
+// lets live workers reclaim them after ReclaimIdle. Errors are only logged.
+func (c *Consumer) leaveGroup(ctx context.Context, consumerID string, logger *slog.Logger) {
+	ctx, cancel := context.WithTimeoutCause(context.WithoutCancel(ctx), leaveTimeout,
+		errors.New("worker: timed out leaving consumer group"))
+	defer cancel()
+	pending, err := c.Queue.ConsumerPending(ctx, consumerID)
+	if err != nil {
+		logger.Error("check stream consumer before removal failed", "consumer", consumerID, "error", err)
+		return
+	}
+	if pending > 0 {
+		logger.Warn("kept stream consumer with pending tasks", "consumer", consumerID)
+		return
+	}
+	if _, err := c.Queue.DeleteConsumer(ctx, consumerID); err != nil {
+		logger.Error("remove stream consumer failed", "consumer", consumerID, "error", err)
+		return
+	}
+	logger.Info("removed stream consumer", "consumer", consumerID)
 }
 
 func (c *Consumer) process(runCtx context.Context, config Config, delivery queue.Delivery, logger *slog.Logger) {

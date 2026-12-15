@@ -4,6 +4,8 @@
 //	queue-admin info                  print stream length, group state and pending count
 //	queue-admin publish-sample        publish one sample sync_pokemon task
 //	queue-admin drain-dlq [-dry-run]  summarize and delete every dead-letter entry
+//	queue-admin prune-consumers [-idle 1h] [-dry-run]
+//	                                  delete idle consumers with nothing pending
 package main
 
 import (
@@ -19,7 +21,7 @@ import (
 	"github.com/JacobPotter/poke-db/api/tasks"
 )
 
-const usage = `usage: queue-admin <init|info|publish-sample|drain-dlq [-dry-run]>`
+const usage = `usage: queue-admin <init|info|publish-sample|drain-dlq [-dry-run]|prune-consumers [-idle 1h] [-dry-run]>`
 
 func main() {
 	if len(os.Args) < 2 {
@@ -29,6 +31,7 @@ func main() {
 	command, args := os.Args[1], os.Args[2:]
 
 	var dryRun bool
+	var idle time.Duration
 	timeout := 10 * time.Second
 	switch command {
 	case "drain-dlq":
@@ -41,6 +44,19 @@ func main() {
 		}
 		// Paging through a large DLQ takes longer than the other commands.
 		timeout = 2 * time.Minute
+	case "prune-consumers":
+		flags := flag.NewFlagSet(command, flag.ExitOnError)
+		flags.DurationVar(&idle, "idle", time.Hour, "delete consumers idle at least this long (minimum 1m)")
+		flags.BoolVar(&dryRun, "dry-run", false, "list what would be deleted without deleting anything")
+		_ = flags.Parse(args)
+		if flags.NArg() != 0 {
+			fmt.Fprintln(os.Stderr, usage)
+			os.Exit(2)
+		}
+		if idle < minPruneIdle {
+			fmt.Fprintf(os.Stderr, "queue-admin: -idle must be at least %s\n", minPruneIdle)
+			os.Exit(2)
+		}
 	case "init", "info", "publish-sample":
 		if len(args) != 0 {
 			fmt.Fprintln(os.Stderr, usage)
@@ -88,6 +104,10 @@ func main() {
 		fmt.Printf("published %s as entry %s\n", m.ID, id)
 	case "drain-dlq":
 		if err := drainDLQ(ctx, s, os.Stdout, dryRun); err != nil {
+			log.Fatalf("queue-admin: %v", err)
+		}
+	case "prune-consumers":
+		if err := pruneConsumers(ctx, s, os.Stdout, idle, dryRun); err != nil {
 			log.Fatalf("queue-admin: %v", err)
 		}
 	}
