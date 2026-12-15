@@ -140,6 +140,17 @@ func TestWriteupClean(t *testing.T) {
 	require.True(t, strings.HasSuffix(long, "Pokémon…"), long)
 }
 
+func TestHabitatName(t *testing.T) {
+	for slug, want := range map[string]string{
+		"waters-edge":   "water's edge",
+		"rough-terrain": "rough terrain",
+		"grassland":     "grassland",
+		"":              "",
+	} {
+		require.Equal(t, want, habitatName(slug), slug)
+	}
+}
+
 func TestFactSeeds(t *testing.T) {
 	facts := Facts{PromptFacts: PromptFacts{
 		Name: "Bulbasaur", HeightM: 0.7, WeightKg: 6.9, Habitat: "grassland", Generation: "Generation I",
