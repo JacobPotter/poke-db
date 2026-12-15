@@ -5,6 +5,7 @@ import (
 	"github.com/JacobPotter/poke-db/api/models"
 	"github.com/JacobPotter/poke-db/api/routes"
 	"github.com/gin-gonic/gin"
+	"github.com/lib/pq"
 	"github.com/stretchr/testify/suite"
 	"net/http"
 	"net/http/httptest"
@@ -100,4 +101,40 @@ func (s *PokmemonTestSuite) TestPokemonHandler_ListPokemon_Query_Type_ID() {
 	s.Equal(http.StatusOK, w.Code)
 	s.NotEmpty(response.Pokemon)
 
+}
+
+// TestPokemonHandler_GetPokemon_Details checks that the detail endpoint returns
+// varieties with abilities and flavor texts, which the list leaves out.
+func (s *PokmemonTestSuite) TestPokemonHandler_GetPokemon_Details() {
+	var species models.PokemonSpecies
+	s.Require().NoError(models.DB.Preload("Varieties").First(&species, 1).Error)
+	s.Require().NotEmpty(species.Varieties)
+	varietyID := species.Varieties[0].ID
+	s.Require().NoError(models.DB.Model(&species).Update("flavor_texts", pq.StringArray{"Test entry."}).Error)
+	ability := models.PokemonAbility{PokemonID: varietyID, Slot: 99, Name: "test-ability", IsHidden: true}
+	s.Require().NoError(models.DB.Create(&ability).Error)
+	s.T().Cleanup(func() {
+		models.DB.Model(&species).Update("flavor_texts", species.FlavorTexts)
+		models.DB.Delete(&ability)
+	})
+
+	w := httptest.NewRecorder()
+	req, _ := http.NewRequest(http.MethodGet, "/api/v1/pokemon/1", nil)
+	s.router.ServeHTTP(w, req)
+	s.Require().Equal(http.StatusOK, w.Code)
+	var got models.PokemonSpecies
+	s.Require().NoError(json.Unmarshal(w.Body.Bytes(), &got))
+	s.Equal([]string{"Test entry."}, []string(got.FlavorTexts))
+	s.Require().NotEmpty(got.Varieties)
+	s.NotNil(got.Varieties[0].PrimaryType)
+	s.Contains(got.Varieties[0].Abilities, models.PokemonAbility{Slot: 99, Name: "test-ability", IsHidden: true})
+
+	w = httptest.NewRecorder()
+	req, _ = http.NewRequest(http.MethodGet, "/api/v1/pokemon?pageSize=1", nil)
+	s.router.ServeHTTP(w, req)
+	s.Require().Equal(http.StatusOK, w.Code)
+	var list models.ListPokemonResponse
+	s.Require().NoError(json.Unmarshal(w.Body.Bytes(), &list))
+	s.Require().NotEmpty(list.Pokemon)
+	s.Empty(list.Pokemon[0].FlavorTexts)
 }

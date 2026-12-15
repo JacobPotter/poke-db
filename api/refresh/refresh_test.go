@@ -111,6 +111,45 @@ func TestSyncPokemonReturnsDependencyErrorWhenTypeIsMissing(t *testing.T) {
 	require.ErrorIs(t, err, ErrDependencyMissing)
 }
 
+func TestSyncPokemonStoresSpeciesAndVarietyDetails(t *testing.T) {
+	db := isolatedDB(t)
+	mock := NewMockPokeAPIClient()
+	r := RefreshDB{DB: db, API: mock}
+	require.NoError(t, syncTypes(t, r))
+	require.NoError(t, r.SyncPokemon("bulbasaur"))
+
+	var species models.PokemonSpecies
+	require.NoError(t, db.Preload("Varieties.Abilities", func(db *gorm.DB) *gorm.DB {
+		return db.Order("slot")
+	}).First(&species, 1).Error)
+	require.Equal(t, "Seed Pokémon", species.Genus)
+	require.Equal(t, "generation-i", species.Generation)
+	require.Equal(t, "grassland", species.Habitat)
+	require.Len(t, species.FlavorTexts, 2)
+	require.Len(t, species.Varieties, 1)
+	bulbasaur := species.Varieties[0]
+	require.Equal(t, models.BaseStats{HP: 45, Attack: 49, Defense: 49, SpecialAttack: 65, SpecialDefense: 65, Speed: 45}, bulbasaur.BaseStats)
+	require.Equal(t, []models.PokemonAbility{
+		{PokemonID: 1, Slot: 1, Name: "overgrow"},
+		{PokemonID: 1, Slot: 3, Name: "chlorophyll", IsHidden: true},
+	}, bulbasaur.Abilities)
+
+	// A re-sync replaces abilities instead of keeping ones PokeAPI dropped.
+	for i := range mock.pokemon {
+		if mock.pokemon[i].Name == "bulbasaur" {
+			mock.pokemon[i].Abilities = mock.pokemon[i].Abilities[:1]
+			mock.pokemon[i].Stats[0].BaseStat = 50
+		}
+	}
+	require.NoError(t, r.SyncPokemon("bulbasaur"))
+	var abilities []models.PokemonAbility
+	require.NoError(t, db.Where("pokemon_id = ?", 1).Find(&abilities).Error)
+	require.Equal(t, []models.PokemonAbility{{PokemonID: 1, Slot: 1, Name: "overgrow"}}, abilities)
+	var resynced models.Pokemon
+	require.NoError(t, db.First(&resynced, 1).Error)
+	require.Equal(t, 50, resynced.BaseStats.HP)
+}
+
 type failingPokeAPIClient struct {
 	*MockPokeAPIClient
 	fail map[string]bool
@@ -214,7 +253,7 @@ func rowCounts(t *testing.T, db *gorm.DB) map[string]int64 {
 	for name, model := range map[string]any{
 		"types": &models.MoveType{}, "items": &models.Item{}, "regions": &models.Region{},
 		"locations": &models.Location{}, "species": &models.PokemonSpecies{}, "pokemon": &models.Pokemon{},
-		"moves": &models.Move{}, "evolutions": &models.EvolutionChain{},
+		"moves": &models.Move{}, "evolutions": &models.EvolutionChain{}, "abilities": &models.PokemonAbility{},
 	} {
 		var count int64
 		require.NoError(t, db.Model(model).Count(&count).Error)

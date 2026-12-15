@@ -224,7 +224,7 @@ const docTemplate = `{
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "$ref": "#/definitions/models.Pokemon"
+                            "$ref": "#/definitions/models.PokemonSpecies"
                         },
                         "headers": {
                             "X-Cache": {
@@ -302,6 +302,29 @@ const docTemplate = `{
         }
     },
     "definitions": {
+        "models.BaseStats": {
+            "type": "object",
+            "properties": {
+                "attack": {
+                    "type": "integer"
+                },
+                "defense": {
+                    "type": "integer"
+                },
+                "hp": {
+                    "type": "integer"
+                },
+                "special_attack": {
+                    "type": "integer"
+                },
+                "special_defense": {
+                    "type": "integer"
+                },
+                "speed": {
+                    "type": "integer"
+                }
+            }
+        },
         "models.EvolutionChain": {
             "type": "object",
             "properties": {
@@ -629,8 +652,17 @@ const docTemplate = `{
         "models.Pokemon": {
             "type": "object",
             "properties": {
+                "abilities": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/models.PokemonAbility"
+                    }
+                },
                 "artwork_url": {
                     "type": "string"
+                },
+                "base_stats": {
+                    "$ref": "#/definitions/models.BaseStats"
                 },
                 "cry": {
                     "type": "string"
@@ -679,9 +711,42 @@ const docTemplate = `{
                 }
             }
         },
+        "models.PokemonAbility": {
+            "type": "object",
+            "properties": {
+                "is_hidden": {
+                    "type": "boolean"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "slot": {
+                    "type": "integer"
+                }
+            }
+        },
         "models.PokemonSpecies": {
             "type": "object",
             "properties": {
+                "flavor_texts": {
+                    "description": "FlavorTexts are distinct English Pokédex entries, newest game first.",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "generation": {
+                    "description": "Generation is the PokeAPI generation name, e.g. \"generation-i\".",
+                    "type": "string"
+                },
+                "genus": {
+                    "description": "Genus is the English category, e.g. \"Seed Pokémon\".",
+                    "type": "string"
+                },
+                "habitat": {
+                    "description": "Habitat is the PokeAPI habitat name; newer species have none.",
+                    "type": "string"
+                },
                 "has_gender_differences": {
                     "type": "boolean"
                 },

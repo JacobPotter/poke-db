@@ -114,6 +114,7 @@ To decouple API startup from heavy migration logic and ensure schema stability:
    When the API server starts or tests connect, `models.ConnectDatabase()` executes `AutoMigrate()` **only** on core models:
    - `PokemonSpecies`
    - `Pokemon`
+   - `PokemonAbility`
    - `MoveType`
    - `Item`
    - `Move`
@@ -128,6 +129,10 @@ To decouple API startup from heavy migration logic and ensure schema stability:
    - `EvolutionDetails`
 
    > **PostgreSQL 15+ Requirement**: `EvolutionDetails` utilizes a unique index with `NULLS NOT DISTINCT` to support flexible branching criteria while enforcing uniqueness across nullable fields.
+
+   `PokemonSpecies` stores the English genus, generation, habitat and up to 10 distinct English Pokédex entries
+   (newest first). `Pokemon` stores its six base stats as `stat_*` columns, and `PokemonAbility` holds each variety's
+   ability slots. `GET /pokemon/:id` returns all of it; `GET /pokemon` leaves out flavor texts and abilities.
 
    The worker runs `models.MigrateAll()` at startup, and refresh integration tests run it before syncing evolution data.
    Kubernetes waits for the healthy worker Deployment before running the PostSync dispatcher seed hook. The API server
@@ -145,6 +150,10 @@ classDiagram
         +bool IsBaby
         +bool IsLegendary
         +bool IsMythical
+        +string Genus
+        +string Generation
+        +string Habitat
+        +string[] FlavorTexts
         +uint EvolutionChainID
     }
 
@@ -155,8 +164,16 @@ classDiagram
         +int Weight
         +int BaseExperience
         +uint SpeciesID
+        +BaseStats BaseStats
         +MoveType[] Types
         +Move[] Moves
+    }
+
+    class PokemonAbility {
+        +uint PokemonID
+        +int Slot
+        +string Name
+        +bool IsHidden
     }
 
     class MoveType {
@@ -201,6 +218,7 @@ classDiagram
     }
 
     PokemonSpecies "1" <-- "1..*" Pokemon : has variations
+    Pokemon "1" --> "0..*" PokemonAbility : has abilities
     PokemonSpecies "*" --> "1" EvolutionChain : belongs to
     EvolutionChain "1" --> "1..*" EvolutionChainLink : contains links
     EvolutionChainLink "1" --> "0..*" EvolutionDetails : triggered by

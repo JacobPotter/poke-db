@@ -16,7 +16,29 @@ export interface PokemonSpecies {
     is_legendary: boolean;
     is_mythical: boolean;
     name: string;
+    /** English category, e.g. "Seed Pokémon". */
+    genus?: string;
+    /** PokeAPI generation name, e.g. "generation-i". */
+    generation?: string;
+    habitat?: string;
+    /** Distinct English Pokédex entries, newest first. Only on GET /pokemon/:id. */
+    flavor_texts?: string[];
     varieties: Partial<PokemonVariety>[];
+}
+
+export interface BaseStats {
+    hp: number;
+    attack: number;
+    defense: number;
+    special_attack: number;
+    special_defense: number;
+    speed: number;
+}
+
+export interface PokemonAbility {
+    slot: number;
+    name: string;
+    is_hidden: boolean;
 }
 
 export interface PokemonVariety {
@@ -34,6 +56,9 @@ export interface PokemonVariety {
     weight: number;
     height: number;
     is_default: boolean;
+    base_stats?: BaseStats;
+    /** Only on GET /pokemon/:id. */
+    abilities?: PokemonAbility[];
 }
 
 

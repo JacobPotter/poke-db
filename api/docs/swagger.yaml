@@ -1,5 +1,20 @@
 basePath: /api/v1
 definitions:
+  models.BaseStats:
+    properties:
+      attack:
+        type: integer
+      defense:
+        type: integer
+      hp:
+        type: integer
+      special_attack:
+        type: integer
+      special_defense:
+        type: integer
+      speed:
+        type: integer
+    type: object
   models.EvolutionChain:
     properties:
       babyTriggerItem:
@@ -215,8 +230,14 @@ definitions:
     type: object
   models.Pokemon:
     properties:
+      abilities:
+        items:
+          $ref: '#/definitions/models.PokemonAbility'
+        type: array
       artwork_url:
         type: string
+      base_stats:
+        $ref: '#/definitions/models.BaseStats'
       cry:
         type: string
       height:
@@ -248,8 +269,32 @@ definitions:
       weight:
         type: integer
     type: object
+  models.PokemonAbility:
+    properties:
+      is_hidden:
+        type: boolean
+      name:
+        type: string
+      slot:
+        type: integer
+    type: object
   models.PokemonSpecies:
     properties:
+      flavor_texts:
+        description: FlavorTexts are distinct English Pokédex entries, newest game
+          first.
+        items:
+          type: string
+        type: array
+      generation:
+        description: Generation is the PokeAPI generation name, e.g. "generation-i".
+        type: string
+      genus:
+        description: Genus is the English category, e.g. "Seed Pokémon".
+        type: string
+      habitat:
+        description: Habitat is the PokeAPI habitat name; newer species have none.
+        type: string
       has_gender_differences:
         type: boolean
       hatch_counter:
@@ -430,7 +475,7 @@ paths:
               description: HIT or MISS
               type: string
           schema:
-            $ref: '#/definitions/models.Pokemon'
+            $ref: '#/definitions/models.PokemonSpecies'
       summary: Get Pokemon
       tags:
       - pokemon

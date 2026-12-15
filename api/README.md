@@ -163,7 +163,7 @@ PokeDB splits database migrations into two distinct tiers:
 
 1. **Core Application Migrations (`models.ConnectDatabase()`)**:
    Runs automatically on API server startup and standard controller test execution. It auto-migrates core models:
-   - `PokemonSpecies`, `Pokemon`, `MoveType`, `Item`, `Move`, `Location`, `Region`, `EvolutionTrigger`.
+   - `PokemonSpecies`, `Pokemon`, `PokemonAbility`, `MoveType`, `Item`, `Move`, `Location`, `Region`, `EvolutionTrigger`.
 
 2. **Full Schema & Evolution Migrations (`models.MigrateAll(db)`)**:
    Required for evolution graph tables:

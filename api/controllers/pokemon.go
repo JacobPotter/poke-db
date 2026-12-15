@@ -89,7 +89,7 @@ func NewPokemonHandler(db *gorm.DB, c cache.Cache) *PokemonHandler {
 //
 // @Produce json
 //
-// @Success 200 {object} models.Pokemon
+// @Success 200 {object} models.PokemonSpecies
 //
 // @Header 200 {string} X-Cache "HIT or MISS"
 //
@@ -104,7 +104,17 @@ func (h *PokemonHandler) GetPokemon(c *gin.Context) {
 	}
 	serveCached(c, h.cache, cache.SpeciesKey(key), cache.SpeciesTTL, func() (int, any) {
 		var pokemon models.PokemonSpecies
-		if err := h.db.WithContext(c.Request.Context()).First(&pokemon, id).Error; err != nil {
+		err := h.db.WithContext(c.Request.Context()).
+			Preload("Varieties", func(db *gorm.DB) *gorm.DB {
+				return db.Order("id ASC")
+			}).
+			Preload("Varieties.PrimaryType").
+			Preload("Varieties.SecondaryType").
+			Preload("Varieties.Abilities", func(db *gorm.DB) *gorm.DB {
+				return db.Order("slot ASC")
+			}).
+			First(&pokemon, id).Error
+		if err != nil {
 			return http.StatusNotFound, gin.H{"error": "Pokemon not found"}
 		}
 		return http.StatusOK, pokemon
@@ -166,7 +176,9 @@ func (h *PokemonHandler) ListPokemon(c *gin.Context) {
 		return
 	}
 
+	// Flavor texts are omitted to keep list pages small; GET /pokemon/:id has them.
 	tx = tx.Debug().Scopes(models.Paginate(page, pageSize)).
+		Omit("flavor_texts").
 		Preload("Varieties", func(db *gorm.DB) *gorm.DB {
 			return db.Order("id ASC")
 		}).

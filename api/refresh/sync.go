@@ -32,6 +32,7 @@ func (r RefreshDB) SyncPokemon(name string) error {
 	}
 
 	varieties := make([]models.Pokemon, 0, len(species.Varieties))
+	abilities := make(map[uint][]models.PokemonAbility, len(species.Varieties))
 	for _, variety := range species.Varieties {
 		pokemon, err := r.API.Pokemon(variety.Pokemon.Name)
 		if err != nil {
@@ -55,7 +56,9 @@ func (r RefreshDB) SyncPokemon(name string) error {
 			Weight:           pokemon.Weight,
 			Height:           pokemon.Height,
 			IsDefault:        pokemon.IsDefault,
+			BaseStats:        baseStats(pokemon),
 		}
+		abilities[row.ID] = pokemonAbilities(pokemon)
 		if len(pokemon.Types) > 1 {
 			secondary, err := r.typeID(pokemon.Types[1].Type.Name)
 			if err != nil {
@@ -74,13 +77,28 @@ func (r RefreshDB) SyncPokemon(name string) error {
 		IsLegendary:          species.IsLegendary,
 		IsMythical:           species.IsMythical,
 		Name:                 species.Name,
+		Genus:                englishGenus(species),
+		Generation:           species.Generation.Name,
+		Habitat:              species.Habitat.Name,
+		FlavorTexts:          englishFlavorTexts(species),
 	}
 	return r.DB.Transaction(func(tx *gorm.DB) error {
 		if err := tx.Clauses(upsertByID).Create(&speciesRow).Error; err != nil {
 			return fmt.Errorf("refresh: upsert species %q: %w", name, err)
 		}
-		if err := tx.Clauses(upsertByID).Create(&varieties).Error; err != nil {
+		// Abilities are replaced below, so keep GORM from upserting them here.
+		if err := tx.Omit(clause.Associations).Clauses(upsertByID).Create(&varieties).Error; err != nil {
 			return fmt.Errorf("refresh: upsert pokemon varieties for %q: %w", name, err)
+		}
+		for _, variety := range varieties {
+			if err := tx.Where("pokemon_id = ?", variety.ID).Delete(&models.PokemonAbility{}).Error; err != nil {
+				return fmt.Errorf("refresh: clear abilities for %q: %w", variety.Name, err)
+			}
+			if rows := abilities[variety.ID]; len(rows) > 0 {
+				if err := tx.Create(&rows).Error; err != nil {
+					return fmt.Errorf("refresh: insert abilities for %q: %w", variety.Name, err)
+				}
+			}
 		}
 		return nil
 	})
