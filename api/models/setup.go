@@ -68,6 +68,8 @@ func coreModels() []any {
 		&Region{},
 		&EvolutionTrigger{},
 		&Subscriber{},
+		&NewsletterIssue{},
+		&NewsletterDelivery{},
 	}
 }
 
