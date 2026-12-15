@@ -129,7 +129,7 @@ FROM THE POKÉDEX
 See {{.Facts.Name}} on PokeDB: {{.Facts.PageURL}}
 
 --
-Fun facts and tips are written by a small AI model from PokeDB's data; the fact file and stats come straight from the data.
+Fun facts and tips are written by an AI model from PokeDB's data; the fact file and stats come straight from the data.
 You're getting this because you subscribed to PokeDB's Pokémon of the Week.
 Unsubscribe: {{.UnsubscribeURL}}
 `
@@ -211,7 +211,7 @@ const issueHTMLTemplate = `<!doctype html>
   <a href="{{.Facts.PageURL}}" style="display:inline-block;background:#fbbf24;color:#0f172a;text-decoration:none;font-weight:bold;padding:12px 24px;border-radius:12px;">See {{.Facts.Name}} on PokeDB</a>
 </td></tr>
 <tr><td style="padding:16px 24px;background:#f8fafc;font-size:12px;line-height:1.5;color:#64748b;">
-  Fun facts and tips are written by a small AI model from PokeDB's data; the fact file and stats come straight from the data.<br>
+  Fun facts and tips are written by an AI model from PokeDB's data; the fact file and stats come straight from the data.<br>
   You're getting this because you subscribed to <a href="{{.HomeURL}}" style="color:#64748b;">PokeDB</a>'s Pokémon of the Week.
   <a href="{{.UnsubscribeURL}}" style="color:#64748b;">Unsubscribe</a>
 </td></tr>

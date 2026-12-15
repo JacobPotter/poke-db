@@ -95,7 +95,7 @@ function About() {
                 <li>A Pokédex entry, fun facts and a battle tip</li>
             </ul>
             <p className="text-[11px] sm:text-xs text-sky-200/80 leading-relaxed">
-                The facts and stats come straight from PokeDB. The fun facts and tips are written by a small AI model from
+                The facts and stats come straight from PokeDB. The fun facts and tips are written by an AI model from
                 that data. One email a week, and every email has an unsubscribe link.
             </p>
         </div>

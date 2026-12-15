@@ -54,6 +54,9 @@ type NewsletterIssue struct {
 	WeekStart        time.Time `gorm:"type:date;uniqueIndex;not null"`
 	PokemonSpeciesID uint      `gorm:"index;not null"`
 	Subject          string    `gorm:"not null"`
+	// Model is the provider and model that wrote the prose, e.g.
+	// "anthropic/claude-haiku-5-5".
+	Model string
 	// Content is the facts and the model's write-up as JSON; each email is
 	// rendered from it with the subscriber's own unsubscribe link.
 	Content   []byte `gorm:"type:jsonb;not null"`
