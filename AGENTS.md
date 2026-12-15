@@ -35,7 +35,9 @@ root-level build tool; commands are run from `api/`, `frontend/`, or the reposit
     database. `api/llm` talks to Ollama (`llama3.2:1b`, default), Claude (`claude-haiku-5-5`) or Gemini
     (`gemini-3.5-flash-lite`), picked by `LLM_PROVIDER`, each through its structured-output feature over plain
     net/http (no SDKs), and records each delivery so re-runs are
-    safe. Tests fake the model with a `newsletter.Writer`.
+    safe. Tests fake the model with a `newsletter.Writer`. Email templates live in
+    `api/newsletter/templates/` (embedded with `go:embed`): each HTML email defines `title`, `card` and optionally
+    `width`/`preheader` for the shared `layout.html.tmpl` shell, with a plain-text `.txt.tmpl` alongside.
 - **Frontend (`/frontend`)**:
   - **Runtime & Build**: Node.js 18+ (tested with Node 23 & npm 10), Vite 5, TypeScript 5.5, Tailwind CSS 3.4.
   - **State & Data Fetching**: `@tanstack/react-query` v5, `axios-hooks`.
