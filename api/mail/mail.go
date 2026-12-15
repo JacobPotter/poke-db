@@ -64,6 +64,11 @@ func NewSMTPSender(cfg Config) (*SMTPSender, error) {
 	} else {
 		s.opts = append(s.opts, gomail.WithTLSPolicy(gomail.TLSMandatory))
 	}
+	if cfg.rootCAs != nil {
+		s.opts = append(s.opts, gomail.WithTLSConfig(&tls.Config{
+			ServerName: cfg.Host, MinVersion: tls.VersionTLS12, RootCAs: cfg.rootCAs,
+		}))
+	}
 	if cfg.Username != "" {
 		s.opts = append(s.opts,
 			gomail.WithSMTPAuth(gomail.SMTPAuthAutoDiscover),

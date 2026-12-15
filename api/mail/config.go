@@ -1,6 +1,7 @@
 package mail
 
 import (
+	"crypto/x509"
 	"errors"
 	"fmt"
 	"net/mail"
@@ -22,6 +23,9 @@ type Config struct {
 	Timeout time.Duration
 	// Insecure sends without TLS. It is only for a local mail catcher.
 	Insecure bool
+
+	// rootCAs replaces the system's trusted CAs. Tests use it for a fake server.
+	rootCAs *x509.CertPool
 }
 
 // ConfigFromEnv reads SMTP_* and MAIL_FROM through getenv. It returns nil and
