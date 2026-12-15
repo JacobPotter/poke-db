@@ -9,7 +9,6 @@ services:
       - "5432:5432"
     volumes:
       - pokedb-data:/var/lib/postgresql/data
-      - ./api/seed/00-reset-schema.sql:/docker-entrypoint-initdb.d/00-reset-schema.sql:ro
       - ./api/seed/mock-dump.sql:/docker-entrypoint-initdb.d/10-mock-dump.sql:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U postgres -d pokedb"]

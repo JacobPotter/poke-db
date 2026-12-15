@@ -117,7 +117,7 @@ psql -h localhost -U postgres -d pokedb -f api/seed/mock-dump.sql
 
 ### Split Migration Architecture
 Database migrations are split into two stages:
-1. **Core Models (`models.ConnectDatabase()`)**: Executed on API server startup and integration test initialization. Runs `AutoMigrate` for `PokemonSpecies`, `Pokemon`, `MoveType`, `Item`, `Move`, `Location`, `Region`, and `EvolutionTrigger`.
+1. **Core Models (`models.ConnectDatabase()`)**: Executed on API server startup and integration test initialization. Runs `AutoMigrate` for `PokemonSpecies`, `Pokemon`, `PokemonAbility`, `MoveType`, `Item`, `Move`, `Location`, `Region`, and `EvolutionTrigger`.
 2. **Evolution Graph Models (`models.MigrateAll()`)**: Creates `EvolutionChain`, `EvolutionChainLink`, and `EvolutionDetails`. `EvolutionDetails` requires a `NULLS NOT DISTINCT` unique index (PostgreSQL 15+). The worker runs this migration at startup; the PostSync dispatcher hook runs before it consumes seed tasks.
 
 ### Ingestion Subsystem (`api/refresh`)
@@ -125,7 +125,7 @@ The dispatcher publishes tasks in four dependency phases and `--wait` does not c
 is acknowledged or dead-lettered:
 1. Move types (rows are upserted before damage relations so concurrent type tasks can resolve cyclic references).
 2. Items and regions/locations.
-3. Pokémon species and varieties (requires types).
+3. Pokémon species and varieties, with genus, flavor text, habitat, generation, base stats and abilities (requires types).
 4. Moves and evolution chains (moves link any learned-by Pokémon already present; chains require species).
 
 Workers enqueue asset tasks for Pokémon sprites/artwork/cries, type icons and item sprites while preserving the parent

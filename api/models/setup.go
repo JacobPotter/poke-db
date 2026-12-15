@@ -60,6 +60,7 @@ func coreModels() []any {
 	return []any{
 		&PokemonSpecies{},
 		&Pokemon{},
+		&PokemonAbility{},
 		&MoveType{},
 		&Item{},
 		&Move{},

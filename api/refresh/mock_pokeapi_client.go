@@ -1,6 +1,7 @@
 package refresh
 
 import (
+	"encoding/json"
 	"fmt"
 	"strconv"
 
@@ -30,8 +31,8 @@ func NewMockPokeAPIClient() *MockPokeAPIClient {
 		items:             mockItems(),
 		regions:           mockRegions(),
 		locations:         mockLocations(),
-		pokemonSpecies:    mockPokemonSpecies(),
-		pokemon:           mockPokemon(),
+		pokemonSpecies:    withDetails(mockPokemonSpecies(), func(s structs.PokemonSpecies) string { return s.Name }, mockSpeciesDetails),
+		pokemon:           withDetails(mockPokemon(), func(p structs.Pokemon) string { return p.Name }, mockPokemonDetails),
 		moves:             mockMoves(),
 		evolutionTriggers: mockEvolutionTriggers(),
 		evolutionChains:   mockEvolutionChains(),
@@ -179,6 +180,81 @@ func (m *MockPokeAPIClient) EvolutionChain(id string) (structs.EvolutionChain, e
 }
 
 // --- Mock Data ---
+
+// withDetails merges a JSON fragment into each fixture that has one, which is
+// far shorter than spelling out pokeapi-go's anonymous struct types.
+func withDetails[T any](fixtures []T, name func(T) string, details map[string]string) []T {
+	for i := range fixtures {
+		fragment, ok := details[name(fixtures[i])]
+		if !ok {
+			continue
+		}
+		if err := json.Unmarshal([]byte(fragment), &fixtures[i]); err != nil {
+			panic(fmt.Sprintf("mock: bad details for %q: %v", name(fixtures[i]), err))
+		}
+	}
+	return fixtures
+}
+
+// mockSpeciesDetails mirror PokeAPI's shape, including an untranslated genus,
+// a duplicate entry and the games' hard line breaks.
+var mockSpeciesDetails = map[string]string{
+	"bulbasaur": `{
+		"genera": [{"genus": "たねポケモン", "language": {"name": "ja"}}, {"genus": "Seed Pokémon", "language": {"name": "en"}}],
+		"generation": {"name": "generation-i"},
+		"habitat": {"name": "grassland"},
+		"flavor_text_entries": [
+			{"flavor_text": "A strange seed was\nplanted on its\nback at birth.\fThe plant sprouts\nand grows with\nthis POKéMON.", "language": {"name": "en"}, "version": {"name": "red"}},
+			{"flavor_text": "Une graine étrange.", "language": {"name": "fr"}, "version": {"name": "x"}},
+			{"flavor_text": "A strange seed was planted on its back at birth. The plant sprouts and grows with this POKéMON.", "language": {"name": "en"}, "version": {"name": "blue"}},
+			{"flavor_text": "It carries a seed on its back right from birth. As it grows older, the seed also grows larger.", "language": {"name": "en"}, "version": {"name": "shield"}}
+		]
+	}`,
+	"ivysaur": `{
+		"genera": [{"genus": "Seed Pokémon", "language": {"name": "en"}}],
+		"generation": {"name": "generation-i"},
+		"habitat": {"name": "grassland"},
+		"flavor_text_entries": [{"flavor_text": "When the bulb on its back grows large, it appears to lose the ability to stand on its hind legs.", "language": {"name": "en"}, "version": {"name": "red"}}]
+	}`,
+	"venusaur": `{
+		"genera": [{"genus": "Seed Pokémon", "language": {"name": "en"}}],
+		"generation": {"name": "generation-i"},
+		"habitat": {"name": "grassland"},
+		"flavor_text_entries": [{"flavor_text": "The plant blooms when it is absorbing solar energy.", "language": {"name": "en"}, "version": {"name": "red"}}]
+	}`,
+	"charmander": `{
+		"genera": [{"genus": "Lizard Pokémon", "language": {"name": "en"}}],
+		"generation": {"name": "generation-i"},
+		"habitat": {"name": "mountain"},
+		"flavor_text_entries": [{"flavor_text": "Obviously prefers hot places. When it rains, steam is said to spout from the tip of its tail.", "language": {"name": "en"}, "version": {"name": "red"}}]
+	}`,
+}
+
+func mockStats(hp, attack, defense, specialAttack, specialDefense, speed int) string {
+	return fmt.Sprintf(`"stats": [
+		{"base_stat": %d, "stat": {"name": "hp"}},
+		{"base_stat": %d, "stat": {"name": "attack"}},
+		{"base_stat": %d, "stat": {"name": "defense"}},
+		{"base_stat": %d, "stat": {"name": "special-attack"}},
+		{"base_stat": %d, "stat": {"name": "special-defense"}},
+		{"base_stat": %d, "stat": {"name": "speed"}}
+	]`, hp, attack, defense, specialAttack, specialDefense, speed)
+}
+
+const mockGrassAbilities = `"abilities": [
+	{"ability": {"name": "overgrow"}, "is_hidden": false, "slot": 1},
+	{"ability": {"name": "chlorophyll"}, "is_hidden": true, "slot": 3}
+]`
+
+var mockPokemonDetails = map[string]string{
+	"bulbasaur": "{" + mockStats(45, 49, 49, 65, 65, 45) + "," + mockGrassAbilities + "}",
+	"ivysaur":   "{" + mockStats(60, 62, 63, 80, 80, 60) + "," + mockGrassAbilities + "}",
+	"venusaur":  "{" + mockStats(80, 82, 83, 100, 100, 80) + "," + mockGrassAbilities + "}",
+	"charmander": "{" + mockStats(39, 52, 43, 60, 50, 65) + `, "abilities": [
+		{"ability": {"name": "blaze"}, "is_hidden": false, "slot": 1},
+		{"ability": {"name": "solar-power"}, "is_hidden": true, "slot": 3}
+	]}`,
+}
 
 func mockTypes() []structs.Type {
 	return []structs.Type{
