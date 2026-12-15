@@ -48,19 +48,18 @@ func main() {
 	}
 	defer stream.Close()
 
+	// A bucket check that fails at startup (MinIO restarting, say) is retried on
+	// later asset tasks instead of disabling mirroring until the pod restarts.
 	var store storage.ObjectStore
 	minioStore, err := storage.NewMinioStoreFromEnv()
 	if err != nil {
 		log.Printf("asset storage disabled: %v", err)
 	} else {
-		bucketCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-		err = minioStore.EnsureBucket(bucketCtx)
-		cancel()
-		if err != nil {
-			log.Printf("asset storage disabled: %v", err)
-		} else {
-			store = minioStore
+		lazyStore := storage.NewLazyStore(minioStore)
+		if err := lazyStore.EnsureBucket(context.Background()); err != nil {
+			log.Printf("asset storage not ready, retrying on later asset tasks: %v", err)
 		}
+		store = lazyStore
 	}
 	responseCache, err := cache.NewRedisCacheFromEnv()
 	if err != nil {
