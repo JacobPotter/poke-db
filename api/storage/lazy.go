@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"sync"
+	"sync/atomic"
 	"time"
 )
 
@@ -13,10 +14,16 @@ import (
 // succeeded. Callers should treat it as transient.
 var ErrUnavailable = errors.New("storage: asset storage unavailable")
 
+var errCheckInProgress = errors.New("bucket check in progress")
+
 // LazyStore wraps an ObjectStore whose bucket may not be reachable yet. It
 // calls EnsureBucket before the first operation and, after a failure, retries
 // at most once per RetryInterval instead of giving up for the life of the
 // process. Once the check succeeds, operations go straight to the wrapped store.
+//
+// Only one bucket check runs at a time. Callers that arrive while it runs get
+// ErrUnavailable at once instead of waiting for it, and the check runs on a
+// context detached from the caller's, so a cancelled request can't fail it.
 type LazyStore struct {
 	store ObjectStore
 	// RetryInterval is the minimum time between bucket checks after a failure.
@@ -24,9 +31,11 @@ type LazyStore struct {
 	// CheckTimeout bounds each bucket check.
 	CheckTimeout time.Duration
 
-	now         func() time.Time
-	mu          sync.Mutex
-	ready       bool
+	now     func() time.Time
+	ready   atomic.Bool
+	checkMu sync.Mutex // held for the duration of a bucket check
+
+	mu          sync.Mutex // guards lastAttempt and lastErr
 	lastAttempt time.Time
 	lastErr     error
 }
@@ -38,33 +47,57 @@ func NewLazyStore(store ObjectStore) *LazyStore {
 }
 
 // Ready reports whether the bucket check has succeeded.
-func (l *LazyStore) Ready() bool {
-	l.mu.Lock()
-	defer l.mu.Unlock()
-	return l.ready
-}
+func (l *LazyStore) Ready() bool { return l.ready.Load() }
 
-// EnsureBucket checks the bucket now, unless a check already succeeded or the
-// last failed check is more recent than RetryInterval.
+// EnsureBucket checks the bucket now, unless a check already succeeded, another
+// check is running, or the last failed check is more recent than RetryInterval.
 func (l *LazyStore) EnsureBucket(ctx context.Context) error {
-	l.mu.Lock()
-	defer l.mu.Unlock()
-	if l.ready {
+	if l.ready.Load() {
 		return nil
 	}
-	now := l.now()
-	if l.lastErr != nil && now.Sub(l.lastAttempt) < l.RetryInterval {
-		return fmt.Errorf("%w: %w", ErrUnavailable, l.lastErr)
+	if !l.checkMu.TryLock() {
+		return l.unavailable(errCheckInProgress)
 	}
-	l.lastAttempt = now
-	checkCtx, cancel := context.WithTimeoutCause(ctx, l.CheckTimeout, errors.New("storage: timed out checking bucket"))
+	defer l.checkMu.Unlock()
+	if l.ready.Load() {
+		return nil
+	}
+
+	now := l.now()
+	l.mu.Lock()
+	lastAttempt, lastErr := l.lastAttempt, l.lastErr
+	l.mu.Unlock()
+	if lastErr != nil && now.Sub(lastAttempt) < l.RetryInterval {
+		return fmt.Errorf("%w: %w", ErrUnavailable, lastErr)
+	}
+
+	// Detached from the caller: its cancellation must not be cached as a
+	// storage failure. Values (trace context) are kept.
+	checkCtx, cancel := context.WithTimeoutCause(context.WithoutCancel(ctx), l.CheckTimeout,
+		errors.New("storage: timed out checking bucket"))
 	defer cancel()
-	if err := l.store.EnsureBucket(checkCtx); err != nil {
-		l.lastErr = err
+	err := l.store.EnsureBucket(checkCtx)
+
+	l.mu.Lock()
+	l.lastAttempt, l.lastErr = now, err
+	l.mu.Unlock()
+	if err != nil {
 		return fmt.Errorf("%w: %w", ErrUnavailable, err)
 	}
-	l.ready, l.lastErr = true, nil
+	l.ready.Store(true)
 	return nil
+}
+
+// unavailable returns ErrUnavailable with the last check's error, or fallback
+// when no check has failed yet.
+func (l *LazyStore) unavailable(fallback error) error {
+	l.mu.Lock()
+	lastErr := l.lastErr
+	l.mu.Unlock()
+	if lastErr == nil {
+		lastErr = fallback
+	}
+	return fmt.Errorf("%w: %w", ErrUnavailable, lastErr)
 }
 
 func (l *LazyStore) Exists(ctx context.Context, key string) (bool, error) {
