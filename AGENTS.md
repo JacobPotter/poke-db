@@ -155,7 +155,8 @@ are retried by the worker. The worker flushes `poke:*` response cache keys when 
 ## 4. Frontend Architecture & Conventions
 
 ### Data Flow & Server State
-- Server state is managed exclusively via **TanStack Query v5**.
+- Server state is managed exclusively via **TanStack Query v5**. Writes use `useMutation` hooks (see
+  `src/query/hooks/useNewsletter.ts`).
 - `src/query/api/` contains raw Axios request functions.
 - `src/query/hooks/` provides custom React hooks wrapping queries.
 - `src/query/keyFactories.ts` centralizes query key definitions.
@@ -166,11 +167,15 @@ are retried by the worker. The worker flushes `poke:*` response cache keys when 
 - Global UI state lives in React Contexts under `src/context/` (`DarkModeContext`, `MoveTypeContext`), never in Redux.
 - Component structure under `src/components/`:
   - `layout/` — Shell, navigation, footer.
-  - `pages/` — Top-level views (`PokemonPage`, `TypesPage`, `EvolutionsPage`).
+  - `pages/` — Top-level views (`PokemonPage`, `TypesPage`, `EvolutionsPage`, `NewsletterPage`). `NewsletterPage`
+    (`/newsletter`) signs people up and handles the `?confirm=` / `?unsubscribe=` links from emails; the envelope
+    button in the Pokédex header (`ui/NewsletterButton.tsx`) links to it.
   - `pokemon/` — Domain components for Pokémon listing, details, and evolution summaries.
   - `moveTypes/` — Type charts and effectiveness summaries.
   - `ui/` — Base UI primitives, Pokédex frame, buttons, skeletons.
-- Storybook stories are co-located in `stories/` folders adjacent to components.
+- Storybook 8 is configured in `package.json`, but no stories exist yet. Tests live in `tests/` folders next to components.
+- The Pokédex frame renders each screen twice (desktop grid and mobile clamshell, hidden by CSS). Keep side effects
+  such as mutations in the page, not in screen content, and scope test queries to one copy (e.g. `.hidden.md\:grid`).
 
 ### Frontend Coding Standards
 - Strict TypeScript: do not use `any`; use shared models from `src/models/`.

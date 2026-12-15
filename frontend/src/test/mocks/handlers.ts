@@ -14,6 +14,31 @@ const TRANSPARENT_PNG = Uint8Array.from(
 )
 
 export const handlers = [
+    // Newsletter: "bad" addresses and tokens fail; "expired" tokens are too old.
+    http.post("/api/v1/newsletter/subscribe", async ({request}) => {
+        const {email} = await request.json() as { email: string };
+        if (!email.includes("@") || email.startsWith("bad")) {
+            return HttpResponse.json({message: "Enter one valid email address."}, {status: 400});
+        }
+        return HttpResponse.json({message: "Check your inbox for a confirmation link."}, {status: 202});
+    }),
+    http.post("/api/v1/newsletter/confirm", async ({request}) => {
+        const {token} = await request.json() as { token: string };
+        if (token === "expired") {
+            return HttpResponse.json({message: "This confirmation link expired. Sign up again to get a new one."}, {status: 410});
+        }
+        if (token !== "good") {
+            return HttpResponse.json({message: "This confirmation link is invalid."}, {status: 400});
+        }
+        return HttpResponse.json({message: "You're subscribed! Look out for the next Pokémon of the Week."});
+    }),
+    http.post("/api/v1/newsletter/unsubscribe", async ({request}) => {
+        const {token} = await request.json() as { token: string };
+        if (token !== "good") {
+            return HttpResponse.json({message: "This unsubscribe link is invalid."}, {status: 400});
+        }
+        return HttpResponse.json({message: "You're unsubscribed and won't get any more emails."});
+    }),
     http.get("/api/v1/type", () => {
         return HttpResponse.json(mockMoveTypeResponse);
     }),
