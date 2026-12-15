@@ -48,6 +48,13 @@ services:
       timeout: 3s
       retries: 30
 
+  # Catches every email the stack sends; read them at http://localhost:8025. Nothing leaves this machine.
+  mail:
+    image: axllent/mailpit:v1.34.0
+    ports:
+      - "8025:8025"
+      - "1025:1025"
+
   api:
     build:
       context: ./api
@@ -65,6 +72,12 @@ services:
       S3_BUCKET: poke-assets
       S3_USE_SSL: "false"
       REDIS_ADDR: redis:6379
+      SMTP_HOST: mail
+      SMTP_PORT: "1025"
+      # "none" is only for the local mail catcher.
+      SMTP_TLS_MODE: none
+      MAIL_FROM: PokeDB <newsletter@pokedb.local>
+      NEWSLETTER_BASE_URL: http://localhost:3000
     ports:
       - "8080:8080"
     depends_on:
@@ -74,6 +87,8 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
+      mail:
+        condition: service_started
 
   frontend:
     build:

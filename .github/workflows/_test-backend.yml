@@ -53,3 +53,9 @@ jobs:
 
       - name: Test Cache
         run: go test -v ./cache/...
+
+      - name: Test Mail
+        run: go test -v ./mail/...
+
+      - name: Test Newsletter
+        run: go test -v ./newsletter/...

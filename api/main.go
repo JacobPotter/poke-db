@@ -14,7 +14,9 @@ import (
 
 	"github.com/JacobPotter/poke-db/api/cache"
 	"github.com/JacobPotter/poke-db/api/docs"
+	"github.com/JacobPotter/poke-db/api/mail"
 	"github.com/JacobPotter/poke-db/api/models"
+	"github.com/JacobPotter/poke-db/api/newsletter"
 	"github.com/JacobPotter/poke-db/api/routes"
 	"github.com/JacobPotter/poke-db/api/storage"
 	"github.com/JacobPotter/poke-db/api/telemetry"
@@ -62,7 +64,8 @@ func main() {
 
 	// Resource to return the JSON data
 
-	router := routes.SetupRouter(models.DB, connectAssetStore(), connectCache())
+	router := routes.SetupRouter(models.DB, connectAssetStore(), connectCache(),
+		routes.WithNewsletter(connectNewsletter()))
 
 	router.GET("/swagger/*any", ginSwagger.WrapHandler(swaggerfiles.Handler))
 
@@ -141,4 +144,31 @@ func connectCache() cache.Cache {
 		slog.Warn("response cache unavailable, serving from the database until redis is reachable", "error", err)
 	}
 	return c
+}
+
+// connectNewsletter builds the newsletter service from SMTP_*, MAIL_FROM and
+// NEWSLETTER_BASE_URL. When SMTP_HOST is unset or the settings are invalid it
+// returns nil, and the newsletter endpoints return 503.
+func connectNewsletter() *newsletter.Service {
+	cfg, err := mail.ConfigFromEnv(os.Getenv)
+	if err != nil {
+		slog.Warn("newsletter disabled: invalid mail settings", "error", err)
+		return nil
+	}
+	if cfg == nil {
+		slog.Info("newsletter disabled: SMTP_HOST not set")
+		return nil
+	}
+	sender, err := mail.NewSMTPSender(*cfg)
+	if err != nil {
+		slog.Warn("newsletter disabled", "error", err)
+		return nil
+	}
+	svc, err := newsletter.NewService(models.DB, sender, os.Getenv("NEWSLETTER_BASE_URL"))
+	if err != nil {
+		slog.Warn("newsletter disabled", "error", err)
+		return nil
+	}
+	slog.Info("newsletter enabled", "smtp_host", cfg.Host)
+	return svc
 }
