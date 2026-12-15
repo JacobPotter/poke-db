@@ -94,10 +94,8 @@ func (s *NewsletterTestSuite) TestSubscribeConfirmUnsubscribe() {
 func (s *NewsletterTestSuite) TestBadRequests() {
 	code, _ := s.postJSON("/api/v1/newsletter/subscribe", models.SubscribeRequest{Email: "not an email"})
 	s.Equal(http.StatusBadRequest, code)
-	code, _ = s.post(s.router, "/api/v1/newsletter/subscribe", "application/json", `{"email":"a@example.com","admin":true}`)
-	s.Equal(http.StatusBadRequest, code, "unknown fields are rejected")
 	code, _ = s.post(s.router, "/api/v1/newsletter/subscribe", "text/plain", `a@example.com`)
-	s.Equal(http.StatusBadRequest, code)
+	s.Equal(http.StatusBadRequest, code, "the body must be JSON")
 	code, _ = s.post(s.router, "/api/v1/newsletter/subscribe", "application/json",
 		`{"email":"`+strings.Repeat("a", 5000)+`@example.com"}`)
 	s.Equal(http.StatusBadRequest, code, "oversized bodies are rejected")

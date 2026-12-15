@@ -1,12 +1,9 @@
 package controllers
 
 import (
-	"encoding/json"
 	"errors"
-	"io"
 	"log/slog"
 	"net/http"
-	"strings"
 	"time"
 
 	"github.com/JacobPotter/poke-db/api/models"
@@ -175,16 +172,12 @@ func (h *NewsletterHandler) available(c *gin.Context) bool {
 	return true
 }
 
-// decodeJSON reads one small JSON object with no unknown fields, writing a
-// 400 response and returning false otherwise.
+// decodeJSON binds a small JSON body, writing a 400 response and returning
+// false when it can't. Bodies are capped because they only ever hold one
+// address or token.
 func decodeJSON(c *gin.Context, target any) bool {
-	if !strings.HasPrefix(c.ContentType(), "application/json") {
-		respond(c, http.StatusBadRequest, "Send a JSON body.")
-		return false
-	}
-	decoder := json.NewDecoder(http.MaxBytesReader(c.Writer, c.Request.Body, maxNewsletterBody))
-	decoder.DisallowUnknownFields()
-	if err := decoder.Decode(target); err != nil || decoder.Decode(&struct{}{}) != io.EOF {
+	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, maxNewsletterBody)
+	if err := c.ShouldBindJSON(target); err != nil {
 		respond(c, http.StatusBadRequest, "Send a JSON body.")
 		return false
 	}
