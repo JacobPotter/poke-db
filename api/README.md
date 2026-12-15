@@ -129,6 +129,7 @@ REDIS_ADDR=localhost:6379
 | `SMTP_TIMEOUT` | Limit for one whole delivery (Go duration, 1s–5m) | `30s` |
 | `MAIL_FROM` | Sender, e.g. `PokeDB <newsletter@example.com>`. Its domain is the HELO name, which the Workspace relay checks | Required with `SMTP_HOST` |
 | `NEWSLETTER_BASE_URL` | Public site URL that email links point to, e.g. `https://poke.example.com` | Required with `SMTP_HOST` |
+| `TRUSTED_PROXIES` | Comma-separated IP addresses or CIDR ranges whose `X-Forwarded-For` gives the client IP (per-IP rate limits, request logs). In the cluster, the pod network `10.42.0.0/16`, where Envoy and the frontend's nginx run. An invalid entry stops the API | None: the client IP is the connection's address |
 
 `docker compose up -d s3` starts a local SeaweedFS S3 gateway on `:9000` (`minioadmin`/`minioadmin`). MinIO community
 images are no longer published; any S3-compatible store works through `minio-go`.

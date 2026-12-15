@@ -64,8 +64,14 @@ func main() {
 
 	// Resource to return the JSON data
 
+	trustedProxies, err := routes.ParseTrustedProxies(os.Getenv("TRUSTED_PROXIES"))
+	if err != nil {
+		log.Fatal(err)
+	}
+	slog.Info("trusted proxies", "cidrs", trustedProxies)
+
 	router := routes.SetupRouter(models.DB, connectAssetStore(), connectCache(),
-		routes.WithNewsletter(connectNewsletter()))
+		routes.WithNewsletter(connectNewsletter()), routes.WithTrustedProxies(trustedProxies))
 
 	router.GET("/swagger/*any", ginSwagger.WrapHandler(swaggerfiles.Handler))
 

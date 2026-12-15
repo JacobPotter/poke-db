@@ -1,6 +1,8 @@
 package routes
 
 import (
+	"fmt"
+
 	"github.com/JacobPotter/poke-db/api/cache"
 	"github.com/JacobPotter/poke-db/api/metrics"
 	"github.com/JacobPotter/poke-db/api/newsletter"
@@ -20,13 +22,21 @@ import (
 type Option func(*options)
 
 type options struct {
-	newsletter *newsletter.Service
+	newsletter     *newsletter.Service
+	trustedProxies []string
 }
 
 // WithNewsletter enables the newsletter endpoints. Without it (or with a nil
 // service) they return 503.
 func WithNewsletter(svc *newsletter.Service) Option {
 	return func(o *options) { o.newsletter = svc }
+}
+
+// WithTrustedProxies sets the IP addresses and CIDR ranges (see
+// ParseTrustedProxies) whose X-Forwarded-For header gives the client IP.
+// Without it no proxy is trusted, and the client IP is the remote address.
+func WithTrustedProxies(proxies []string) Option {
+	return func(o *options) { o.trustedProxies = proxies }
 }
 
 // serviceName names the otelgin server spans when OTEL_SERVICE_NAME is unset.
@@ -47,6 +57,11 @@ func SetupRouter(db *gorm.DB, store storage.ObjectStore, c cache.Cache, opts ...
 	// gin.New, not gin.Default: requests are logged by requestLogger (JSON
 	// with trace_id) instead of gin's text logger.
 	router := gin.New()
+	// Gin trusts X-Forwarded-For from any client by default, which lets anyone
+	// choose their own ClientIP and get around per-IP rate limits.
+	if err := router.SetTrustedProxies(o.trustedProxies); err != nil {
+		panic(fmt.Sprintf("routes: invalid trusted proxies (use ParseTrustedProxies): %v", err))
+	}
 	router.Use(gin.Recovery())
 	// Server spans continue Envoy's trace (W3C traceparent). Health checks and
 	// metrics scrapes are neither traced nor logged.
