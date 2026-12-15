@@ -54,9 +54,9 @@ graph TD
 
     subgraph Newsletter ["Weekly Newsletter"]
         NewsletterCron["newsletter CronJob (send-weekly)"]
-        Ollama["LLM_PROVIDER: Ollama llama3.2:1b (lab node, outside k8s), Claude Haiku or Gemini Flash-Lite"]
+        Gemini["Gemini API gemini-3.5-flash-lite (production; LLM_PROVIDER also takes ollama or anthropic)"]
         NewsletterCron -->|pick species, read facts, save issue & deliveries| Postgres
-        NewsletterCron -->|JSON-schema prose| Ollama
+        NewsletterCron -->|JSON-schema prose| Gemini
         NewsletterCron -->|one email per subscriber| SMTP
     end
 

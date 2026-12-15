@@ -132,7 +132,7 @@ REDIS_ADDR=localhost:6379
 | `SMTP_TIMEOUT` | Limit for one whole delivery (Go duration, 1s–5m) | `30s` |
 | `MAIL_FROM` | Sender, e.g. `PokeDB <newsletter@example.com>`. Its domain is the HELO name, which the Workspace relay checks | Required with `SMTP_HOST` |
 | `NEWSLETTER_BASE_URL` | Public site URL that email links and images point to, e.g. `https://poke.example.com` | Required with `SMTP_HOST` |
-| `LLM_PROVIDER` | Model provider for `cmd/newsletter`: `ollama`, `anthropic` or `gemini`. A model is only needed when a week's issue hasn't been written yet | `ollama` |
+| `LLM_PROVIDER` | Model provider for `cmd/newsletter`: `ollama`, `anthropic` or `gemini` (production uses `gemini`). A model is only needed when a week's issue hasn't been written yet | `ollama` |
 | `LLM_MODEL` | Model that writes the fact sheet | `llama3.2:1b` (ollama), `claude-haiku-5-5` (anthropic), `gemini-3.5-flash-lite` (gemini) |
 | `LLM_TIMEOUT` | Limit for one model call, including loading a local model (Go duration) | `3m` |
 | `OLLAMA_URL` | Ollama server, e.g. `http://192.168.0.213:11434`. With `LLM_PROVIDER=ollama` and no URL, no model is configured | None |
