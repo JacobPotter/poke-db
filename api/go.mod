@@ -1,6 +1,6 @@
 module github.com/JacobPotter/poke-db/api
 
-go 1.26.0
+go 1.26.10
 
 require (
 	ariga.io/atlas-provider-gorm v0.5.0
@@ -25,6 +25,7 @@ require (
 
 require (
 	github.com/redis/go-redis/extra/redisotel/v9 v9.18.0
+	github.com/wneessen/go-mail v0.8.2
 	go.opentelemetry.io/contrib/instrumentation/github.com/gin-gonic/gin/otelgin v0.73.0
 	go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp v0.73.0
 	go.opentelemetry.io/otel v1.48.0

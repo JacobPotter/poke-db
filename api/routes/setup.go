@@ -3,9 +3,11 @@ package routes
 import (
 	"github.com/JacobPotter/poke-db/api/cache"
 	"github.com/JacobPotter/poke-db/api/metrics"
+	"github.com/JacobPotter/poke-db/api/newsletter"
 	"github.com/JacobPotter/poke-db/api/routes/assetroutes"
 	"github.com/JacobPotter/poke-db/api/routes/evolutionroutes"
 	"github.com/JacobPotter/poke-db/api/routes/healthroutes"
+	"github.com/JacobPotter/poke-db/api/routes/newsletterroutes"
 	"github.com/JacobPotter/poke-db/api/routes/pokemonroutes"
 	"github.com/JacobPotter/poke-db/api/routes/typeroutes"
 	"github.com/JacobPotter/poke-db/api/storage"
@@ -13,6 +15,19 @@ import (
 	"go.opentelemetry.io/contrib/instrumentation/github.com/gin-gonic/gin/otelgin"
 	"gorm.io/gorm"
 )
+
+// Option configures optional features of the router.
+type Option func(*options)
+
+type options struct {
+	newsletter *newsletter.Service
+}
+
+// WithNewsletter enables the newsletter endpoints. Without it (or with a nil
+// service) they return 503.
+func WithNewsletter(svc *newsletter.Service) Option {
+	return func(o *options) { o.newsletter = svc }
+}
 
 // serviceName names the otelgin server spans when OTEL_SERVICE_NAME is unset.
 const serviceName = "poke-db-api"
@@ -23,7 +38,11 @@ const serviceName = "poke-db-api"
 // store serves static assets; it may be nil, in which case asset requests return 503.
 // c caches hot read endpoints (cache-aside); it may be nil to read straight from db.
 // Returns the configured gin.Engine instance.
-func SetupRouter(db *gorm.DB, store storage.ObjectStore, c cache.Cache) *gin.Engine {
+func SetupRouter(db *gorm.DB, store storage.ObjectStore, c cache.Cache, opts ...Option) *gin.Engine {
+	var o options
+	for _, opt := range opts {
+		opt(&o)
+	}
 
 	// gin.New, not gin.Default: requests are logged by requestLogger (JSON
 	// with trace_id) instead of gin's text logger.
@@ -45,6 +64,7 @@ func SetupRouter(db *gorm.DB, store storage.ObjectStore, c cache.Cache) *gin.Eng
 		typeroutes.RegisterRoutes(v1, db, c)
 		evolutionroutes.RegisterRoutes(v1, db, c)
 		assetroutes.RegisterRoutes(v1, store)
+		newsletterroutes.RegisterRoutes(v1, o.newsletter)
 		healthroutes.RegisterRoutes(v1, db)
 	}
 	return router

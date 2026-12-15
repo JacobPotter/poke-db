@@ -171,6 +171,11 @@ definitions:
       region_id:
         type: integer
     type: object
+  models.MessageResponse:
+    properties:
+      message:
+        type: string
+    type: object
   models.Move:
     properties:
       accuracy:
@@ -227,6 +232,11 @@ definitions:
         items:
           type: integer
         type: array
+    type: object
+  models.NewsletterTokenRequest:
+    properties:
+      token:
+        type: string
     type: object
   models.Pokemon:
     properties:
@@ -323,6 +333,12 @@ definitions:
           $ref: '#/definitions/models.Location'
         type: array
       name:
+        type: string
+    type: object
+  models.SubscribeRequest:
+    properties:
+      email:
+        example: ash@example.com
         type: string
     type: object
 host: localhost:8080
@@ -439,6 +455,99 @@ paths:
       summary: Health check
       tags:
       - health
+  /newsletter/confirm:
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: Confirmation token
+        in: body
+        name: data
+        required: true
+        schema:
+          $ref: '#/definitions/models.NewsletterTokenRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/models.MessageResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/models.MessageResponse'
+        "410":
+          description: The link expired
+          schema:
+            $ref: '#/definitions/models.MessageResponse'
+      summary: Confirm a newsletter subscription
+      tags:
+      - newsletter
+  /newsletter/subscribe:
+    post:
+      consumes:
+      - application/json
+      description: Emails a confirmation link to the address. The response is the
+        same whether or not the address is already subscribed.
+      parameters:
+      - description: Email address
+        in: body
+        name: data
+        required: true
+        schema:
+          $ref: '#/definitions/models.SubscribeRequest'
+      produces:
+      - application/json
+      responses:
+        "202":
+          description: Accepted
+          schema:
+            $ref: '#/definitions/models.MessageResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/models.MessageResponse'
+        "429":
+          description: Too Many Requests
+          schema:
+            $ref: '#/definitions/models.MessageResponse'
+        "503":
+          description: Service Unavailable
+          schema:
+            $ref: '#/definitions/models.MessageResponse'
+      summary: Subscribe to the weekly newsletter
+      tags:
+      - newsletter
+  /newsletter/unsubscribe:
+    post:
+      consumes:
+      - application/json
+      - application/x-www-form-urlencoded
+      parameters:
+      - description: Unsubscribe token (one-click unsubscribe)
+        in: query
+        name: token
+        type: string
+      - description: Unsubscribe token
+        in: body
+        name: data
+        schema:
+          $ref: '#/definitions/models.NewsletterTokenRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/models.MessageResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/models.MessageResponse'
+      summary: Unsubscribe from the weekly newsletter
+      tags:
+      - newsletter
   /pokemon:
     get:
       consumes:

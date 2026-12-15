@@ -27,6 +27,10 @@ root-level build tool; commands are run from `api/`, `frontend/`, or the reposit
   - **External Ingestion**: The dispatcher publishes dependency-ordered PokeAPI tasks to Redis; the worker pool syncs
     entities, mirrors assets and flushes the response cache after each job phase. `cluster-gitops` runs the dispatcher
     nightly and as an Argo CD PostSync seed hook.
+  - **Newsletter**: Double opt-in sign-up for a weekly "Pokémon of the Week" email (`api/newsletter`,
+    `POST /api/v1/newsletter/{subscribe,confirm,unsubscribe}`). Email goes over SMTP via `github.com/wneessen/go-mail`
+    (`api/mail`): the Google Workspace SMTP relay in production, Mailpit (`:8025`) in Docker Compose. Unset
+    `SMTP_HOST` disables it (endpoints return `503`). Tests use `mail.MemorySender`.
 - **Frontend (`/frontend`)**:
   - **Runtime & Build**: Node.js 18+ (tested with Node 23 & npm 10), Vite 5, TypeScript 5.5, Tailwind CSS 3.4.
   - **State & Data Fetching**: `@tanstack/react-query` v5, `axios-hooks`.
@@ -111,13 +115,13 @@ psql -h localhost -U postgres -d pokedb -f api/seed/mock-dump.sql
 
 ### Startup & Router Configuration
 - `api/main.go` loads environment variables from `.env`, initializes database connection via `models.ConnectDatabase()`, connects to MinIO (`S3_*` env vars) and ensures the bucket exists, connects to Redis (`REDIS_*` env vars), builds the router with `routes.SetupRouter(models.DB, store, cache)`, and registers Swagger (`/swagger/*any`) and CORS middleware. The store is wrapped in `storage.LazyStore`: if MinIO is unreachable at startup, only `/api/v1/assets/*` fails (503), and the bucket check is retried on later asset requests (at most every 10s) until it succeeds. The worker wraps its store the same way, so asset tasks recover without a pod restart. If `REDIS_ADDR` is unset the cache is nil; if Redis is unreachable requests fall back to the database.
-- `routes/setup.go` establishes the `/api/v1` route group and delegates to feature-specific route packages (`routes/pokemonroutes`, `routes/typeroutes`, `routes/evolutionroutes`, `routes/assetroutes`).
+- `routes/setup.go` establishes the `/api/v1` route group and delegates to feature-specific route packages (`routes/pokemonroutes`, `routes/typeroutes`, `routes/evolutionroutes`, `routes/assetroutes`, `routes/newsletterroutes`). Optional features are passed as options, e.g. `routes.SetupRouter(db, store, cache, routes.WithNewsletter(svc))`.
 - **Constructor Injection**: Controllers in `controllers/` receive their `*gorm.DB` instance (and `cache.Cache`, which may be nil) via constructor functions (e.g. `NewPokemonHandler(db, cache)`), avoiding reliance on global state.
 - **Cache-Aside**: Cached handlers wrap their query in `serveCached(c, cache, key, ttl, load)` (`controllers/cache.go`), which coalesces concurrent misses per key with `singleflight` so an expired hot key costs one DB query. Keys and TTLs live in `api/cache/cache.go` under the `poke:` prefix. Pokémon sync invalidates each species; the worker flushes `poke:*` when the last task in a job phase completes.
 
 ### Split Migration Architecture
 Database migrations are split into two stages:
-1. **Core Models (`models.ConnectDatabase()`)**: Executed on API server startup and integration test initialization. Runs `AutoMigrate` for `PokemonSpecies`, `Pokemon`, `PokemonAbility`, `MoveType`, `Item`, `Move`, `Location`, `Region`, and `EvolutionTrigger`.
+1. **Core Models (`models.ConnectDatabase()`)**: Executed on API server startup and integration test initialization. Runs `AutoMigrate` for `PokemonSpecies`, `Pokemon`, `PokemonAbility`, `MoveType`, `Item`, `Move`, `Location`, `Region`, `EvolutionTrigger`, and `Subscriber`.
 2. **Evolution Graph Models (`models.MigrateAll()`)**: Creates `EvolutionChain`, `EvolutionChainLink`, and `EvolutionDetails`. `EvolutionDetails` requires a `NULLS NOT DISTINCT` unique index (PostgreSQL 15+). The worker runs this migration at startup; the PostSync dispatcher hook runs before it consumes seed tasks.
 
 ### Ingestion Subsystem (`api/refresh`)

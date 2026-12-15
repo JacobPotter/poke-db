@@ -49,6 +49,7 @@ graph TD
         GormORM <-->|SQL Queries / Connection Pool| Postgres
         Routes -->|GET /api/v1/assets/*| MinIO
         Routes <-->|Cache-aside: pokemon/:id, type, evolution| Redis
+        Routes -->|newsletter confirmation email| SMTP["SMTP: Google Workspace relay (Mailpit locally)"]
     end
 
     subgraph Clients ["Client Layer"]
@@ -121,6 +122,7 @@ To decouple API startup from heavy migration logic and ensure schema stability:
    - `Location`
    - `Region`
    - `EvolutionTrigger`
+   - `Subscriber` (newsletter double opt-in; see below)
 
 2. **Evolution Tables & Full Migration (`models.MigrateAll()`)**:
    The evolution subsystem represents multi-branch evolution trees:
@@ -225,6 +227,18 @@ classDiagram
     Pokemon "*" --> "*" MoveType : typed as
     Move "*" --> "1" MoveType : belongs to
 ```
+
+### Newsletter Subscriptions
+
+`POST /api/v1/newsletter/subscribe` normalizes the address, inserts a `pending` `Subscriber` if none exists (an
+`ON CONFLICT DO NOTHING` insert followed by a row lock, so concurrent sign-ups can't race), stores the SHA-256 of a new
+256-bit confirmation token and emails the link `NEWSLETTER_BASE_URL/newsletter?confirm=<token>`. The response is the
+same `202` for new, pending and already-confirmed addresses, so it doesn't reveal who is subscribed; an address is
+mailed at most once per 10 minutes, and sign-ups are rate limited per client IP and globally.
+
+The SPA's `/newsletter` page posts the token to `/newsletter/confirm` (links work for 48 hours), so link scanners that
+fetch URLs in emails can't confirm or unsubscribe anyone. Every subscriber also has a stable unsubscribe token used by
+the site's unsubscribe link and the RFC 8058 `List-Unsubscribe` one-click header.
 
 ---
 

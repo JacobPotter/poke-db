@@ -67,6 +67,7 @@ func coreModels() []any {
 		&Location{},
 		&Region{},
 		&EvolutionTrigger{},
+		&Subscriber{},
 	}
 }
 

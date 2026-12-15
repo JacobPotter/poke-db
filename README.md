@@ -53,6 +53,7 @@ docker compose up --build
 - **Backend API**: `http://localhost:8080` (Base: `/api/v1`)
 - **Swagger Documentation**: `http://localhost:8080/swagger/index.html`
 - **PostgreSQL Database**: `localhost:5432` (`user: postgres`, `password: postgres`, `db: pokedb`)
+- **Mailpit** (newsletter emails, nothing is really sent): `http://localhost:8025`
 
 To run in detached mode or tear down:
 ```bash

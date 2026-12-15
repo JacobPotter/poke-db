@@ -24,6 +24,7 @@ api/
 │   ├── cache.go           # serveCached: cache-aside helper (singleflight), X-Cache header
 │   ├── cache_test.go
 │   ├── evolution.go
+│   ├── newsletter.go      # POST /newsletter/{subscribe,confirm,unsubscribe}
 │   ├── pokemon.go
 │   ├── pokemon_test.go
 │   ├── type.go
@@ -32,16 +33,19 @@ api/
 │   ├── docs.go
 │   ├── swagger.json
 │   └── swagger.yaml
+├── mail/                  # SMTP Sender (go-mail), env config and an in-memory sender for tests
 ├── mocks/                 # Test mock fixtures and helpers
 ├── models/                # GORM database models & connection setup
 │   ├── evolution.go
 │   ├── item.go
 │   ├── location.go
 │   ├── move.go
+│   ├── newsletter.go      # Subscriber and newsletter request/response types
 │   ├── paginate.go
 │   ├── pokemon.go
 │   ├── setup.go
 │   └── type.go
+├── newsletter/            # Double opt-in subscriptions and confirmation email
 ├── refresh/               # PokeAPI data ingestion logic and tests
 │   ├── asset_fetcher.go   # Downloads upstream sprites / cries
 │   ├── pokeapi_client.go  # PokeAPIClient interface + live implementation
@@ -52,6 +56,7 @@ api/
 ├── routes/                # Gin router setup & route registration
 │   ├── assetroutes/
 │   ├── evolutionroutes/
+│   ├── newsletterroutes/
 │   ├── pokemonroutes/
 │   ├── typeroutes/
 │   └── setup.go
@@ -117,6 +122,13 @@ REDIS_ADDR=localhost:6379
 | `WORKER_DRAIN_TIMEOUT` | Per-task shutdown/drain deadline | `30s` |
 | `WORKER_METRICS_ADDR` | Worker health/metrics listener | `:8082` |
 | `DISPATCHER_BEARER_TOKEN` | Optional bearer token for dispatcher admin API | Unset (no auth) |
+| `SMTP_HOST` | Mail server for newsletter email; unset disables the newsletter (its endpoints return `503`). Production: `smtp-relay.gmail.com` | None |
+| `SMTP_PORT` | Mail server port | `587` |
+| `SMTP_TLS_MODE` | `starttls` requires TLS with a trusted certificate; `none` is only for a local mail catcher and refuses credentials | `starttls` |
+| `SMTP_USERNAME`, `SMTP_PASSWORD` | Optional, but set both or neither. The Google Workspace SMTP relay can authenticate by egress IP instead | None |
+| `SMTP_TIMEOUT` | Limit for one whole delivery (Go duration, 1s–5m) | `30s` |
+| `MAIL_FROM` | Sender, e.g. `PokeDB <newsletter@example.com>`. Its domain is the HELO name, which the Workspace relay checks | Required with `SMTP_HOST` |
+| `NEWSLETTER_BASE_URL` | Public site URL that email links point to, e.g. `https://poke.example.com` | Required with `SMTP_HOST` |
 
 `docker compose up -d s3` starts a local SeaweedFS S3 gateway on `:9000` (`minioadmin`/`minioadmin`). MinIO community
 images are no longer published; any S3-compatible store works through `minio-go`.
@@ -151,6 +163,9 @@ go run ./cmd/dispatcher --all --wait
 `--assets-only` only dispatches records that still have upstream HTTP URLs in the database, so it does not restore
 objects whose URLs were already rewritten to `/api/v1/assets/...`. The SeaweedFS filer UI is available at
 `http://localhost:8888`.
+
+`docker compose up -d mail` starts Mailpit, which accepts SMTP on `:1025` and shows every email at
+`http://localhost:8025`; set `SMTP_HOST=localhost SMTP_PORT=1025 SMTP_TLS_MODE=none` to use it from `go run`.
 
 `docker compose up -d redis` starts a local Redis on `:6379`. If Redis is unreachable the API serves every request from
 the database (`X-Cache: MISS`) and starts caching again once Redis is back.
