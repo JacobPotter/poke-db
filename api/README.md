@@ -12,7 +12,7 @@ The backend follows clean dependency injection principles: handlers receive data
 api/
 ├── cache/                 # Cache interface, Redis client (go-redis/v9), in-memory cache, keys & TTLs
 ├── cmd/
-│   ├── queue-admin/       # Create/inspect the ingestion task stream (init, info, publish-sample)
+│   ├── queue-admin/       # Create/inspect the task stream, drain the DLQ (init, info, publish-sample, drain-dlq)
 │   │   └── main.go
 │   ├── dispatcher/        # Build and publish batched sync jobs
 │   │   └── main.go
@@ -221,7 +221,14 @@ go run ./cmd/dispatcher --pokemon-only --gen 1
 go run ./cmd/dispatcher --types-only --limit 5
 go run ./cmd/dispatcher --serve # POST /api/v1/admin/sync, GET /healthz, GET /metrics
 go run ./cmd/queue-admin info
+go run ./cmd/queue-admin drain-dlq -dry-run # summarize dead-lettered tasks by type and reason
+go run ./cmd/queue-admin drain-dlq          # same summary, then delete those entries
 ```
+
+`drain-dlq` only deletes entries that existed when it started, so tasks dead-lettered during the drain stay for the next
+run. It does not replay tasks: once the cause is fixed, re-run the dispatcher instead. In Kubernetes the image ships the
+binary, so `kubectl -n poke-db exec deploy/worker -- /app/queue-admin drain-dlq -dry-run` works with the worker's Redis
+settings.
 
 Dispatcher filters accept `--gen` (1..9), `--ids` (comma-separated), `--range start-end`, entity-only switches for
 types, items, regions, moves, Pokémon and evolutions, plus `--limit`. `--if-empty` connects to Postgres and skips only

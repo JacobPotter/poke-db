@@ -30,6 +30,7 @@ type Stream struct {
 	client *redis.Client
 	stream string
 	group  string
+	dlq    string
 	maxLen int64
 }
 
@@ -42,6 +43,9 @@ func WithStreamName(name string) Option { return func(s *Stream) { s.stream = na
 // WithGroupName overrides tasks.GroupName.
 func WithGroupName(name string) Option { return func(s *Stream) { s.group = name } }
 
+// WithDLQName overrides tasks.DLQStreamName (tests use a per-test DLQ).
+func WithDLQName(name string) Option { return func(s *Stream) { s.dlq = name } }
+
 // WithMaxLen trims the stream to approximately n entries on each publish.
 // Passing 0 disables trimming.
 func WithMaxLen(n int64) Option { return func(s *Stream) { s.maxLen = n } }
@@ -52,7 +56,7 @@ func NewStream(cfg cache.Config, opts ...Option) (*Stream, error) {
 	if cfg.Addr == "" {
 		return nil, errors.New("queue: redis address is empty")
 	}
-	s := &Stream{stream: tasks.StreamName, group: tasks.GroupName, maxLen: DefaultMaxLen}
+	s := &Stream{stream: tasks.StreamName, group: tasks.GroupName, dlq: tasks.DLQStreamName, maxLen: DefaultMaxLen}
 	for _, opt := range opts {
 		opt(s)
 	}
@@ -109,6 +113,9 @@ func (s *Stream) StreamName() string { return s.stream }
 
 // GroupName returns the consumer group this Stream operates on.
 func (s *Stream) GroupName() string { return s.group }
+
+// DLQName returns the dead-letter stream name.
+func (s *Stream) DLQName() string { return s.dlq }
 
 // Ping checks that the Redis server is reachable.
 func (s *Stream) Ping(ctx context.Context) error {
@@ -296,7 +303,7 @@ func (s *Stream) DeadLetter(ctx context.Context, delivery Delivery, reason strin
 		return "", fmt.Errorf("queue: encode dead-letter fields: %w", err)
 	}
 	id, err := s.client.XAdd(ctx, &redis.XAddArgs{
-		Stream: tasks.DLQStreamName,
+		Stream: s.dlq,
 		Values: map[string]any{
 			"source_stream": s.stream,
 			"source_id":     delivery.ID,
@@ -361,9 +368,9 @@ func (s *Stream) Stats(ctx context.Context) (Stats, error) {
 	if err != nil {
 		return Stats{}, err
 	}
-	dlqLength, err := s.client.XLen(ctx, tasks.DLQStreamName).Result()
+	dlqLength, err := s.client.XLen(ctx, s.dlq).Result()
 	if err != nil {
-		return Stats{}, fmt.Errorf("queue: length of DLQ %q: %w", tasks.DLQStreamName, err)
+		return Stats{}, fmt.Errorf("queue: length of DLQ %q: %w", s.dlq, err)
 	}
 	return Stats{StreamLength: length, Pending: group.Pending, Lag: group.Lag, Consumers: group.Consumers, DLQLength: dlqLength}, nil
 }
@@ -398,4 +405,68 @@ func (s *Stream) Pending(ctx context.Context) (*redis.XPending, error) {
 		return nil, fmt.Errorf("queue: pending on %q: %w", s.stream, err)
 	}
 	return p, nil
+}
+
+// DeadLetterEntry is one entry of the dead-letter stream, as written by DeadLetter.
+type DeadLetterEntry struct {
+	ID        string
+	MessageID string
+	Type      string
+	Reason    string
+	FailedAt  string
+}
+
+// LastDeadLetterID returns the ID of the newest dead-letter entry, or "" when
+// the dead-letter stream is empty.
+func (s *Stream) LastDeadLetterID(ctx context.Context) (string, error) {
+	messages, err := s.client.XRevRangeN(ctx, s.dlq, "+", "-", 1).Result()
+	if err != nil {
+		return "", fmt.Errorf("queue: newest DLQ entry in %q: %w", s.dlq, err)
+	}
+	if len(messages) == 0 {
+		return "", nil
+	}
+	return messages[0].ID, nil
+}
+
+// DeadLetters returns up to count dead-letter entries, oldest first, with IDs
+// after the exclusive cursor after ("" starts from the beginning) and up to
+// and including until ("" means no upper bound).
+func (s *Stream) DeadLetters(ctx context.Context, after, until string, count int64) ([]DeadLetterEntry, error) {
+	start, end := "-", "+"
+	if after != "" {
+		start = "(" + after
+	}
+	if until != "" {
+		end = until
+	}
+	messages, err := s.client.XRangeN(ctx, s.dlq, start, end, count).Result()
+	if err != nil {
+		return nil, fmt.Errorf("queue: range DLQ %q: %w", s.dlq, err)
+	}
+	entries := make([]DeadLetterEntry, 0, len(messages))
+	for _, m := range messages {
+		field := func(name string) string {
+			v, _ := m.Values[name].(string)
+			return v
+		}
+		entries = append(entries, DeadLetterEntry{
+			ID: m.ID, MessageID: field("message_id"), Type: field("type"),
+			Reason: field("reason"), FailedAt: field("failed_at"),
+		})
+	}
+	return entries, nil
+}
+
+// DeleteDeadLetters removes the given entries from the dead-letter stream
+// (XDEL) and returns how many existed.
+func (s *Stream) DeleteDeadLetters(ctx context.Context, ids ...string) (int64, error) {
+	if len(ids) == 0 {
+		return 0, nil
+	}
+	n, err := s.client.XDel(ctx, s.dlq, ids...).Result()
+	if err != nil {
+		return 0, fmt.Errorf("queue: delete from DLQ %q: %w", s.dlq, err)
+	}
+	return n, nil
 }

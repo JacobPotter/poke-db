@@ -1,13 +1,15 @@
 // Command queue-admin manages the ingestion task stream (REDIS_* env vars).
 //
-//	queue-admin init            create the stream and poke-ingest-group (idempotent)
-//	queue-admin info            print stream length, group state and pending count
-//	queue-admin publish-sample  publish one sample sync_pokemon task
+//	queue-admin init                  create the stream and poke-ingest-group (idempotent)
+//	queue-admin info                  print stream length, group state and pending count
+//	queue-admin publish-sample        publish one sample sync_pokemon task
+//	queue-admin drain-dlq [-dry-run]  summarize and delete every dead-letter entry
 package main
 
 import (
 	"context"
 	"errors"
+	"flag"
 	"fmt"
 	"log"
 	"os"
@@ -17,15 +19,39 @@ import (
 	"github.com/JacobPotter/poke-db/api/tasks"
 )
 
-const usage = `usage: queue-admin <init|info|publish-sample>`
+const usage = `usage: queue-admin <init|info|publish-sample|drain-dlq [-dry-run]>`
 
 func main() {
-	if len(os.Args) != 2 {
+	if len(os.Args) < 2 {
+		fmt.Fprintln(os.Stderr, usage)
+		os.Exit(2)
+	}
+	command, args := os.Args[1], os.Args[2:]
+
+	var dryRun bool
+	timeout := 10 * time.Second
+	switch command {
+	case "drain-dlq":
+		flags := flag.NewFlagSet(command, flag.ExitOnError)
+		flags.BoolVar(&dryRun, "dry-run", false, "print the summary without deleting anything")
+		_ = flags.Parse(args)
+		if flags.NArg() != 0 {
+			fmt.Fprintln(os.Stderr, usage)
+			os.Exit(2)
+		}
+		// Paging through a large DLQ takes longer than the other commands.
+		timeout = 2 * time.Minute
+	case "init", "info", "publish-sample":
+		if len(args) != 0 {
+			fmt.Fprintln(os.Stderr, usage)
+			os.Exit(2)
+		}
+	default:
 		fmt.Fprintln(os.Stderr, usage)
 		os.Exit(2)
 	}
 
-	ctx, cancel := context.WithTimeoutCause(context.Background(), 10*time.Second,
+	ctx, cancel := context.WithTimeoutCause(context.Background(), timeout,
 		errors.New("queue-admin: timed out"))
 	defer cancel()
 
@@ -42,7 +68,7 @@ func main() {
 		log.Fatalf("queue-admin: %v", err)
 	}
 
-	switch os.Args[1] {
+	switch command {
 	case "init":
 		if err := s.EnsureGroup(ctx); err != nil {
 			log.Fatalf("queue-admin: %v", err)
@@ -60,9 +86,10 @@ func main() {
 			log.Fatalf("queue-admin: %v", err)
 		}
 		fmt.Printf("published %s as entry %s\n", m.ID, id)
-	default:
-		fmt.Fprintln(os.Stderr, usage)
-		os.Exit(2)
+	case "drain-dlq":
+		if err := drainDLQ(ctx, s, os.Stdout, dryRun); err != nil {
+			log.Fatalf("queue-admin: %v", err)
+		}
 	}
 }
 

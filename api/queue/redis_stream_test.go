@@ -3,6 +3,7 @@ package queue
 import (
 	"context"
 	"os"
+	"strconv"
 	"testing"
 	"time"
 
@@ -52,7 +53,7 @@ func (s *RedisStreamTestSuite) SetupTest() {
 		s.T().Skip("REDIS_ADDR not set; skipping Redis stream integration tests")
 	}
 	name := "test:queue:" + uuid.NewString()
-	st, err := NewStream(cache.ConfigFromEnv(), WithStreamName(name), WithGroupName("test-group"))
+	st, err := NewStream(cache.ConfigFromEnv(), WithStreamName(name), WithGroupName("test-group"), WithDLQName(name+":dlq"))
 	s.Require().NoError(err)
 	s.stream = st // set first so TearDownTest closes the client if Ping fails
 	s.Require().NoError(st.Ping(context.Background()))
@@ -62,7 +63,7 @@ func (s *RedisStreamTestSuite) TearDownTest() {
 	if s.stream == nil {
 		return
 	}
-	s.NoError(s.stream.client.Del(context.Background(), s.stream.StreamName()).Err())
+	s.NoError(s.stream.client.Del(context.Background(), s.stream.StreamName(), s.stream.DLQName()).Err())
 	s.NoError(s.stream.Close())
 }
 
@@ -232,7 +233,7 @@ func (s *RedisStreamTestSuite) TestReadMalformedEntryAckAndDeadLetter() {
 
 	_, err = s.stream.DeadLetter(ctx, deliveries[1], deliveries[1].Err.Error())
 	s.Require().NoError(err)
-	dlqLength, err := s.stream.client.XLen(ctx, tasks.DLQStreamName).Result()
+	dlqLength, err := s.stream.client.XLen(ctx, s.stream.DLQName()).Result()
 	s.Require().NoError(err)
 	s.Positive(dlqLength)
 	s.NoError(s.stream.Ack(ctx, deliveries[0].ID, deliveries[1].ID))
@@ -267,6 +268,57 @@ func (s *RedisStreamTestSuite) TestAutoClaimAndPendingDetails() {
 	s.Require().NoError(err)
 	s.Len(consumers, 2)
 	s.NoError(s.stream.Ack(ctx, claimed[0].ID))
+}
+
+func (s *RedisStreamTestSuite) TestDeadLettersPageAndDelete() {
+	ctx := context.Background()
+	last, err := s.stream.LastDeadLetterID(ctx)
+	s.Require().NoError(err)
+	s.Empty(last, "empty DLQ")
+
+	var ids []string
+	for i := range 5 {
+		m, err := tasks.NewMessage(tasks.SyncPokemonTask{Name: "pikachu"})
+		s.Require().NoError(err)
+		id, err := s.stream.DeadLetter(ctx, Delivery{ID: "0-" + strconv.Itoa(i+1), Message: m}, "boom")
+		s.Require().NoError(err)
+		ids = append(ids, id)
+	}
+	last, err = s.stream.LastDeadLetterID(ctx)
+	s.Require().NoError(err)
+	s.Equal(ids[4], last)
+
+	page, err := s.stream.DeadLetters(ctx, "", "", 2)
+	s.Require().NoError(err)
+	s.Require().Len(page, 2)
+	s.Equal(ids[0], page[0].ID)
+	s.Equal("sync_pokemon", page[0].Type)
+	s.Equal("boom", page[0].Reason)
+	s.NotEmpty(page[0].MessageID)
+	s.NotEmpty(page[0].FailedAt)
+
+	// The cursor is exclusive and until is inclusive.
+	page, err = s.stream.DeadLetters(ctx, ids[1], ids[3], 10)
+	s.Require().NoError(err)
+	s.Equal([]string{ids[2], ids[3]}, []string{page[0].ID, page[1].ID})
+
+	n, err := s.stream.DeleteDeadLetters(ctx, ids[0], ids[1], "999999-0")
+	s.Require().NoError(err)
+	s.EqualValues(2, n, "a missing ID is not counted")
+	stats, err := s.stream.client.XLen(ctx, s.stream.DLQName()).Result()
+	s.Require().NoError(err)
+	s.EqualValues(3, stats)
+
+	n, err = s.stream.DeleteDeadLetters(ctx)
+	s.Require().NoError(err)
+	s.Zero(n)
+}
+
+func TestDLQNameDefault(t *testing.T) {
+	st, err := NewStream(cache.Config{Addr: "localhost:0"})
+	require.NoError(t, err)
+	defer st.Close()
+	require.Equal(t, tasks.DLQStreamName, st.DLQName())
 }
 
 func TestSkipTracing(t *testing.T) {
