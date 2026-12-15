@@ -49,6 +49,7 @@ api/
 │   ├── setup.go
 │   └── type.go
 ├── newsletter/            # Subscriptions, weekly issue picking/writing/rendering and sending
+│   └── templates/         # Email templates (embedded): layout.html.tmpl shell + one .html/.txt pair per email
 ├── refresh/               # PokeAPI data ingestion logic and tests
 │   ├── asset_fetcher.go   # Downloads upstream sprites / cries
 │   ├── pokeapi_client.go  # PokeAPIClient interface + live implementation
