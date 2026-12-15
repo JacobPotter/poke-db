@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"os"
+	"slices"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -159,6 +160,71 @@ func TestConsumerCompletesJobAfterFinalSuccessOrDeadLetter(t *testing.T) {
 	require.EqualValues(t, 1, status.Succeeded)
 	require.EqualValues(t, 1, status.Failed)
 	require.Zero(t, status.Pending)
+}
+
+func TestConsumerLeavesGroupOnShutdown(t *testing.T) {
+	if os.Getenv("REDIS_ADDR") == "" {
+		t.Skip("REDIS_ADDR not set; skipping worker consumer integration tests")
+	}
+	consumerNames := func(t *testing.T, stream *queue.Stream) []string {
+		t.Helper()
+		consumers, err := stream.Consumers(context.Background())
+		require.NoError(t, err)
+		names := make([]string, 0, len(consumers))
+		for _, c := range consumers {
+			names = append(names, c.Name)
+		}
+		return names
+	}
+
+	t.Run("removes its consumer when nothing is pending", func(t *testing.T) {
+		stream, _ := newTestWorkerStream(t)
+		router := NewRouter(nil, stream)
+		cancel, done := startNamedTestConsumer(t, stream, router, "worker-a")
+		waitFor(t, func() bool {
+			// The group may not exist until Run has created it.
+			consumers, err := stream.Consumers(context.Background())
+			return err == nil && slices.ContainsFunc(consumers, func(c redis.XInfoConsumer) bool { return c.Name == "worker-a" })
+		})
+		cancel()
+		require.NoError(t, <-done)
+		require.NotContains(t, consumerNames(t, stream), "worker-a")
+	})
+
+	t.Run("keeps its consumer when entries are pending", func(t *testing.T) {
+		stream, _ := newTestWorkerStream(t)
+		ctx := context.Background()
+		require.NoError(t, stream.EnsureGroup(ctx))
+		message, err := tasks.NewMessage(tasks.SyncPokemonTask{Name: "pikachu"})
+		require.NoError(t, err)
+		_, err = stream.Publish(ctx, message)
+		require.NoError(t, err)
+		// A delivery from a previous life of this name, still unacknowledged.
+		// Run only reads new entries and reclaims after ReclaimIdle (5m), so it
+		// stays pending through shutdown.
+		pending, err := stream.Read(ctx, "worker-b", 1, 50*time.Millisecond)
+		require.NoError(t, err)
+		require.Len(t, pending, 1)
+
+		router := NewRouter(nil, stream)
+		cancel, done := startNamedTestConsumer(t, stream, router, "worker-b")
+		time.Sleep(100 * time.Millisecond)
+		cancel()
+		require.NoError(t, <-done)
+		require.Contains(t, consumerNames(t, stream), "worker-b")
+		n, err := stream.ConsumerPending(ctx, "worker-b")
+		require.NoError(t, err)
+		require.EqualValues(t, 1, n, "the pending entry was not dropped")
+	})
+}
+
+func startNamedTestConsumer(t *testing.T, stream *queue.Stream, router *Router, name string) (context.CancelFunc, <-chan error) {
+	t.Helper()
+	ctx, cancel := context.WithCancel(context.Background())
+	consumer := &Consumer{Queue: stream, Router: router, Config: DefaultConfig(), Name: name}
+	done := make(chan error, 1)
+	go func() { done <- consumer.Run(ctx) }()
+	return cancel, done
 }
 
 func newTestWorkerStream(t *testing.T) (*queue.Stream, *redis.Client) {

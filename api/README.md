@@ -12,7 +12,7 @@ The backend follows clean dependency injection principles: handlers receive data
 api/
 ├── cache/                 # Cache interface, Redis client (go-redis/v9), in-memory cache, keys & TTLs
 ├── cmd/
-│   ├── queue-admin/       # Create/inspect the task stream, drain the DLQ (init, info, publish-sample, drain-dlq)
+│   ├── queue-admin/       # Create/inspect the task stream, drain the DLQ, prune consumers
 │   │   └── main.go
 │   ├── dispatcher/        # Build and publish batched sync jobs
 │   │   └── main.go
@@ -223,12 +223,20 @@ go run ./cmd/dispatcher --serve # POST /api/v1/admin/sync, GET /healthz, GET /me
 go run ./cmd/queue-admin info
 go run ./cmd/queue-admin drain-dlq -dry-run # summarize dead-lettered tasks by type and reason
 go run ./cmd/queue-admin drain-dlq          # same summary, then delete those entries
+go run ./cmd/queue-admin prune-consumers -dry-run # list consumers idle 1h+ with nothing pending
+go run ./cmd/queue-admin prune-consumers -idle 6h # delete consumers idle 6h+ with nothing pending
 ```
 
 `drain-dlq` only deletes entries that existed when it started, so tasks dead-lettered during the drain stay for the next
 run. It does not replay tasks: once the cause is fixed, re-run the dispatcher instead. In Kubernetes the image ships the
 binary, so `kubectl -n poke-db exec deploy/worker -- /app/queue-admin drain-dlq -dry-run` works with the worker's Redis
 settings.
+
+Each worker joins the group under its hostname (the pod name in Kubernetes) and removes that consumer when it shuts down
+gracefully, unless it still has pending entries; Redis never expires consumers on its own. A worker that is killed
+(OOM, `SIGKILL`, node loss) leaves its consumer behind: live workers reclaim its pending entries after
+`WORKER_RECLAIM_IDLE`, and `prune-consumers` then removes the empty name. `prune-consumers` never deletes a consumer with
+pending entries, because Redis would drop them, and rejects `-idle` below `1m`.
 
 Dispatcher filters accept `--gen` (1..9), `--ids` (comma-separated), `--range start-end`, entity-only switches for
 types, items, regions, moves, Pokémon and evolutions, plus `--limit`. `--if-empty` connects to Postgres and skips only

@@ -470,3 +470,26 @@ func (s *Stream) DeleteDeadLetters(ctx context.Context, ids ...string) (int64, e
 	}
 	return n, nil
 }
+
+// ConsumerPending returns 1 if the named consumer has at least one pending
+// (delivered but unacknowledged) entry, otherwise 0.
+func (s *Stream) ConsumerPending(ctx context.Context, consumer string) (int64, error) {
+	entries, err := s.client.XPendingExt(ctx, &redis.XPendingExtArgs{
+		Stream: s.stream, Group: s.group, Start: "-", End: "+", Count: 1, Consumer: consumer,
+	}).Result()
+	if err != nil {
+		return 0, fmt.Errorf("queue: pending for consumer %q on %q: %w", consumer, s.stream, err)
+	}
+	return int64(len(entries)), nil
+}
+
+// DeleteConsumer removes a consumer from the group (XGROUP DELCONSUMER) and
+// returns how many pending entries it had. Redis drops those entries, so
+// callers must only delete consumers with nothing pending.
+func (s *Stream) DeleteConsumer(ctx context.Context, consumer string) (int64, error) {
+	n, err := s.client.XGroupDelConsumer(ctx, s.stream, s.group, consumer).Result()
+	if err != nil {
+		return 0, fmt.Errorf("queue: delete consumer %q on %q: %w", consumer, s.stream, err)
+	}
+	return n, nil
+}
