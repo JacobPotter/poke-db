@@ -10,8 +10,10 @@
 // -pace sets the wait between emails, and -html FILE also writes the
 // rendered HTML to FILE.
 //
-// Settings: DB_*, OLLAMA_URL / OLLAMA_MODEL / OLLAMA_TIMEOUT, SMTP_* and
-// MAIL_FROM (not needed with -dry-run), and NEWSLETTER_BASE_URL.
+// Settings: DB_*; the model (LLM_PROVIDER = ollama with OLLAMA_URL, anthropic
+// with ANTHROPIC_API_KEY, or gemini with GEMINI_API_KEY, plus optional
+// LLM_MODEL and LLM_TIMEOUT); SMTP_* and MAIL_FROM (not needed with -dry-run);
+// and NEWSLETTER_BASE_URL.
 package main
 
 import (
@@ -132,14 +134,14 @@ func run(ctx context.Context, opts options) error {
 	if err != nil {
 		return err
 	}
-	writer, err := llm.ClientFromEnv(os.Getenv)
+	provider, err := llm.FromEnv(os.Getenv)
 	if err != nil {
 		return err
 	}
 	var w newsletter.Writer = missingWriter{}
-	if writer != nil {
-		w = writer
-		slog.InfoContext(ctx, "using ollama", "model", writer.Model)
+	if provider != nil {
+		w = provider
+		slog.InfoContext(ctx, "using model", "model", provider.Name())
 	}
 
 	if opts.dryRun {
@@ -155,8 +157,8 @@ func run(ctx context.Context, opts options) error {
 	if err != nil {
 		return err
 	}
-	slog.InfoContext(ctx, "issue ready", "issue_id", issue.ID,
-		"week", issue.WeekStart.Format(time.DateOnly), "species_id", issue.PokemonSpeciesID, "subject", issue.Subject)
+	slog.InfoContext(ctx, "issue ready", "issue_id", issue.ID, "week", issue.WeekStart.Format(time.DateOnly),
+		"species_id", issue.PokemonSpeciesID, "subject", issue.Subject, "written_by", issue.Model)
 	if opts.htmlPath != "" {
 		if err := writeHTML(svc, issue, opts.htmlPath); err != nil {
 			return err
@@ -191,7 +193,7 @@ func preview(svc *newsletter.Service, issue *models.NewsletterIssue, htmlPath st
 		return err
 	}
 	writeup, _ := json.MarshalIndent(content.Writeup, "", "  ")
-	fmt.Printf("Subject: %s\n\nModel output:\n%s\n\n%s", msg.Subject, writeup, msg.Text)
+	fmt.Printf("Subject: %s\n\nModel output (%s):\n%s\n\n%s", msg.Subject, issue.Model, writeup, msg.Text)
 	if htmlPath != "" {
 		return os.WriteFile(htmlPath, []byte(msg.HTML), 0o644)
 	}
@@ -209,10 +211,10 @@ func writeHTML(svc *newsletter.Service, issue *models.NewsletterIssue, path stri
 	return os.WriteFile(path, []byte(msg.HTML), 0o644)
 }
 
-// missingWriter lets a re-run send an already saved issue without Ollama,
+// missingWriter lets a re-run send an already saved issue without a model,
 // and explains the problem when a new issue needs writing.
 type missingWriter struct{}
 
 func (missingWriter) ChatJSON(context.Context, string, string, json.RawMessage, any) error {
-	return errors.New("OLLAMA_URL is not set, and this week's issue hasn't been written yet")
+	return errors.New("no model is configured (set LLM_PROVIDER and its URL or API key), and this week's issue hasn't been written yet")
 }

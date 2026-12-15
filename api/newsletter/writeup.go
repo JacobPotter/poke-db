@@ -11,7 +11,8 @@ import (
 	"unicode"
 )
 
-// Writer produces JSON that matches a schema. *llm.Client implements it.
+// Writer produces JSON that matches a schema. Every llm.Provider implements
+// it; tests use a fake.
 type Writer interface {
 	ChatJSON(ctx context.Context, system, user string, schema json.RawMessage, out any) error
 }
@@ -36,15 +37,19 @@ const (
 	writeAttempts = 3
 )
 
+// writeupSchema sticks to the JSON Schema subset that Ollama, Claude and
+// Gemini all enforce: Claude needs additionalProperties false and doesn't
+// support array length limits, so clean checks the fun fact count instead.
 var writeupSchema = json.RawMessage(`{
   "type": "object",
   "properties": {
     "headline": {"type": "string"},
     "intro": {"type": "string"},
-    "fun_facts": {"type": "array", "items": {"type": "string"}, "minItems": 3, "maxItems": 3},
+    "fun_facts": {"type": "array", "items": {"type": "string"}},
     "battle_tip": {"type": "string"}
   },
-  "required": ["headline", "intro", "fun_facts", "battle_tip"]
+  "required": ["headline", "intro", "fun_facts", "battle_tip"],
+  "additionalProperties": false
 }`)
 
 const systemPrompt = `You write a short, cheerful "Pokémon of the Week" email for Pokémon fans of all ages.
@@ -123,6 +128,9 @@ func factSeeds(f Facts) []string {
 		}
 	}
 	switch {
+	case f.Habitat == "rare" && f.Generation != "":
+		// PokeAPI's "rare" habitat marks Pokémon too rare to say where they live.
+		seeds = append(seeds, fmt.Sprintf("It is so rare that its habitat is a mystery, and it was introduced in %s.", f.Generation))
 	case f.Habitat != "" && f.Generation != "":
 		seeds = append(seeds, fmt.Sprintf("It lives in %s habitats and was introduced in %s.", f.Habitat, f.Generation))
 	case hidden != "":

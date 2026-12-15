@@ -31,8 +31,10 @@ root-level build tool; commands are run from `api/`, `frontend/`, or the reposit
     `POST /api/v1/newsletter/{subscribe,confirm,unsubscribe}`). Email goes over SMTP via `github.com/wneessen/go-mail`
     (`api/mail`): the Google Workspace SMTP relay in production, Mailpit (`:8025`) in Docker Compose. Unset
     `SMTP_HOST` disables it (endpoints return `503`). Tests use `mail.MemorySender`. A weekly CronJob runs
-    `cmd/newsletter send-weekly`, which picks a random species, has `llama3.2:1b` on Ollama (`api/llm`, structured
-    JSON output, no SDK) write prose around facts read from the database, and records each delivery so re-runs are
+    `cmd/newsletter send-weekly`, which picks a random species and has a model write prose around facts read from the
+    database. `api/llm` talks to Ollama (`llama3.2:1b`, default), Claude (`claude-haiku-5-5`) or Gemini
+    (`gemini-3.5-flash-lite`), picked by `LLM_PROVIDER`, each through its structured-output feature over plain
+    net/http (no SDKs), and records each delivery so re-runs are
     safe. Tests fake the model with a `newsletter.Writer`.
 - **Frontend (`/frontend`)**:
   - **Runtime & Build**: Node.js 18+ (tested with Node 23 & npm 10), Vite 5, TypeScript 5.5, Tailwind CSS 3.4.
@@ -60,7 +62,7 @@ go run ./cmd/worker                    # Consume tasks; metrics and health on :8
 go run ./cmd/queue-admin info          # Inspect stream, consumers, pending entries and DLQ
 go run ./cmd/queue-admin drain-dlq -dry-run # Summarize the DLQ; without -dry-run, delete those entries
 go run ./cmd/queue-admin prune-consumers -dry-run # Consumers idle 1h+ with nothing pending; without -dry-run, delete them
-go run ./cmd/newsletter send-weekly -dry-run    # Write and print a fresh Pokémon of the Week issue (needs OLLAMA_URL); sends nothing
+go run ./cmd/newsletter send-weekly -dry-run    # Write and print a fresh issue (OLLAMA_URL, or LLM_PROVIDER=anthropic|gemini + API key); sends nothing
 go run ./cmd/newsletter send-weekly -to a@b.com # Send this week's issue to one address
 swag init --parseDependency --parseInternal  # Regenerate Swagger API docs (in docs/)
 ```

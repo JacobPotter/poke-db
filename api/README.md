@@ -35,7 +35,7 @@ api/
 │   ├── docs.go
 │   ├── swagger.json
 │   └── swagger.yaml
-├── llm/                   # Ollama /api/chat client with JSON-schema (structured) output
+├── llm/                   # Structured-JSON clients for Ollama, Anthropic (Claude) and Google (Gemini), chosen by LLM_PROVIDER
 ├── mail/                  # SMTP Sender (go-mail), env config and an in-memory sender for tests
 ├── mocks/                 # Test mock fixtures and helpers
 ├── models/                # GORM database models & connection setup
@@ -132,9 +132,12 @@ REDIS_ADDR=localhost:6379
 | `SMTP_TIMEOUT` | Limit for one whole delivery (Go duration, 1s–5m) | `30s` |
 | `MAIL_FROM` | Sender, e.g. `PokeDB <newsletter@example.com>`. Its domain is the HELO name, which the Workspace relay checks | Required with `SMTP_HOST` |
 | `NEWSLETTER_BASE_URL` | Public site URL that email links and images point to, e.g. `https://poke.example.com` | Required with `SMTP_HOST` |
-| `OLLAMA_URL` | Ollama server for `cmd/newsletter`, e.g. `http://192.168.0.213:11434`. Only needed when a week's issue hasn't been written yet | None |
-| `OLLAMA_MODEL` | Model that writes the fact sheet | `llama3.2:1b` |
-| `OLLAMA_TIMEOUT` | Limit for one model call, including loading the model (Go duration) | `3m` |
+| `LLM_PROVIDER` | Model provider for `cmd/newsletter`: `ollama`, `anthropic` or `gemini`. A model is only needed when a week's issue hasn't been written yet | `ollama` |
+| `LLM_MODEL` | Model that writes the fact sheet | `llama3.2:1b` (ollama), `claude-haiku-5-5` (anthropic), `gemini-3.5-flash-lite` (gemini) |
+| `LLM_TIMEOUT` | Limit for one model call, including loading a local model (Go duration) | `3m` |
+| `OLLAMA_URL` | Ollama server, e.g. `http://192.168.0.213:11434`. With `LLM_PROVIDER=ollama` and no URL, no model is configured | None |
+| `ANTHROPIC_API_KEY` | Claude API key; required with `LLM_PROVIDER=anthropic` | None |
+| `GEMINI_API_KEY` | Gemini API key; required with `LLM_PROVIDER=gemini` | None |
 
 `docker compose up -d s3` starts a local SeaweedFS S3 gateway on `:9000` (`minioadmin`/`minioadmin`). MinIO community
 images are no longer published; any S3-compatible store works through `minio-go`.
@@ -183,8 +186,9 @@ the database (`X-Cache: MISS`) and starts caching again once Redis is back.
 
 1. It loads this week's issue (week = Monday UTC), or picks a random species that has synced details and wasn't in the
    last 52 issues, and saves a new one. The fact file, stats, Pokédex entry and artwork come from the database.
-   `llama3.2:1b` on Ollama writes only the headline, intro, three fun facts and a battle tip, using structured output
-   (a JSON schema). The fun facts are rewordings of three sentences built from the data, and any fun fact, tip or
+   The model writes only the headline, intro, three fun facts and a battle tip, using the provider's structured
+   output (a JSON schema): `llama3.2:1b` on Ollama by default, or Claude (`claude-haiku-5-5`, effort `low`) or
+   Gemini (`gemini-3.5-flash-lite`) with `LLM_PROVIDER`. The issue records which model wrote it. The fun facts are rewordings of three sentences built from the data, and any fun fact, tip or
    intro that cites a number not in the data falls back to the data sentence, is dropped, or is regenerated.
 2. It emails every confirmed subscriber who has no `newsletter_deliveries` row for the issue, about one per second,
    with RFC 8058 one-click unsubscribe headers. A failed recipient doesn't stop the run; the job exits non-zero and a
@@ -197,7 +201,10 @@ go run ./cmd/newsletter send-weekly                                  # the real 
 docker compose exec api /app/newsletter send-weekly                   # same, inside Compose; emails land in Mailpit
 ```
 
-`-dry-run` needs no SMTP settings. Pull the model first with `ollama pull llama3.2:1b`.
+`-dry-run` needs no SMTP settings. For Ollama, pull the model first with `ollama pull llama3.2:1b`; for a hosted
+model, run e.g. `LLM_PROVIDER=anthropic ANTHROPIC_API_KEY=... go run ./cmd/newsletter send-weekly -dry-run`. Every
+provider retries 429s and 5xx (Claude's 529 too), honoring `Retry-After`, up to twice; a safety refusal isn't
+retried and fails the run.
 
 ---
 
