@@ -27,6 +27,8 @@ type fakeWriter struct {
 	prompts []string
 }
 
+func (f *fakeWriter) Name() string { return "fake/tiny" }
+
 func (f *fakeWriter) ChatJSON(_ context.Context, _, user string, _ json.RawMessage, out any) error {
 	f.calls++
 	f.prompts = append(f.prompts, user)
@@ -138,6 +140,17 @@ func TestWriteupClean(t *testing.T) {
 	require.True(t, strings.HasSuffix(long, "Pokémon…"), long)
 }
 
+func TestHabitatName(t *testing.T) {
+	for slug, want := range map[string]string{
+		"waters-edge":   "water's edge",
+		"rough-terrain": "rough terrain",
+		"grassland":     "grassland",
+		"":              "",
+	} {
+		require.Equal(t, want, habitatName(slug), slug)
+	}
+}
+
 func TestFactSeeds(t *testing.T) {
 	facts := Facts{PromptFacts: PromptFacts{
 		Name: "Bulbasaur", HeightM: 0.7, WeightKg: 6.9, Habitat: "grassland", Generation: "Generation I",
@@ -150,6 +163,9 @@ func TestFactSeeds(t *testing.T) {
 		"Its highest base stat is Sp. Atk at 65, out of a base stat total of 318.",
 		"It lives in grassland habitats and was introduced in Generation I.",
 	}, factSeeds(facts))
+
+	facts.Habitat = "rare"
+	require.Equal(t, "It is so rare that its habitat is a mystery, and it was introduced in Generation I.", factSeeds(facts)[2])
 
 	facts.Habitat = ""
 	require.Equal(t, "Its hidden ability is Chlorophyll.", factSeeds(facts)[2])
@@ -240,6 +256,7 @@ func TestEnsureIssueAndSendAreIdempotent(t *testing.T) {
 	issue, err := svc.EnsureIssue(t.Context(), week, writer)
 	require.NoError(t, err)
 	require.Equal(t, "2026-12-14", issue.WeekStart.Format(time.DateOnly))
+	require.Equal(t, "fake/tiny", issue.Model, "the issue records which model wrote it")
 	require.Equal(t, 1, writer.calls)
 
 	again, err := svc.EnsureIssue(t.Context(), week.AddDate(0, 0, 3), writer)

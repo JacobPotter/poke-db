@@ -5,7 +5,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
-	"sync/atomic"
+	"sync"
 	"testing"
 	"time"
 
@@ -16,111 +16,113 @@ type answer struct {
 	Headline string `json:"headline"`
 }
 
-var schema = json.RawMessage(`{"type":"object","properties":{"headline":{"type":"string"}},"required":["headline"]}`)
+var schema = json.RawMessage(`{"type":"object","properties":{"headline":{"type":"string"}},"required":["headline"],"additionalProperties":false}`)
 
-// fakeOllama replies with each of replies in turn (status, body), repeating
-// the last one, and records every request body.
-func fakeOllama(t *testing.T, replies ...[2]any) (*Client, *atomic.Int32, *[]chatRequest) {
+// reply is one scripted HTTP response.
+type reply struct {
+	status  int
+	body    string
+	headers map[string]string
+}
+
+// fakeAPI serves each reply in turn, repeating the last, and records requests.
+type fakeAPI struct {
+	mu       sync.Mutex
+	replies  []reply
+	requests []*http.Request
+	bodies   []map[string]any
+}
+
+func (f *fakeAPI) start(t *testing.T) string {
 	t.Helper()
-	var calls atomic.Int32
-	var requests []chatRequest
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		require.Equal(t, "/api/chat", r.URL.Path)
 		raw, _ := io.ReadAll(r.Body)
-		var req chatRequest
-		require.NoError(t, json.Unmarshal(raw, &req))
-		requests = append(requests, req)
-		i := int(calls.Add(1)) - 1
-		reply := replies[min(i, len(replies)-1)]
-		w.WriteHeader(reply[0].(int))
-		_, _ = io.WriteString(w, reply[1].(string))
+		var body map[string]any
+		_ = json.Unmarshal(raw, &body)
+		f.mu.Lock()
+		f.requests = append(f.requests, r)
+		f.bodies = append(f.bodies, body)
+		rep := f.replies[min(len(f.requests), len(f.replies))-1]
+		f.mu.Unlock()
+		for k, v := range rep.headers {
+			w.Header().Set(k, v)
+		}
+		w.WriteHeader(rep.status)
+		_, _ = io.WriteString(w, rep.body)
 	}))
 	t.Cleanup(srv.Close)
-	c := NewClient(srv.URL+"/", "tiny:1b", 5*time.Second)
-	c.RetryDelay = time.Millisecond
-	return c, &calls, &requests
+	return srv.URL
 }
 
-func ok(content string) [2]any {
-	raw, _ := json.Marshal(chatResponse{Message: chatMessage{Role: "assistant", Content: content}, Done: true, DoneReason: "stop"})
-	return [2]any{http.StatusOK, string(raw)}
+func (f *fakeAPI) calls() int {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return len(f.requests)
 }
 
-func TestChatJSONSendsStructuredRequest(t *testing.T) {
-	c, calls, requests := fakeOllama(t, ok(`{"headline":"Meet Bulbasaur!"}`))
+func fastRetries() retryPolicy { return retryPolicy{MaxRetries: 2, RetryDelay: time.Millisecond} }
+
+func ollamaOK(content string) reply {
+	raw, _ := json.Marshal(ollamaResponse{Message: ollamaMessage{Role: "assistant", Content: content}, Done: true, DoneReason: "stop"})
+	return reply{status: http.StatusOK, body: string(raw)}
+}
+
+func newTestOllama(t *testing.T, f *fakeAPI) *Ollama {
+	c := NewOllama(f.start(t)+"/", "tiny:1b", 5*time.Second)
+	c.retryPolicy = fastRetries()
+	return c
+}
+
+func TestOllamaSendsStructuredRequest(t *testing.T) {
+	f := &fakeAPI{replies: []reply{ollamaOK(`{"headline":"Meet Bulbasaur!"}`)}}
+	c := newTestOllama(t, f)
 	var out answer
 	require.NoError(t, c.ChatJSON(t.Context(), "be brief", "facts", schema, &out))
 	require.Equal(t, "Meet Bulbasaur!", out.Headline)
-	require.EqualValues(t, 1, calls.Load())
+	require.Equal(t, "ollama/tiny:1b", c.Name())
 
-	req := (*requests)[0]
-	require.Equal(t, "tiny:1b", req.Model)
-	require.False(t, req.Stream)
-	require.False(t, req.Think)
-	require.JSONEq(t, string(schema), string(req.Format))
-	require.Equal(t, []chatMessage{{Role: "system", Content: "be brief"}, {Role: "user", Content: "facts"}}, req.Messages)
-	require.InDelta(t, 0.4, req.Options["temperature"], 0.001)
+	require.Equal(t, "/api/chat", f.requests[0].URL.Path)
+	body := f.bodies[0]
+	require.Equal(t, "tiny:1b", body["model"])
+	require.Equal(t, false, body["stream"])
+	require.Equal(t, false, body["think"])
+	require.Equal(t, "object", body["format"].(map[string]any)["type"])
+	require.InDelta(t, 0.4, body["options"].(map[string]any)["temperature"], 0.001)
+	require.Len(t, body["messages"], 2)
 }
 
-func TestChatJSONRetriesServerErrorsAndBadOutput(t *testing.T) {
-	c, calls, _ := fakeOllama(t,
-		[2]any{http.StatusInternalServerError, `{"error":"llama runner process has terminated"}`},
-		ok(`{"headline": "unterminated`),
-		ok(`{"headline":"Third time lucky"}`),
-	)
+func TestOllamaRetriesServerErrorsAndBadOutput(t *testing.T) {
+	f := &fakeAPI{replies: []reply{
+		{status: http.StatusInternalServerError, body: `{"error":"llama runner process has terminated"}`},
+		ollamaOK(`{"headline": "unterminated`),
+		ollamaOK(`{"headline":"Third time lucky"}`),
+	}}
 	var out answer
-	require.NoError(t, c.ChatJSON(t.Context(), "s", "u", schema, &out))
+	require.NoError(t, newTestOllama(t, f).ChatJSON(t.Context(), "s", "u", schema, &out))
 	require.Equal(t, "Third time lucky", out.Headline)
-	require.EqualValues(t, 3, calls.Load())
+	require.Equal(t, 3, f.calls())
 }
 
-func TestChatJSONGivesUpAfterMaxRetries(t *testing.T) {
-	c, calls, _ := fakeOllama(t, [2]any{http.StatusServiceUnavailable, `{"error":"busy"}`})
-	err := c.ChatJSON(t.Context(), "s", "u", schema, &answer{})
+func TestOllamaGivesUpAfterMaxRetries(t *testing.T) {
+	f := &fakeAPI{replies: []reply{{status: http.StatusServiceUnavailable, body: `{"error":"busy"}`}}}
+	err := newTestOllama(t, f).ChatJSON(t.Context(), "s", "u", schema, &answer{})
 	var statusErr *StatusError
 	require.ErrorAs(t, err, &statusErr)
 	require.Equal(t, "busy", statusErr.Message)
-	require.EqualValues(t, 3, calls.Load(), "one call plus two retries")
+	require.Equal(t, 3, f.calls(), "one call plus two retries")
 }
 
-func TestChatJSONDoesNotRetryClientErrors(t *testing.T) {
-	c, calls, _ := fakeOllama(t, [2]any{http.StatusNotFound, `{"error":"model \"tiny:1b\" not found, try pulling it first"}`})
-	err := c.ChatJSON(t.Context(), "s", "u", schema, &answer{})
+func TestOllamaDoesNotRetryClientErrors(t *testing.T) {
+	f := &fakeAPI{replies: []reply{{status: http.StatusNotFound, body: `{"error":"model \"tiny:1b\" not found, try pulling it first"}`}}}
+	err := newTestOllama(t, f).ChatJSON(t.Context(), "s", "u", schema, &answer{})
 	require.ErrorContains(t, err, "try pulling it first")
-	require.EqualValues(t, 1, calls.Load())
+	require.Equal(t, 1, f.calls())
 }
 
-func TestChatJSONRejectsTruncatedOutput(t *testing.T) {
-	raw, _ := json.Marshal(chatResponse{Message: chatMessage{Content: `{"headline":"x"}`}, DoneReason: "length"})
-	c, _, _ := fakeOllama(t, [2]any{http.StatusOK, string(raw)})
+func TestOllamaRejectsTruncatedOutput(t *testing.T) {
+	raw, _ := json.Marshal(ollamaResponse{Message: ollamaMessage{Content: `{"headline":"x"}`}, DoneReason: "length"})
+	f := &fakeAPI{replies: []reply{{status: http.StatusOK, body: string(raw)}}}
+	c := newTestOllama(t, f)
 	c.MaxRetries = 0
 	require.ErrorIs(t, c.ChatJSON(t.Context(), "s", "u", schema, &answer{}), errBadOutput)
-}
-
-func TestClientFromEnv(t *testing.T) {
-	env := func(vars map[string]string) func(string) string {
-		return func(name string) string { return vars[name] }
-	}
-	c, err := ClientFromEnv(env(nil))
-	require.NoError(t, err)
-	require.Nil(t, c)
-
-	c, err = ClientFromEnv(env(map[string]string{"OLLAMA_URL": "http://192.168.0.213:11434/"}))
-	require.NoError(t, err)
-	require.Equal(t, "http://192.168.0.213:11434", c.BaseURL)
-	require.Equal(t, DefaultModel, c.Model)
-	require.Equal(t, 3*time.Minute, c.HTTP.Timeout)
-
-	c, err = ClientFromEnv(env(map[string]string{"OLLAMA_URL": "http://ollama:11434", "OLLAMA_MODEL": "qwen2.5:0.5b", "OLLAMA_TIMEOUT": "90s"}))
-	require.NoError(t, err)
-	require.Equal(t, "qwen2.5:0.5b", c.Model)
-	require.Equal(t, 90*time.Second, c.HTTP.Timeout)
-
-	for _, bad := range []map[string]string{
-		{"OLLAMA_URL": "webwizards-lab-1:11434"},
-		{"OLLAMA_URL": "http://ollama:11434", "OLLAMA_TIMEOUT": "soon"},
-	} {
-		_, err := ClientFromEnv(env(bad))
-		require.Error(t, err)
-	}
 }

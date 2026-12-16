@@ -105,7 +105,7 @@ func (s *Service) loadFacts(ctx context.Context, speciesID uint) (Facts, error) 
 			Name:       displayName(species.Name),
 			Genus:      species.Genus,
 			Generation: generationName(species.Generation),
-			Habitat:    strings.ReplaceAll(species.Habitat, "-", " "),
+			Habitat:    habitatName(species.Habitat),
 			Legendary:  species.IsLegendary,
 			Mythical:   species.IsMythical,
 			Baby:       species.IsBaby,
@@ -193,6 +193,15 @@ func capitalize(s string) string {
 		return s
 	}
 	return strings.ToUpper(s[:1]) + s[1:]
+}
+
+// habitatName turns a PokeAPI habitat slug into words: "rough-terrain" ->
+// "rough terrain", and "waters-edge" -> "water's edge".
+func habitatName(slug string) string {
+	if slug == "waters-edge" {
+		return "water's edge"
+	}
+	return strings.ReplaceAll(slug, "-", " ")
 }
 
 // generationName turns "generation-iv" into "Generation IV".

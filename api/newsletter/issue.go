@@ -46,12 +46,16 @@ func (s *Service) BuildIssue(ctx context.Context, weekStart time.Time, w Writer)
 	if err != nil {
 		return nil, fmt.Errorf("newsletter: encode issue: %w", err)
 	}
-	return &models.NewsletterIssue{
+	issue := &models.NewsletterIssue{
 		WeekStart:        WeekStart(weekStart),
 		PokemonSpeciesID: speciesID,
 		Subject:          fmt.Sprintf("Pokémon of the Week: %s, the %s", facts.Name, facts.Genus),
 		Content:          content,
-	}, nil
+	}
+	if named, ok := w.(interface{ Name() string }); ok {
+		issue.Model = named.Name()
+	}
+	return issue, nil
 }
 
 // EnsureIssue returns the saved issue for weekStart's week, building and
