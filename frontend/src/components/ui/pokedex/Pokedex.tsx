@@ -5,7 +5,7 @@ import {DualPillVents, KeyboardButton, KeyboardButtonContainer} from "./Keyboard
 import {BlackButton, DPad, LeftHardwareControls, PillButton, StatusDisplay} from "./LeftHardwareControls.tsx";
 import {DarkModeButton} from "../DarkModeButton.tsx";
 import {RefreshButton} from "../RefreshButton.tsx";
-import {NewsletterButton} from "../NewsletterButton.tsx";
+import {PokedexNavButton} from "../PokedexNavButton.tsx";
 
 export interface PokedexProps extends PropsWithChildren {
     onRefresh?: () => void;
@@ -103,7 +103,7 @@ export const PokedexRoot: React.FC<PokedexProps> = ({children, onRefresh, refres
                         {onRefresh && (
                             <RefreshButton onClick={onRefresh} ariaLabel={refreshLabel} title={refreshLabel}/>
                         )}
-                        <NewsletterButton/>
+                        <PokedexNavButton/>
                         <DarkModeButton/>
                     </div>
                 </div>
@@ -120,7 +120,7 @@ export const PokedexRoot: React.FC<PokedexProps> = ({children, onRefresh, refres
                         {onRefresh && (
                             <RefreshButton onClick={onRefresh} ariaLabel={refreshLabel} title={refreshLabel}/>
                         )}
-                        <NewsletterButton/>
+                        <PokedexNavButton/>
                         <DarkModeButton/>
                     </div>
                 </div>
