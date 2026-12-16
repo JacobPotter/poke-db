@@ -135,7 +135,7 @@ REDIS_ADDR=localhost:6379
 | `LLM_PROVIDER` | Model provider for `cmd/newsletter`: `ollama`, `anthropic` or `gemini` (production uses `anthropic`). A model is only needed when a week's issue hasn't been written yet | `ollama` |
 | `LLM_MODEL` | Model that writes the fact sheet | `llama3.2:1b` (ollama), `claude-haiku-5-5` (anthropic), `gemini-3.5-flash-lite` (gemini) |
 | `LLM_TIMEOUT` | Limit for one model call, including loading a local model (Go duration) | `3m` |
-| `OLLAMA_URL` | Ollama server, e.g. `http://192.168.0.213:11434`. With `LLM_PROVIDER=ollama` and no URL, no model is configured | None |
+| `OLLAMA_URL` | Ollama server, e.g. `http://localhost:11434`. With `LLM_PROVIDER=ollama` and no URL, no model is configured | None |
 | `ANTHROPIC_API_KEY` | Claude API key; required with `LLM_PROVIDER=anthropic` | None |
 | `GEMINI_API_KEY` | Gemini API key; required with `LLM_PROVIDER=gemini` | None |
 

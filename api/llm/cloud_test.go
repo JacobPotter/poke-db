@@ -143,10 +143,10 @@ func TestFromEnv(t *testing.T) {
 	require.NoError(t, err)
 	require.Nil(t, p, "no provider configured")
 
-	p, err = FromEnv(env(map[string]string{"OLLAMA_URL": "http://192.168.0.213:11434/"}))
+	p, err = FromEnv(env(map[string]string{"OLLAMA_URL": "http://localhost:11434/"}))
 	require.NoError(t, err)
 	require.Equal(t, "ollama/llama3.2:1b", p.Name())
-	require.Equal(t, "http://192.168.0.213:11434", p.(*Ollama).BaseURL)
+	require.Equal(t, "http://localhost:11434", p.(*Ollama).BaseURL)
 	require.Equal(t, 3*time.Minute, p.(*Ollama).HTTP.Timeout)
 
 	p, err = FromEnv(env(map[string]string{"LLM_PROVIDER": "Anthropic", "ANTHROPIC_API_KEY": "k"}))

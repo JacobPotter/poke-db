@@ -52,7 +52,7 @@ const (
 
 // FromEnv builds the provider named by LLM_PROVIDER (default ollama):
 //
-//	ollama     OLLAMA_URL, e.g. http://192.168.0.213:11434
+//	ollama     OLLAMA_URL, e.g. http://localhost:11434
 //	anthropic  ANTHROPIC_API_KEY
 //	gemini     GEMINI_API_KEY
 //
@@ -80,15 +80,22 @@ func FromEnv(getenv func(string) string) (Provider, error) {
 	}
 
 	switch provider := strings.ToLower(get("LLM_PROVIDER")); provider {
+	// Ollama is the default, so an unset LLM_PROVIDER keeps the behaviour from
+	// before hosted providers existed.
 	case "", ProviderOllama:
 		base := get("OLLAMA_URL")
+		// No URL is not an error: the newsletter command can still re-send an
+		// issue that is already saved, and only fails if it must write one.
 		if base == "" {
 			return nil, nil
 		}
+		// Catch a bare host or a typo here, rather than on the first request.
 		if u, err := url.Parse(base); err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
-			return nil, errors.New("OLLAMA_URL must be an absolute http(s) URL such as http://192.168.0.213:11434")
+			return nil, errors.New("OLLAMA_URL must be an absolute http(s) URL such as http://localhost:11434")
 		}
 		return NewOllama(base, withDefault(DefaultOllamaModel), timeout), nil
+	// Hosted providers: choosing one is an explicit request to use it, so a
+	// missing key is a configuration error, not "no model".
 	case ProviderAnthropic:
 		key := get("ANTHROPIC_API_KEY")
 		if key == "" {
@@ -101,6 +108,7 @@ func FromEnv(getenv func(string) string) (Provider, error) {
 			return nil, errors.New("LLM_PROVIDER is gemini, so GEMINI_API_KEY is required")
 		}
 		return NewGemini(key, withDefault(DefaultGeminiModel), timeout), nil
+	// Name the valid values, not the invalid one, which could be anything.
 	default:
 		return nil, fmt.Errorf("LLM_PROVIDER must be %s, %s or %s", ProviderOllama, ProviderAnthropic, ProviderGemini)
 	}
