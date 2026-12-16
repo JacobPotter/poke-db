@@ -16,6 +16,8 @@ api/
 │   │   └── main.go
 │   ├── dispatcher/        # Build and publish batched sync jobs
 │   │   └── main.go
+│   ├── newsletter/        # Weekly Pokémon of the Week job (send-weekly), run by a CronJob
+│   │   └── main.go
 │   └── worker/            # Bounded Redis Stream consumer pool
 │       └── main.go
 ├── controllers/           # HTTP handlers & Testify integration test suites
@@ -33,6 +35,7 @@ api/
 │   ├── docs.go
 │   ├── swagger.json
 │   └── swagger.yaml
+├── llm/                   # Ollama /api/chat client with JSON-schema (structured) output
 ├── mail/                  # SMTP Sender (go-mail), env config and an in-memory sender for tests
 ├── mocks/                 # Test mock fixtures and helpers
 ├── models/                # GORM database models & connection setup
@@ -45,7 +48,7 @@ api/
 │   ├── pokemon.go
 │   ├── setup.go
 │   └── type.go
-├── newsletter/            # Double opt-in subscriptions and confirmation email
+├── newsletter/            # Subscriptions, weekly issue picking/writing/rendering and sending
 ├── refresh/               # PokeAPI data ingestion logic and tests
 │   ├── asset_fetcher.go   # Downloads upstream sprites / cries
 │   ├── pokeapi_client.go  # PokeAPIClient interface + live implementation
@@ -128,7 +131,10 @@ REDIS_ADDR=localhost:6379
 | `SMTP_USERNAME`, `SMTP_PASSWORD` | Optional, but set both or neither. The Google Workspace SMTP relay can authenticate by egress IP instead | None |
 | `SMTP_TIMEOUT` | Limit for one whole delivery (Go duration, 1s–5m) | `30s` |
 | `MAIL_FROM` | Sender, e.g. `PokeDB <newsletter@example.com>`. Its domain is the HELO name, which the Workspace relay checks | Required with `SMTP_HOST` |
-| `NEWSLETTER_BASE_URL` | Public site URL that email links point to, e.g. `https://poke.example.com` | Required with `SMTP_HOST` |
+| `NEWSLETTER_BASE_URL` | Public site URL that email links and images point to, e.g. `https://poke.example.com` | Required with `SMTP_HOST` |
+| `OLLAMA_URL` | Ollama server for `cmd/newsletter`, e.g. `http://192.168.0.213:11434`. Only needed when a week's issue hasn't been written yet | None |
+| `OLLAMA_MODEL` | Model that writes the fact sheet | `llama3.2:1b` |
+| `OLLAMA_TIMEOUT` | Limit for one model call, including loading the model (Go duration) | `3m` |
 
 `docker compose up -d s3` starts a local SeaweedFS S3 gateway on `:9000` (`minioadmin`/`minioadmin`). MinIO community
 images are no longer published; any S3-compatible store works through `minio-go`.
@@ -169,6 +175,29 @@ objects whose URLs were already rewritten to `/api/v1/assets/...`. The SeaweedFS
 
 `docker compose up -d redis` starts a local Redis on `:6379`. If Redis is unreachable the API serves every request from
 the database (`X-Cache: MISS`) and starts caching again once Redis is back.
+
+
+### Weekly newsletter (`cmd/newsletter`)
+
+`newsletter send-weekly` runs once a week from a Kubernetes CronJob:
+
+1. It loads this week's issue (week = Monday UTC), or picks a random species that has synced details and wasn't in the
+   last 52 issues, and saves a new one. The fact file, stats, Pokédex entry and artwork come from the database.
+   `llama3.2:1b` on Ollama writes only the headline, intro, three fun facts and a battle tip, using structured output
+   (a JSON schema). The fun facts are rewordings of three sentences built from the data, and any fun fact, tip or
+   intro that cites a number not in the data falls back to the data sentence, is dropped, or is regenerated.
+2. It emails every confirmed subscriber who has no `newsletter_deliveries` row for the issue, about one per second,
+   with RFC 8058 one-click unsubscribe headers. A failed recipient doesn't stop the run; the job exits non-zero and a
+   re-run (or the CronJob's retry) sends only to the people still missing it.
+
+```bash
+go run ./cmd/newsletter send-weekly -dry-run -html /tmp/issue.html   # write a fresh issue and print it; no DB writes, no email
+go run ./cmd/newsletter send-weekly -to you@example.com              # this week's issue to one address, no delivery recorded
+go run ./cmd/newsletter send-weekly                                  # the real weekly send
+docker compose exec api /app/newsletter send-weekly                   # same, inside Compose; emails land in Mailpit
+```
+
+`-dry-run` needs no SMTP settings. Pull the model first with `ollama pull llama3.2:1b`.
 
 ---
 

@@ -9,6 +9,8 @@ import (
 	"time"
 )
 
+// --- Config: errors, key prefix, TTLs and pagination defaults ---
+
 // ErrMiss is returned by Get when no value is stored under the key.
 var ErrMiss = errors.New("cache: miss")
 
@@ -29,6 +31,8 @@ const (
 	defaultTypesPageSize = 100
 )
 
+// --- Transport: the cache contract ---
+
 // Cache is the minimal cache API used by the API server and refresh-db.
 type Cache interface {
 	// Get returns the value stored under key, or ErrMiss if there is none.
@@ -40,6 +44,8 @@ type Cache interface {
 	// DeletePrefix removes every key that starts with prefix.
 	DeletePrefix(ctx context.Context, prefix string) error
 }
+
+// --- Helpers: cache keys ---
 
 // SpeciesKey is the key of GET /api/v1/pokemon/:id.
 func SpeciesKey(id string) string { return Prefix + "species:" + id }

@@ -21,6 +21,7 @@ import (
 )
 
 func main() {
+	// --- Setup: logging and telemetry ---
 	telemetry.SetupLogging(os.Stdout)
 	shutdownTelemetry, err := telemetry.Setup(context.Background(), os.Getenv)
 	if err != nil {
@@ -31,6 +32,8 @@ func main() {
 		defer cancel()
 		telemetry.Shutdown(flushCtx, shutdownTelemetry)
 	}()
+
+	// --- Wiring: config, database, Redis stream, asset store, cache and consumer ---
 	config, err := configFromEnv()
 	if err != nil {
 		log.Fatal(err)
@@ -76,6 +79,7 @@ func main() {
 		},
 	}
 
+	// --- Setup: signals and the metrics server, then consume until stopped ---
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	metricsServer := &http.Server{
@@ -106,6 +110,8 @@ func main() {
 		log.Printf("worker metrics server shutdown: %v", err)
 	}
 }
+
+// --- Config: worker settings from WORKER_* env ---
 
 type workerConfig struct {
 	worker.Config

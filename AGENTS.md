@@ -30,7 +30,10 @@ root-level build tool; commands are run from `api/`, `frontend/`, or the reposit
   - **Newsletter**: Double opt-in sign-up for a weekly "Pokémon of the Week" email (`api/newsletter`,
     `POST /api/v1/newsletter/{subscribe,confirm,unsubscribe}`). Email goes over SMTP via `github.com/wneessen/go-mail`
     (`api/mail`): the Google Workspace SMTP relay in production, Mailpit (`:8025`) in Docker Compose. Unset
-    `SMTP_HOST` disables it (endpoints return `503`). Tests use `mail.MemorySender`.
+    `SMTP_HOST` disables it (endpoints return `503`). Tests use `mail.MemorySender`. A weekly CronJob runs
+    `cmd/newsletter send-weekly`, which picks a random species, has `llama3.2:1b` on Ollama (`api/llm`, structured
+    JSON output, no SDK) write prose around facts read from the database, and records each delivery so re-runs are
+    safe. Tests fake the model with a `newsletter.Writer`.
 - **Frontend (`/frontend`)**:
   - **Runtime & Build**: Node.js 18+ (tested with Node 23 & npm 10), Vite 5, TypeScript 5.5, Tailwind CSS 3.4.
   - **State & Data Fetching**: `@tanstack/react-query` v5, `axios-hooks`.
@@ -57,6 +60,8 @@ go run ./cmd/worker                    # Consume tasks; metrics and health on :8
 go run ./cmd/queue-admin info          # Inspect stream, consumers, pending entries and DLQ
 go run ./cmd/queue-admin drain-dlq -dry-run # Summarize the DLQ; without -dry-run, delete those entries
 go run ./cmd/queue-admin prune-consumers -dry-run # Consumers idle 1h+ with nothing pending; without -dry-run, delete them
+go run ./cmd/newsletter send-weekly -dry-run    # Write and print a fresh Pokémon of the Week issue (needs OLLAMA_URL); sends nothing
+go run ./cmd/newsletter send-weekly -to a@b.com # Send this week's issue to one address
 swag init --parseDependency --parseInternal  # Regenerate Swagger API docs (in docs/)
 ```
 
@@ -144,6 +149,10 @@ are retried by the worker. The worker flushes `poke:*` response cache keys when 
 - Use integer range loops: `for i := range n`.
 - Handle context cancellation with `context.WithCancelCause` and `context.WithTimeoutCause`.
 - Document endpoints with Swaggo annotations on handlers and run `swag init` when modifying routes or response types.
+- Mark sections of a file that mixes kinds of code with one-line banners, `// --- Label: what's here ---`. Labels:
+  `Setup` (process lifecycle), `Config` (flags, env, constants), `Wiring` (building dependencies), `Observability`,
+  `Transport` (wire types and I/O), `Output` (rendering), `Logic` (domain decisions) and `Helpers`. Leave a blank line
+  after a top-level banner so godoc doesn't fold it into the next doc comment.
 
 ---
 

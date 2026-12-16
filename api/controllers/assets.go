@@ -16,6 +16,8 @@ import (
 // AssetCacheControl is the Cache-Control header sent with every served asset.
 const AssetCacheControl = "public, max-age=604800"
 
+// --- Wiring: handler and its object store ---
+
 // AssetHandler streams static assets (sprites, artwork, cries) from object storage.
 type AssetHandler struct {
 	store storage.ObjectStore
@@ -26,6 +28,8 @@ type AssetHandler struct {
 func NewAssetHandler(store storage.ObjectStore) *AssetHandler {
 	return &AssetHandler{store: store}
 }
+
+// --- Logic: serve an asset ---
 
 // GetAsset streams a stored asset.
 //

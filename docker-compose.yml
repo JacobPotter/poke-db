@@ -78,6 +78,11 @@ services:
       SMTP_TLS_MODE: none
       MAIL_FROM: PokeDB <newsletter@pokedb.local>
       NEWSLETTER_BASE_URL: http://localhost:3000
+      # For `docker compose exec api /app/newsletter send-weekly`: Ollama on the host.
+      OLLAMA_URL: http://host.docker.internal:11434
+      OLLAMA_MODEL: llama3.2:1b
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     ports:
       - "8080:8080"
     depends_on:
