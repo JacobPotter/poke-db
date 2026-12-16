@@ -147,6 +147,8 @@ func (s *Service) absoluteURL(ref string) string {
 	return s.baseURL.ResolveReference(u).String()
 }
 
+// pokemonPageURL links to the species' stats page on the public site, the
+// target of the email's "See <name> on PokeDB" button.
 func (s *Service) pokemonPageURL(species models.PokemonSpecies) string {
 	u := *s.baseURL
 	u.Path += "/pokemon/stats"
@@ -184,6 +186,8 @@ func titleWords(slug string) string {
 	return strings.Join(parts, " ")
 }
 
+// capitalize upper-cases the first letter of a lower-case ASCII PokeAPI slug
+// part. The standard library's strings.Title is deprecated.
 func capitalize(s string) string {
 	if s == "" {
 		return s

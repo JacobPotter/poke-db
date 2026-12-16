@@ -207,6 +207,8 @@ func (s *Service) SendTest(ctx context.Context, issue *models.NewsletterIssue, t
 
 // --- Helpers: cancellable wait ---
 
+// sleep waits for d, or returns early with ctx's cause when ctx is cancelled.
+// The standard library has no cancellable sleep; time.Sleep ignores ctx.
 func sleep(ctx context.Context, d time.Duration) error {
 	if d <= 0 {
 		return ctx.Err()
