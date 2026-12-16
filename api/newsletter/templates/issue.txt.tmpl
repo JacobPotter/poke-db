@@ -1,0 +1,40 @@
+{{- /* Plain-text part of the weekly Pokémon of the Week issue. Data: issueView. */ -}}
+POKÉMON OF THE WEEK · Week of {{.Week}}
+
+{{.Writeup.Headline}}
+
+{{.Facts.Name}} · {{.Facts.Genus}}{{with .Rarity}} · {{.}}{{end}}
+
+{{.Writeup.Intro}}
+
+FACT FILE
+Type:       {{.TypeList}}
+Height:     {{.Height}}
+Weight:     {{.Weight}}
+Abilities:  {{.AbilityList}}
+{{- with .Facts.Habitat}}
+Habitat:    {{.}}{{end}}
+{{- with .Facts.Generation}}
+Introduced: {{.}}{{end}}
+
+BASE STATS
+{{range .Stats}}{{printf "%-9s %3d" .Label .Value}}
+{{end}}{{printf "%-9s %3d" "Total" .Facts.StatTotal}}
+
+FUN FACTS
+{{range .Writeup.FunFacts}}- {{.}}
+{{end}}
+{{- with .Writeup.BattleTip}}
+BATTLE TIP
+{{.}}
+{{end}}
+{{- with .PokedexEntry}}
+FROM THE POKÉDEX
+"{{.}}"
+{{end}}
+See {{.Facts.Name}} on PokeDB: {{.Facts.PageURL}}
+
+--
+Fun facts and tips are written by an AI model from PokeDB's data; the fact file and stats come straight from the data.
+You're getting this because you subscribed to PokeDB's Pokémon of the Week.
+Unsubscribe: {{.UnsubscribeURL}}
