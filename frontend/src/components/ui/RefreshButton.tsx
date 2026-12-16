@@ -31,7 +31,7 @@ export const RefreshButton: React.FC<RefreshButtonProps> = ({
             aria-label={ariaLabel}
             title={title}
             disabled={disabled}
-            className={`group relative inline-flex items-center justify-center h-6 w-6 sm:h-7 sm:w-7 rounded-full p-0.5 sm:p-1 cursor-pointer transition-colors duration-300 focus:outline-none focus:ring-2 focus:ring-amber-400 focus:ring-offset-1 shadow-inner select-none disabled:opacity-50 disabled:cursor-not-allowed ${
+            className={`group relative inline-flex items-center justify-center h-6 w-6 sm:h-7 sm:w-7 rounded-full p-0.5 sm:p-1 cursor-pointer transition-colors duration-300 focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 focus-visible:ring-offset-1 shadow-inner select-none disabled:opacity-50 disabled:cursor-not-allowed ${
                 dark
                     ? "bg-slate-950/90 border border-slate-700/80 hover:border-slate-500"
                     : "bg-red-950/90 border border-red-900/80 hover:border-red-700"

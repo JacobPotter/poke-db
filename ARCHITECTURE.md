@@ -52,6 +52,14 @@ graph TD
         Routes -->|newsletter confirmation email| SMTP["SMTP: Google Workspace relay (Mailpit locally)"]
     end
 
+    subgraph Newsletter ["Weekly Newsletter"]
+        NewsletterCron["newsletter CronJob (send-weekly)"]
+        Model["Claude API claude-haiku-5-5 (production; LLM_PROVIDER also takes ollama or gemini)"]
+        NewsletterCron -->|pick species, read facts, save issue & deliveries| Postgres
+        NewsletterCron -->|JSON-schema prose| Model
+        NewsletterCron -->|one email per subscriber| SMTP
+    end
+
     subgraph Clients ["Client Layer"]
         BrowserDev["Browser (Local Dev :5173)"]
         ViteDev["Vite Dev Server (Proxy /api -> :8080)"]
@@ -240,6 +248,11 @@ mailed at most once per 10 minutes, and sign-ups are rate limited per client IP 
 The SPA's `/newsletter` page posts the token to `/newsletter/confirm` (links work for 48 hours), so link scanners that
 fetch URLs in emails can't confirm or unsubscribe anyone. Every subscriber also has a stable unsubscribe token used by
 the site's unsubscribe link and the RFC 8058 `List-Unsubscribe` one-click header.
+
+The weekly `newsletter send-weekly` CronJob saves one `NewsletterIssue` per week (unique `week_start`) before sending,
+with the facts and the model's write-up as JSON, so a retry reuses the same Pokémon and text. Each email is rendered
+from it with the subscriber's own unsubscribe link, and a `NewsletterDelivery` row (primary key issue + subscriber)
+is written once the mail server accepts it, so re-runs send only to subscribers still missing the issue.
 
 ---
 

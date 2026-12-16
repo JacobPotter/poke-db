@@ -9,6 +9,7 @@ import {PokemonPage} from "./components/pages/PokemonPage.tsx";
 import {EvolutionsPage} from "./components/pages/EvolutionsPage.tsx";
 import {TypesPage} from "./components/pages/TypesPage.tsx";
 import {MovesPage} from "./components/pages/MovesPage.tsx";
+import {NewsletterPage} from "./components/pages/NewsletterPage.tsx";
 import {PokemonDetails} from "./components/pokemon/PokemonDetails.tsx";
 import {EvolutionChainSummary} from "./components/pokemon/EvolutionChainSummary.tsx";
 import {QueryClientProvider} from "@tanstack/react-query";
@@ -69,6 +70,10 @@ export const router = createBrowserRouter([
             {
                 path: 'moves',
                 element: <MovesPage/>
+            },
+            {
+                path: 'newsletter',
+                element: <NewsletterPage/>
             },
             {
                 path: '*',

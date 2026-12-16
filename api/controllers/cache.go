@@ -13,6 +13,8 @@ import (
 	"golang.org/x/sync/singleflight"
 )
 
+// --- Config: cache header, write timeout and load coalescing ---
+
 // CacheHeader reports whether a response was served from the cache.
 const (
 	CacheHeader = "X-Cache"
@@ -34,6 +36,8 @@ type loadResult struct {
 	// encoded is the JSON body when status is 200 OK and encoding succeeded.
 	encoded []byte
 }
+
+// --- Logic: cache-aside reads ---
 
 // serveCached implements cache-aside for a read endpoint. On a hit it writes
 // the stored JSON without touching the database. On a miss (or any cache

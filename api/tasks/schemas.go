@@ -12,6 +12,8 @@ import (
 	"github.com/google/uuid"
 )
 
+// --- Config: stream names and task types ---
+
 // StreamName is the Redis Stream that carries ingestion tasks.
 const StreamName = "stream:poke:tasks"
 
@@ -34,6 +36,8 @@ const (
 	TypeDownloadAsset  Type = "download_asset"
 	TypeGenerateVector Type = "generate_vector"
 )
+
+// --- Logic: task payloads and their validation ---
 
 // Payload is implemented by every task body.
 type Payload interface {
@@ -183,6 +187,8 @@ func (t GenerateVectorTask) Validate() error {
 	}
 	return nil
 }
+
+// --- Transport: the message envelope and its stream encoding ---
 
 // Message is the envelope stored on the stream. Payload holds the JSON of one
 // of the *Task types above. Traceparent is the W3C trace context of the

@@ -13,6 +13,7 @@ import (
 )
 
 func NewServer(orchestrator *Orchestrator, stream *queue.Stream, bearerToken string) *gin.Engine {
+	// --- Observability: request logs, recovery, health and metrics ---
 	router := gin.New()
 	router.Use(gin.Logger(), gin.Recovery())
 	var metrics http.Handler
@@ -35,7 +36,10 @@ func NewServer(orchestrator *Orchestrator, stream *queue.Stream, bearerToken str
 		}
 		metrics.ServeHTTP(c.Writer, c.Request)
 	})
+
+	// --- Logic: authenticated sync trigger ---
 	router.POST("/api/v1/admin/sync", func(c *gin.Context) {
+		// --- Transport: check the bearer token and decode one filter ---
 		if bearerToken != "" {
 			provided := c.GetHeader("Authorization")
 			if len(provided) < len("Bearer ") || provided[:len("Bearer ")] != "Bearer " ||
@@ -56,6 +60,8 @@ func NewServer(orchestrator *Orchestrator, stream *queue.Stream, bearerToken str
 			c.JSON(http.StatusBadRequest, gin.H{"error": "request body must contain one JSON object"})
 			return
 		}
+
+		// --- Logic: validate and dispatch ---
 		if err := filter.Validate(); err != nil {
 			c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 			return

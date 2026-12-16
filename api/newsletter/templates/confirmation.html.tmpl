@@ -1,0 +1,14 @@
+{{- /* Double opt-in confirmation email. Data: confirmationData. */ -}}
+{{define "title"}}Confirm your subscription{{end}}
+{{define "width"}}520{{end}}
+{{define "card" -}}
+<tr><td style="background:#dc2626;padding:20px 24px;color:#ffffff;font-size:20px;font-weight:bold;letter-spacing:0.5px;">PokeDB &middot; Pokémon of the Week</td></tr>
+<tr><td style="padding:24px;font-size:16px;line-height:1.5;">
+<p style="margin:0 0 12px;">Hi Trainer!</p>
+<p style="margin:0 0 20px;">Someone (hopefully you) asked to get PokeDB's Pokémon of the Week by email. Each week we pick a random Pokémon and send you a fact sheet about it.</p>
+<p style="margin:0 0 20px;text-align:center;"><a href="{{.ConfirmURL}}" style="display:inline-block;background:#fbbf24;color:#0f172a;text-decoration:none;font-weight:bold;padding:12px 24px;border-radius:12px;">Confirm subscription</a></p>
+<p style="margin:0 0 12px;font-size:13px;color:#475569;">Or paste this link into your browser:<br><a href="{{.ConfirmURL}}" style="color:#0369a1;word-break:break-all;">{{.ConfirmURL}}</a></p>
+<p style="margin:0;font-size:13px;color:#475569;">This link works for {{.TTLHours}} hours. If you didn't sign up, ignore this email and you won't hear from us again.</p>
+</td></tr>
+<tr><td style="padding:16px 24px;background:#f8fafc;font-size:12px;color:#64748b;"><a href="{{.HomeURL}}" style="color:#64748b;">PokeDB</a></td></tr>
+{{end}}

@@ -9,6 +9,8 @@ import (
 	"net/http"
 )
 
+// --- Wiring: handler, database and cache ---
+
 // EvolutionHandler serves evolution chains and chain links.
 type EvolutionHandler struct {
 	db    *gorm.DB
@@ -20,6 +22,8 @@ type EvolutionHandler struct {
 func NewEvolutionHandler(db *gorm.DB, c cache.Cache) *EvolutionHandler {
 	return &EvolutionHandler{db: db, cache: c}
 }
+
+// --- Logic: HTTP handlers and their queries ---
 
 // GetEvolutionChain returns an evolution chain with its full tree of links.
 // Responses are cached under poke:evolution:{id} for 24h.

@@ -10,6 +10,8 @@ import (
 	"github.com/JacobPotter/poke-db/api/storage"
 )
 
+// --- Config: asset sources and job shapes ---
+
 // officialArtworkURL is the upstream official artwork for a Pokémon. pokeapi-go
 // does not expose sprites.other, but the URL is deterministic by ID.
 func officialArtworkURL(id uint) string {
@@ -52,6 +54,8 @@ var assetSources = []assetSource{
 	{model: &models.MoveType{}, column: "img_url", key: storage.TypeIconKey},
 	{model: &models.Item{}, column: "sprite_url", key: storage.ItemSpriteKey},
 }
+
+// --- Logic: collect and mirror assets ---
 
 func (r RefreshDB) collectAssetJobs() ([]assetJob, error) {
 	var jobs []assetJob

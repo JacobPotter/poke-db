@@ -9,6 +9,8 @@ import (
 	"github.com/redis/go-redis/v9"
 )
 
+// --- Config: minimum idle time and the queue methods used ---
+
 // minPruneIdle is the smallest -idle accepted. Live workers block on reads
 // for about 2s at a time, so they are never idle for anywhere near this long.
 const minPruneIdle = time.Minute
@@ -19,6 +21,8 @@ type consumerGroup interface {
 	Consumers(ctx context.Context) ([]redis.XInfoConsumer, error)
 	DeleteConsumer(ctx context.Context, consumer string) (int64, error)
 }
+
+// --- Logic: delete idle consumers with nothing pending ---
 
 // pruneConsumers deletes consumers that have nothing pending and have been
 // idle for at least idle, printing one line per consumer and a summary.

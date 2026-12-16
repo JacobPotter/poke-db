@@ -13,6 +13,8 @@ import (
 	"gorm.io/gorm"
 )
 
+// --- Wiring: refresh dependencies, limits and errors ---
+
 type RefreshDB struct {
 	DB *gorm.DB
 	// API provides the PokeAPI data source. Inject a mock for unit tests.
@@ -37,6 +39,8 @@ type DamageLink struct {
 	Name string `json:"name"`
 	URL  string `json:"url"`
 }
+
+// --- Logic: flush cached responses ---
 
 // FlushCache deletes every cached API response (keys under cache.Prefix).
 // It does nothing when Cache is nil.

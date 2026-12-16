@@ -10,6 +10,8 @@ import (
 
 // @BasePath /api/v1
 
+// --- Wiring: handler and database ---
+
 // HealthHandler represents a handler for health-related operations.
 type HealthHandler struct {
 	db *gorm.DB
@@ -21,6 +23,8 @@ func NewHealthHandler(db *gorm.DB) *HealthHandler {
 		db: db,
 	}
 }
+
+// --- Logic: health check ---
 
 // Healthz checks the health of the API service.
 //

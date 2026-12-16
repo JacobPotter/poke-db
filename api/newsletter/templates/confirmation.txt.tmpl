@@ -1,0 +1,14 @@
+{{- /* Plain-text part of the double opt-in confirmation email. Data: confirmationData. */ -}}
+Hi Trainer!
+
+Someone (hopefully you) asked to get PokeDB's Pokémon of the Week by email.
+Each week we pick a random Pokémon and send you a fact sheet about it.
+
+Confirm your subscription here:
+{{.ConfirmURL}}
+
+This link works for {{.TTLHours}} hours. If you didn't sign up, ignore this
+email and you won't hear from us again.
+
+-- PokeDB
+{{.HomeURL}}

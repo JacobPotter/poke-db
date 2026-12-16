@@ -10,11 +10,15 @@ import (
 	"time"
 )
 
+// --- Config: errors ---
+
 // ErrUnavailable is returned by LazyStore while the bucket check has not yet
 // succeeded. Callers should treat it as transient.
 var ErrUnavailable = errors.New("storage: asset storage unavailable")
 
 var errCheckInProgress = errors.New("bucket check in progress")
+
+// --- Wiring: wrapper and constructor ---
 
 // LazyStore wraps an ObjectStore whose bucket may not be reachable yet. It
 // calls EnsureBucket before the first operation and, after a failure, retries
@@ -48,6 +52,8 @@ func NewLazyStore(store ObjectStore) *LazyStore {
 
 // Ready reports whether the bucket check has succeeded.
 func (l *LazyStore) Ready() bool { return l.ready.Load() }
+
+// --- Logic: retry the bucket check ---
 
 // EnsureBucket checks the bucket now, unless a check already succeeded, another
 // check is running, or the last failed check is more recent than RetryInterval.
@@ -99,6 +105,8 @@ func (l *LazyStore) unavailable(fallback error) error {
 	}
 	return fmt.Errorf("%w: %w", ErrUnavailable, lastErr)
 }
+
+// --- Transport: guarded store calls ---
 
 func (l *LazyStore) Exists(ctx context.Context, key string) (bool, error) {
 	if err := l.EnsureBucket(ctx); err != nil {

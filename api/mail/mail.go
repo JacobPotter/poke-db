@@ -20,6 +20,8 @@ import (
 	gomail "github.com/wneessen/go-mail"
 )
 
+// --- Transport: message and sender contract ---
+
 // Message is one email to one recipient. Text is required; HTML, when set,
 // is sent as the alternative part.
 type Message struct {
@@ -38,6 +40,8 @@ type Sender interface {
 	// Send returns nil only once the mail server has accepted the message.
 	Send(ctx context.Context, msg Message) error
 }
+
+// --- Transport: SMTP delivery ---
 
 // SMTPSender sends each message on its own SMTP connection. It is safe for
 // concurrent use.
@@ -152,6 +156,8 @@ func (s *SMTPSender) message(msg Message) (*gomail.Msg, error) {
 	return m, nil
 }
 
+// --- Helpers: header safety and error descriptions ---
+
 // singleLine drops control characters so a value can't start a new header.
 func singleLine(s string) string {
 	return strings.TrimSpace(strings.Map(func(r rune) rune {
@@ -201,6 +207,8 @@ func (c *deadlineConn) SetDeadline(t time.Time) error {
 	}
 	return c.Conn.SetDeadline(t)
 }
+
+// --- Wiring: in-memory sender for tests and dry runs ---
 
 // MemorySender records messages instead of sending them. It is for tests.
 type MemorySender struct {

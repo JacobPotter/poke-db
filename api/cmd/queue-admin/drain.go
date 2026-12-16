@@ -11,6 +11,8 @@ import (
 	"github.com/JacobPotter/poke-db/api/queue"
 )
 
+// --- Config: page size and the queue methods used ---
+
 // drainPageSize is how many dead-letter entries are read and deleted at a time.
 const drainPageSize = 500
 
@@ -27,6 +29,8 @@ type drainGroup struct {
 	count            int
 	first, last      string
 }
+
+// --- Logic: summarize and delete dead letters ---
 
 // drainDLQ prints a summary of the dead-letter entries grouped by task type and
 // reason, then deletes them unless dryRun is set. It stops at the newest

@@ -16,6 +16,8 @@ api/
 │   │   └── main.go
 │   ├── dispatcher/        # Build and publish batched sync jobs
 │   │   └── main.go
+│   ├── newsletter/        # Weekly Pokémon of the Week job (send-weekly), run by a CronJob
+│   │   └── main.go
 │   └── worker/            # Bounded Redis Stream consumer pool
 │       └── main.go
 ├── controllers/           # HTTP handlers & Testify integration test suites
@@ -33,6 +35,7 @@ api/
 │   ├── docs.go
 │   ├── swagger.json
 │   └── swagger.yaml
+├── llm/                   # Structured-JSON clients for Ollama, Anthropic (Claude) and Google (Gemini), chosen by LLM_PROVIDER
 ├── mail/                  # SMTP Sender (go-mail), env config and an in-memory sender for tests
 ├── mocks/                 # Test mock fixtures and helpers
 ├── models/                # GORM database models & connection setup
@@ -45,7 +48,8 @@ api/
 │   ├── pokemon.go
 │   ├── setup.go
 │   └── type.go
-├── newsletter/            # Double opt-in subscriptions and confirmation email
+├── newsletter/            # Subscriptions, weekly issue picking/writing/rendering and sending
+│   └── templates/         # Email templates (embedded): layout.html.tmpl shell + one .html/.txt pair per email
 ├── refresh/               # PokeAPI data ingestion logic and tests
 │   ├── asset_fetcher.go   # Downloads upstream sprites / cries
 │   ├── pokeapi_client.go  # PokeAPIClient interface + live implementation
@@ -128,7 +132,13 @@ REDIS_ADDR=localhost:6379
 | `SMTP_USERNAME`, `SMTP_PASSWORD` | Optional, but set both or neither. The Google Workspace SMTP relay can authenticate by egress IP instead | None |
 | `SMTP_TIMEOUT` | Limit for one whole delivery (Go duration, 1s–5m) | `30s` |
 | `MAIL_FROM` | Sender, e.g. `PokeDB <newsletter@example.com>`. Its domain is the HELO name, which the Workspace relay checks | Required with `SMTP_HOST` |
-| `NEWSLETTER_BASE_URL` | Public site URL that email links point to, e.g. `https://poke.example.com` | Required with `SMTP_HOST` |
+| `NEWSLETTER_BASE_URL` | Public site URL that email links and images point to, e.g. `https://poke.example.com` | Required with `SMTP_HOST` |
+| `LLM_PROVIDER` | Model provider for `cmd/newsletter`: `ollama`, `anthropic` or `gemini` (production uses `anthropic`). A model is only needed when a week's issue hasn't been written yet | `ollama` |
+| `LLM_MODEL` | Model that writes the fact sheet | `llama3.2:1b` (ollama), `claude-haiku-5-5` (anthropic), `gemini-3.5-flash-lite` (gemini) |
+| `LLM_TIMEOUT` | Limit for one model call, including loading a local model (Go duration) | `3m` |
+| `OLLAMA_URL` | Ollama server, e.g. `http://localhost:11434`. With `LLM_PROVIDER=ollama` and no URL, no model is configured | None |
+| `ANTHROPIC_API_KEY` | Claude API key; required with `LLM_PROVIDER=anthropic` | None |
+| `GEMINI_API_KEY` | Gemini API key; required with `LLM_PROVIDER=gemini` | None |
 | `TRUSTED_PROXIES` | Comma-separated IP addresses or CIDR ranges whose `X-Forwarded-For` gives the client IP (per-IP rate limits, request logs). In the cluster, the pod network `10.42.0.0/16`, where Envoy and the frontend's nginx run. An invalid entry stops the API | None: the client IP is the connection's address |
 
 `docker compose up -d s3` starts a local SeaweedFS S3 gateway on `:9000` (`minioadmin`/`minioadmin`). MinIO community
@@ -170,6 +180,33 @@ objects whose URLs were already rewritten to `/api/v1/assets/...`. The SeaweedFS
 
 `docker compose up -d redis` starts a local Redis on `:6379`. If Redis is unreachable the API serves every request from
 the database (`X-Cache: MISS`) and starts caching again once Redis is back.
+
+
+### Weekly newsletter (`cmd/newsletter`)
+
+`newsletter send-weekly` runs once a week from a Kubernetes CronJob:
+
+1. It loads this week's issue (week = Monday UTC), or picks a random species that has synced details and wasn't in the
+   last 52 issues, and saves a new one. The fact file, stats, Pokédex entry and artwork come from the database.
+   The model writes only the headline, intro, three fun facts and a battle tip, using the provider's structured
+   output (a JSON schema): `llama3.2:1b` on Ollama by default, or Claude (`claude-haiku-5-5`, effort `low`) or
+   Gemini (`gemini-3.5-flash-lite`) with `LLM_PROVIDER`. The issue records which model wrote it. The fun facts are rewordings of three sentences built from the data, and any fun fact, tip or
+   intro that cites a number not in the data falls back to the data sentence, is dropped, or is regenerated.
+2. It emails every confirmed subscriber who has no `newsletter_deliveries` row for the issue, about one per second,
+   with RFC 8058 one-click unsubscribe headers. A failed recipient doesn't stop the run; the job exits non-zero and a
+   re-run (or the CronJob's retry) sends only to the people still missing it.
+
+```bash
+go run ./cmd/newsletter send-weekly -dry-run -html /tmp/issue.html   # write a fresh issue and print it; no DB writes, no email
+go run ./cmd/newsletter send-weekly -to you@example.com              # this week's issue to one address, no delivery recorded
+go run ./cmd/newsletter send-weekly                                  # the real weekly send
+docker compose exec api /app/newsletter send-weekly                   # same, inside Compose; emails land in Mailpit
+```
+
+`-dry-run` needs no SMTP settings. For Ollama, pull the model first with `ollama pull llama3.2:1b`; for a hosted
+model, run e.g. `LLM_PROVIDER=anthropic ANTHROPIC_API_KEY=... go run ./cmd/newsletter send-weekly -dry-run`. Every
+provider retries 429s and 5xx (Claude's 529 too), honoring `Retry-After`, up to twice; a safety refusal isn't
+retried and fails the run.
 
 ---
 

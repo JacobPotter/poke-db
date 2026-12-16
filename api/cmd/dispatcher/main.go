@@ -24,6 +24,7 @@ import (
 )
 
 func main() {
+	// --- Config: flags ---
 	all := flag.Bool("all", false, "dispatch all supported data entities")
 	gen := flag.String("gen", "", "comma-separated Pokemon generation numbers 1..9")
 	ids := flag.String("ids", "", "comma-separated resource IDs")
@@ -46,6 +47,8 @@ func main() {
 	if *ifEmpty && *assetsOnly {
 		log.Fatal("--if-empty and --assets-only cannot be combined")
 	}
+
+	// --- Setup: logging and telemetry ---
 	telemetry.SetupLogging(os.Stdout)
 	shutdownTelemetry, err := telemetry.Setup(context.Background(), os.Getenv)
 	if err != nil {
@@ -58,6 +61,7 @@ func main() {
 		telemetry.Shutdown(flushCtx, shutdownTelemetry)
 	}()
 
+	// --- Wiring: Redis stream, orchestrator and signals ---
 	stream, err := queue.NewStreamFromEnv()
 	if err != nil {
 		log.Fatal(err)
@@ -70,6 +74,7 @@ func main() {
 	ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer cancel()
 
+	// --- Observability: one trace per CLI run ---
 	if !*serve {
 		// One root span per CLI run; every task it publishes carries this
 		// trace to the worker.
@@ -77,6 +82,8 @@ func main() {
 		ctx, span = otel.Tracer("github.com/JacobPotter/poke-db/api/cmd/dispatcher").Start(ctx, "dispatch")
 		defer span.End()
 	}
+
+	// --- Setup: --serve runs the admin HTTP server instead ---
 	if *serve {
 		server := &http.Server{Addr: *addr, Handler: dispatcher.NewServer(orchestrator, stream, os.Getenv("DISPATCHER_BEARER_TOKEN")), ReadHeaderTimeout: 5 * time.Second}
 		ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
@@ -92,6 +99,8 @@ func main() {
 		}
 		return
 	}
+
+	// --- Logic: choose what to dispatch, then publish it ---
 	if *assetsOnly {
 		models.ConnectDatabase()
 		summary, err := orchestrator.DispatchAssets(ctx, refresh.RefreshDB{DB: models.DB})
@@ -171,9 +180,13 @@ func main() {
 	printSummary(summary)
 }
 
+// --- Output: run summary ---
+
 func printSummary(summary dispatcher.Summary) {
 	fmt.Printf("job=%s tasks=%d chunks=%d by_entity=%v\n", summary.JobID, summary.Total, summary.ChunkCount, summary.ByEntity)
 }
+
+// --- Config: parse filter flags ---
 
 func parseInts(raw string) ([]int, error) {
 	parts := strings.Split(raw, ",")

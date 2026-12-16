@@ -12,6 +12,8 @@ import (
 	"github.com/minio/minio-go/v7/pkg/credentials"
 )
 
+// --- Config: defaults, store, settings and env ---
+
 const (
 	defaultEndpoint = "minio.minio.svc.cluster.local:9000"
 	defaultBucket   = "poke-assets"
@@ -67,6 +69,8 @@ func ConfigFromEnv() Config {
 	return cfg
 }
 
+// --- Wiring: client construction and key prefix ---
+
 // NewMinioStore creates a MinioStore. It does not contact the server.
 func NewMinioStore(cfg Config) (*MinioStore, error) {
 	client, err := minio.New(cfg.Endpoint, &minio.Options{
@@ -95,6 +99,8 @@ func (s *MinioStore) object(key string) string { return s.prefix + key }
 func NewMinioStoreFromEnv() (*MinioStore, error) {
 	return NewMinioStore(ConfigFromEnv())
 }
+
+// --- Transport: bucket and object calls ---
 
 func (s *MinioStore) EnsureBucket(ctx context.Context) error {
 	exists, err := s.client.BucketExists(ctx, s.bucket)

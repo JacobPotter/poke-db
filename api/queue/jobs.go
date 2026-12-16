@@ -9,6 +9,8 @@ import (
 	"github.com/redis/go-redis/v9"
 )
 
+// --- Config: job TTL, status shape and key ---
+
 const JobTTL = 7 * 24 * time.Hour
 
 // JobStatus tracks all tasks dispatched for one logical ingestion job.
@@ -21,6 +23,8 @@ type JobStatus struct {
 }
 
 func jobKey(jobID string) string { return "stream:poke:job:" + jobID }
+
+// --- Transport: atomic job counters in Redis ---
 
 var completeScript = redis.NewScript(`
 local acked = redis.call('XACK', KEYS[1], ARGV[1], ARGV[2])

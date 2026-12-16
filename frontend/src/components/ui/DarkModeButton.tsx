@@ -18,7 +18,7 @@ export function DarkModeButton({className = ""}: DarkModeButtonProps) {
             aria-checked={dark}
             aria-label={dark ? "Switch to light mode" : "Switch to dark mode"}
             title={dark ? "Switch to light mode" : "Switch to dark mode"}
-            className={`group relative inline-flex items-center h-6 w-11 sm:h-7 sm:w-14 rounded-full p-0.5 sm:p-1 cursor-pointer transition-colors duration-300 focus:outline-none focus:ring-2 focus:ring-amber-400 focus:ring-offset-1 shadow-inner select-none ${
+            className={`group relative inline-flex items-center h-6 w-11 sm:h-7 sm:w-14 rounded-full p-0.5 sm:p-1 cursor-pointer transition-colors duration-300 focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 focus-visible:ring-offset-1 shadow-inner select-none ${
                 dark
                     ? "bg-slate-950/90 border border-slate-700/80"
                     : "bg-red-950/90 border border-red-900/80"

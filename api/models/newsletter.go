@@ -45,3 +45,27 @@ type NewsletterTokenRequest struct {
 type MessageResponse struct {
 	Message string `json:"message"`
 }
+
+// NewsletterIssue is one week's Pokémon of the Week. It is saved before any
+// email goes out, so a re-run for the same week resends the same issue.
+type NewsletterIssue struct {
+	ID uint `gorm:"primaryKey"`
+	// WeekStart is the Monday (UTC) that starts the issue's week.
+	WeekStart        time.Time `gorm:"type:date;uniqueIndex;not null"`
+	PokemonSpeciesID uint      `gorm:"index;not null"`
+	Subject          string    `gorm:"not null"`
+	// Model is the provider and model that wrote the prose, e.g.
+	// "anthropic/claude-haiku-5-5".
+	Model string
+	// Content is the facts and the model's write-up as JSON; each email is
+	// rendered from it with the subscriber's own unsubscribe link.
+	Content   []byte `gorm:"type:jsonb;not null"`
+	CreatedAt time.Time
+}
+
+// NewsletterDelivery records that an issue reached a subscriber's mail server.
+type NewsletterDelivery struct {
+	IssueID      uint `gorm:"primaryKey;autoIncrement:false"`
+	SubscriberID uint `gorm:"primaryKey;autoIncrement:false;index"`
+	SentAt       time.Time
+}

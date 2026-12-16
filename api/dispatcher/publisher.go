@@ -13,6 +13,8 @@ import (
 	"github.com/google/uuid"
 )
 
+// --- Wiring: publisher, summary and orchestrator ---
+
 type MessagePublisher interface {
 	PublishBatch(context.Context, []tasks.Message) ([]string, error)
 }
@@ -34,6 +36,8 @@ type Orchestrator struct {
 func NewOrchestrator(api refresh.PokeAPIClient, publisher MessagePublisher) *Orchestrator {
 	return &Orchestrator{API: api, Publisher: publisher, ChunkSize: queue.PublishBatchSize}
 }
+
+// --- Logic: build sync tasks and publish them ---
 
 func (o *Orchestrator) Run(ctx context.Context, filter Filter) (Summary, error) {
 	return o.run(ctx, filter, uuid.NewString())
@@ -111,6 +115,8 @@ func (o *Orchestrator) run(ctx context.Context, filter Filter, jobID string) (Su
 			summary.ByEntity[entityForType(message.Type)]++
 		}
 	}
+
+	// --- Transport: publish in batches ---
 	chunks := ChunkMessages(messages, chunkSize)
 	for _, chunk := range chunks {
 		ids, err := o.Publisher.PublishBatch(ctx, chunk)
@@ -143,6 +149,8 @@ func (o *Orchestrator) applyFilter(filter Filter, entity Entity, results []struc
 	}
 	return filter.Apply(entity, normalized)
 }
+
+// --- Helpers: endpoints, IDs and entity mapping ---
 
 func entityEndpoint(entity Entity) string {
 	endpoint, _ := resourceEndpoint(entity)
@@ -247,6 +255,8 @@ func entityForType(taskType tasks.Type) Entity {
 		return Entity("")
 	}
 }
+
+// --- Logic: dispatch in dependency phases and wait for each ---
 
 var _ MessagePublisher = (*queue.Stream)(nil)
 
@@ -366,6 +376,8 @@ func mergeSummary(summary *Summary, phase Summary) {
 		summary.ByEntity[entity] += count
 	}
 }
+
+// --- Logic: dispatch asset mirror tasks ---
 
 // DispatchAssets publishes tasks for all upstream asset URLs still in the DB.
 func (o *Orchestrator) DispatchAssets(ctx context.Context, refreshDB refresh.RefreshDB) (Summary, error) {

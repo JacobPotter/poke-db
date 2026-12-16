@@ -30,7 +30,14 @@ root-level build tool; commands are run from `api/`, `frontend/`, or the reposit
   - **Newsletter**: Double opt-in sign-up for a weekly "Pokémon of the Week" email (`api/newsletter`,
     `POST /api/v1/newsletter/{subscribe,confirm,unsubscribe}`). Email goes over SMTP via `github.com/wneessen/go-mail`
     (`api/mail`): the Google Workspace SMTP relay in production, Mailpit (`:8025`) in Docker Compose. Unset
-    `SMTP_HOST` disables it (endpoints return `503`). Tests use `mail.MemorySender`.
+    `SMTP_HOST` disables it (endpoints return `503`). Tests use `mail.MemorySender`. A weekly CronJob runs
+    `cmd/newsletter send-weekly`, which picks a random species and has a model write prose around facts read from the
+    database. `api/llm` talks to Ollama (`llama3.2:1b`, default), Claude (`claude-haiku-5-5`) or Gemini
+    (`gemini-3.5-flash-lite`), picked by `LLM_PROVIDER`, each through its structured-output feature over plain
+    net/http (no SDKs), and records each delivery so re-runs are
+    safe. Tests fake the model with a `newsletter.Writer`. Email templates live in
+    `api/newsletter/templates/` (embedded with `go:embed`): each HTML email defines `title`, `card` and optionally
+    `width`/`preheader` for the shared `layout.html.tmpl` shell, with a plain-text `.txt.tmpl` alongside.
 - **Frontend (`/frontend`)**:
   - **Runtime & Build**: Node.js 18+ (tested with Node 23 & npm 10), Vite 5, TypeScript 5.5, Tailwind CSS 3.4.
   - **State & Data Fetching**: `@tanstack/react-query` v5, `axios-hooks`.
@@ -57,6 +64,8 @@ go run ./cmd/worker                    # Consume tasks; metrics and health on :8
 go run ./cmd/queue-admin info          # Inspect stream, consumers, pending entries and DLQ
 go run ./cmd/queue-admin drain-dlq -dry-run # Summarize the DLQ; without -dry-run, delete those entries
 go run ./cmd/queue-admin prune-consumers -dry-run # Consumers idle 1h+ with nothing pending; without -dry-run, delete them
+go run ./cmd/newsletter send-weekly -dry-run    # Write and print a fresh issue (OLLAMA_URL, or LLM_PROVIDER=anthropic|gemini + API key); sends nothing
+go run ./cmd/newsletter send-weekly -to a@b.com # Send this week's issue to one address
 swag init --parseDependency --parseInternal  # Regenerate Swagger API docs (in docs/)
 ```
 
@@ -144,13 +153,18 @@ are retried by the worker. The worker flushes `poke:*` response cache keys when 
 - Use integer range loops: `for i := range n`.
 - Handle context cancellation with `context.WithCancelCause` and `context.WithTimeoutCause`.
 - Document endpoints with Swaggo annotations on handlers and run `swag init` when modifying routes or response types.
+- Mark sections of a file that mixes kinds of code with one-line banners, `// --- Label: what's here ---`. Labels:
+  `Setup` (process lifecycle), `Config` (flags, env, constants), `Wiring` (building dependencies), `Observability`,
+  `Transport` (wire types and I/O), `Output` (rendering), `Logic` (domain decisions) and `Helpers`. Leave a blank line
+  after a top-level banner so godoc doesn't fold it into the next doc comment.
 
 ---
 
 ## 4. Frontend Architecture & Conventions
 
 ### Data Flow & Server State
-- Server state is managed exclusively via **TanStack Query v5**.
+- Server state is managed exclusively via **TanStack Query v5**. Writes use `useMutation` hooks (see
+  `src/query/hooks/useNewsletter.ts`).
 - `src/query/api/` contains raw Axios request functions.
 - `src/query/hooks/` provides custom React hooks wrapping queries.
 - `src/query/keyFactories.ts` centralizes query key definitions.
@@ -161,11 +175,15 @@ are retried by the worker. The worker flushes `poke:*` response cache keys when 
 - Global UI state lives in React Contexts under `src/context/` (`DarkModeContext`, `MoveTypeContext`), never in Redux.
 - Component structure under `src/components/`:
   - `layout/` — Shell, navigation, footer.
-  - `pages/` — Top-level views (`PokemonPage`, `TypesPage`, `EvolutionsPage`).
+  - `pages/` — Top-level views (`PokemonPage`, `TypesPage`, `EvolutionsPage`, `NewsletterPage`). `NewsletterPage`
+    (`/newsletter`) signs people up and handles the `?confirm=` / `?unsubscribe=` links from emails; the envelope
+    button in the Pokédex header (`ui/NewsletterButton.tsx`) links to it.
   - `pokemon/` — Domain components for Pokémon listing, details, and evolution summaries.
   - `moveTypes/` — Type charts and effectiveness summaries.
   - `ui/` — Base UI primitives, Pokédex frame, buttons, skeletons.
-- Storybook stories are co-located in `stories/` folders adjacent to components.
+- Storybook 8 is configured in `package.json`, but no stories exist yet. Tests live in `tests/` folders next to components.
+- The Pokédex frame renders each screen twice (desktop grid and mobile clamshell, hidden by CSS). Keep side effects
+  such as mutations in the page, not in screen content, and scope test queries to one copy (e.g. `.hidden.md\:grid`).
 
 ### Frontend Coding Standards
 - Strict TypeScript: do not use `any`; use shared models from `src/models/`.
