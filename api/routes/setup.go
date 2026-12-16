@@ -16,6 +16,8 @@ import (
 	"gorm.io/gorm"
 )
 
+// --- Config: router options ---
+
 // Option configures optional features of the router.
 type Option func(*options)
 
@@ -32,6 +34,8 @@ func WithNewsletter(svc *newsletter.Service) Option {
 // serviceName names the otelgin server spans when OTEL_SERVICE_NAME is unset.
 const serviceName = "poke-db-api"
 
+// --- Wiring: build the router ---
+
 // SetupRouter initializes and configures a new gin.Engine instance with default middleware.
 // It registers various routes for handling Pokemon, Evolution, Move, and Type related operations.
 // The provided db parameter is used to create instances of the corresponding handlers.
@@ -44,6 +48,7 @@ func SetupRouter(db *gorm.DB, store storage.ObjectStore, c cache.Cache, opts ...
 		opt(&o)
 	}
 
+	// --- Observability: recovery, tracing, request logs and metrics middleware ---
 	// gin.New, not gin.Default: requests are logged by requestLogger (JSON
 	// with trace_id) instead of gin's text logger.
 	router := gin.New()
@@ -56,6 +61,7 @@ func SetupRouter(db *gorm.DB, store storage.ObjectStore, c cache.Cache, opts ...
 	router.Use(metrics.Middleware())
 	metrics.RegisterRoutes(router)
 
+	// --- Wiring: routes ---
 	healthroutes.RegisterRoutes(router, db)
 
 	v1 := router.Group("/api/v1")
@@ -69,6 +75,8 @@ func SetupRouter(db *gorm.DB, store storage.ObjectStore, c cache.Cache, opts ...
 	}
 	return router
 }
+
+// --- Observability: which requests are traced and logged ---
 
 // observed reports whether a request is traced and logged: everything except
 // health checks and metrics scrapes.

@@ -1,8 +1,11 @@
 # Test database, object storage and cache for GitHub Actions CI pipeline. Seeds from api/seed/mock-dump.sql the
 # first time the volume is created.
+#
+# Images come from mirror.gcr.io, Google's public pull-through cache of Docker Hub: same images, but no Docker Hub
+# anonymous pull limit, which made CI fail with "429 Too Many Requests" from auth.docker.io.
 services:
   postgres:
-    image: postgres:17
+    image: mirror.gcr.io/library/postgres:17
     environment:
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: postgres
@@ -20,7 +23,7 @@ services:
 
   # S3-compatible object storage. MinIO community images are no longer published, so tests use SeaweedFS.
   s3:
-    image: chrislusf/seaweedfs:4.57
+    image: mirror.gcr.io/chrislusf/seaweedfs:4.57
     command: server -s3 -dir=/data -ip.bind=0.0.0.0 -master.volumeSizeLimitMB=1024
     environment:
       AWS_ACCESS_KEY_ID: minioadmin
@@ -34,7 +37,7 @@ services:
       retries: 30
 
   redis:
-    image: redis:7-alpine
+    image: mirror.gcr.io/library/redis:7-alpine
     ports:
       - "6380:6379"
     healthcheck:

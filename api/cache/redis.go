@@ -12,6 +12,8 @@ import (
 	"github.com/redis/go-redis/v9"
 )
 
+// --- Config: defaults and env settings ---
+
 const (
 	defaultPoolSize     = 10
 	defaultMinIdleConns = 2
@@ -59,6 +61,8 @@ func ConfigFromEnv() Config {
 	}
 	return cfg
 }
+
+// --- Wiring: Redis client and pool ---
 
 // RedisCache is a Cache backed by Redis.
 type RedisCache struct {
@@ -114,6 +118,8 @@ func (r *RedisCache) Ping(ctx context.Context) error {
 
 // Close closes the connection pool.
 func (r *RedisCache) Close() error { return r.client.Close() }
+
+// --- Transport: cache reads, writes and deletes ---
 
 func (r *RedisCache) Get(ctx context.Context, key string) ([]byte, error) {
 	val, err := r.client.Get(ctx, key).Bytes()

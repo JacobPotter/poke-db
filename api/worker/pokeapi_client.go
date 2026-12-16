@@ -18,6 +18,8 @@ import (
 	"golang.org/x/time/rate"
 )
 
+// --- Config: limits and the status error ---
+
 const (
 	defaultPokeAPIURL  = "https://pokeapi.co/api/v2"
 	defaultMaxRetries  = 3
@@ -34,6 +36,8 @@ type HTTPStatusError struct {
 func (e *HTTPStatusError) Error() string {
 	return fmt.Sprintf("PokeAPI %s returned HTTP %d: %s", e.Endpoint, e.StatusCode, e.Body)
 }
+
+// --- Wiring: shared PokeAPI client ---
 
 // PokeAPIHTTPClient avoids pokeapi-go's error-response cache and shares a
 // bounded request rate across all worker goroutines.
@@ -54,6 +58,8 @@ func NewPokeAPIHTTPClient() *PokeAPIHTTPClient {
 		MaxRetries: defaultMaxRetries,
 	}
 }
+
+// --- Transport: typed PokeAPI endpoints ---
 
 func (c *PokeAPIHTTPClient) Resource(endpoint string, offset, limit int) (structs.Resource, error) {
 	query := url.Values{"offset": {strconv.Itoa(offset)}, "limit": {strconv.Itoa(limit)}}
@@ -113,6 +119,8 @@ func (c *PokeAPIHTTPClient) WithContext(ctx context.Context) *PokeAPIHTTPClient 
 	copy.Context = ctx
 	return &copy
 }
+
+// --- Transport: one request with rate limiting and retries ---
 
 func (c *PokeAPIHTTPClient) get(ctx context.Context, endpoint string, query url.Values, target any) error {
 	if c.Client == nil {

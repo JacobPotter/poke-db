@@ -14,6 +14,8 @@ import (
 	"github.com/JacobPotter/poke-db/api/tasks"
 )
 
+// --- Wiring: task routing ---
+
 type TaskHandler func(context.Context, tasks.Message) error
 
 type Router struct {
@@ -51,6 +53,8 @@ func (r *Router) Handle(ctx context.Context, message tasks.Message) error {
 	}
 	return handler(ctx, message)
 }
+
+// --- Logic: task handlers ---
 
 func (r *Router) syncPokemon(ctx context.Context, message tasks.Message) error {
 	task, err := tasks.Decode[tasks.SyncPokemonTask](message)
@@ -229,6 +233,8 @@ func (r *Router) downloadAsset(ctx context.Context, message tasks.Message) error
 	}
 	return refreshDB.MirrorAssetTask(ctx, task)
 }
+
+// --- Helpers: per-task refresh context ---
 
 func (r *Router) refreshForContext(ctx context.Context) (refresh.RefreshDB, error) {
 	if r.Refresh == nil || r.Refresh.DB == nil || r.Refresh.API == nil {

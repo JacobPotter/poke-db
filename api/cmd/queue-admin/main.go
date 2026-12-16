@@ -24,6 +24,7 @@ import (
 const usage = `usage: queue-admin <init|info|publish-sample|drain-dlq [-dry-run]|prune-consumers [-idle 1h] [-dry-run]>`
 
 func main() {
+	// --- Config: parse the command and its flags ---
 	if len(os.Args) < 2 {
 		fmt.Fprintln(os.Stderr, usage)
 		os.Exit(2)
@@ -67,6 +68,7 @@ func main() {
 		os.Exit(2)
 	}
 
+	// --- Wiring: timeout and Redis stream ---
 	ctx, cancel := context.WithTimeoutCause(context.Background(), timeout,
 		errors.New("queue-admin: timed out"))
 	defer cancel()
@@ -84,6 +86,7 @@ func main() {
 		log.Fatalf("queue-admin: %v", err)
 	}
 
+	// --- Logic: run the command ---
 	switch command {
 	case "init":
 		if err := s.EnsureGroup(ctx); err != nil {
@@ -112,6 +115,8 @@ func main() {
 		}
 	}
 }
+
+// --- Output: stream summary ---
 
 func info(ctx context.Context, s *queue.Stream) {
 	stats, err := s.Stats(ctx)

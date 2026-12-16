@@ -18,6 +18,8 @@ import (
 	"github.com/redis/go-redis/v9"
 )
 
+// --- Config: defaults and options ---
+
 const (
 	// DefaultMaxLen bounds the task stream while retaining recent history.
 	DefaultMaxLen int64 = 5000
@@ -49,6 +51,8 @@ func WithDLQName(name string) Option { return func(s *Stream) { s.dlq = name } }
 // WithMaxLen trims the stream to approximately n entries on each publish.
 // Passing 0 disables trimming.
 func WithMaxLen(n int64) Option { return func(s *Stream) { s.maxLen = n } }
+
+// --- Wiring: connect, trace and inspect the stream ---
 
 // NewStream creates a Stream connected lazily to cfg.Addr. It does not contact
 // the server; call Ping or EnsureGroup to do so.
@@ -127,6 +131,8 @@ func (s *Stream) Ping(ctx context.Context) error {
 
 // Close closes the connection pool.
 func (s *Stream) Close() error { return s.client.Close() }
+
+// --- Transport: group setup and publishing ---
 
 // EnsureGroup creates the stream (if missing) and the consumer group. The group
 // starts at the beginning of the stream, so tasks published before the group
@@ -210,6 +216,8 @@ func (s *Stream) PublishBatch(ctx context.Context, messages []tasks.Message) ([]
 	slog.Info("published ingestion task batch", "stream", s.stream, "count", len(messages))
 	return ids, nil
 }
+
+// --- Transport: read, acknowledge, reclaim and dead-letter ---
 
 // Delivery is one stream entry. Err is set when its stored message is corrupt;
 // the entry remains available for dead-lettering and acknowledgement.
@@ -320,6 +328,8 @@ func (s *Stream) DeadLetter(ctx context.Context, delivery Delivery, reason strin
 	return id, nil
 }
 
+// --- Observability: pending entries, consumers and stats ---
+
 // PendingEntries returns detailed pending records (XPENDING extended).
 func (s *Stream) PendingEntries(ctx context.Context, start, end string, count int64) ([]redis.XPendingExt, error) {
 	if start == "" {
@@ -407,6 +417,8 @@ func (s *Stream) Pending(ctx context.Context) (*redis.XPending, error) {
 	return p, nil
 }
 
+// --- Transport: dead-letter paging and deletion ---
+
 // DeadLetterEntry is one entry of the dead-letter stream, as written by DeadLetter.
 type DeadLetterEntry struct {
 	ID        string
@@ -470,6 +482,8 @@ func (s *Stream) DeleteDeadLetters(ctx context.Context, ids ...string) (int64, e
 	}
 	return n, nil
 }
+
+// --- Transport: consumer cleanup ---
 
 // ConsumerPending returns 1 if the named consumer has at least one pending
 // (delivered but unacknowledged) entry, otherwise 0.
