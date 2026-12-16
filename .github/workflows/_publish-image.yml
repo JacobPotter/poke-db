@@ -24,8 +24,17 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # Pull BuildKit and the Dockerfiles' base images through mirror.gcr.io
+      # (Google's public cache of Docker Hub). Anonymous Docker Hub pulls from
+      # GitHub-hosted runners hit "429 Too Many Requests". BuildKit falls back
+      # to docker.io for anything the mirror doesn't have.
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
+        with:
+          driver-opts: image=mirror.gcr.io/moby/buildkit:buildx-stable-1
+          buildkitd-config-inline: |
+            [registry."docker.io"]
+              mirrors = ["mirror.gcr.io"]
 
       - name: Log in to GitHub Container Registry
         uses: docker/login-action@v3
