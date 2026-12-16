@@ -13,6 +13,8 @@ import (
 	"gorm.io/gorm"
 )
 
+// --- Config: picking limits and the no-candidates error ---
+
 // recentIssues is how many past issues' Pokémon are skipped when picking.
 const recentIssues = 52
 
@@ -22,6 +24,8 @@ const maxPromptFlavorTexts = 5
 // ErrNoCandidates means no species has the details an issue needs. Run the
 // dispatcher's Pokémon sync to fill them in.
 var ErrNoCandidates = errors.New("newsletter: no Pokémon with synced details to pick from")
+
+// --- Logic: the facts an issue may state ---
 
 // Facts is everything the email states as fact. It all comes from our
 // database; the model only writes prose around it.
@@ -56,6 +60,8 @@ type Ability struct {
 	Name   string `json:"name"`
 	Hidden bool   `json:"hidden,omitempty"`
 }
+
+// --- Logic: pick a Pokémon and load its facts ---
 
 // pickSpecies returns a random species that has synced details and wasn't in
 // one of the last recentIssues issues.
@@ -126,6 +132,8 @@ func (s *Service) loadFacts(ctx context.Context, speciesID uint) (Facts, error) 
 	return facts, nil
 }
 
+// --- Helpers: URLs ---
+
 // absoluteURL resolves asset paths such as /api/v1/assets/... against the
 // public site; email clients need absolute image URLs.
 func (s *Service) absoluteURL(ref string) string {
@@ -148,6 +156,8 @@ func (s *Service) pokemonPageURL(species models.PokemonSpecies) string {
 	}.Encode()
 	return u.String()
 }
+
+// --- Helpers: dates and display formatting ---
 
 // WeekStart returns the Monday 00:00 UTC that starts t's week.
 func WeekStart(t time.Time) time.Time {

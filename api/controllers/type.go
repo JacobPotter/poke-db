@@ -11,6 +11,8 @@ import (
 
 // @BasePath /api/v1
 
+// --- Wiring: handler, database and cache ---
+
 // TypeHandler represents a handler for managing moveTypes in the application.
 type TypeHandler struct {
 	db    *gorm.DB
@@ -78,6 +80,8 @@ func NewTypeHandler(db *gorm.DB, c cache.Cache) *TypeHandler {
 //	}
 //	c.JSON(http.StatusCreated, gin.H{"data": pokeType})
 //}
+
+// --- Logic: HTTP handlers ---
 
 // GetType retrieves a type from the database based on the given GenericId.
 // It expects the GenericId to be passed as a URL parameter.

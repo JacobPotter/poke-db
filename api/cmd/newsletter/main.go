@@ -34,6 +34,8 @@ import (
 	"github.com/joho/godotenv"
 )
 
+// --- Config: command-line usage and options ---
+
 const usage = `usage: newsletter send-weekly [-week YYYY-MM-DD] [-dry-run | -to ADDRESS] [-pace 1s] [-html FILE]`
 
 type options struct {
@@ -43,6 +45,8 @@ type options struct {
 	pace     time.Duration
 	htmlPath string
 }
+
+// --- Setup: logging, .env, signals, telemetry, exit codes ---
 
 func main() {
 	telemetry.SetupLogging(os.Stdout)
@@ -72,6 +76,8 @@ func main() {
 		os.Exit(1)
 	}
 }
+
+// --- Config: parse and validate flags ---
 
 func parseArgs(args []string) (options, error) {
 	if len(args) == 0 || args[0] != "send-weekly" {
@@ -106,6 +112,7 @@ func parseArgs(args []string) (options, error) {
 }
 
 func run(ctx context.Context, opts options) error {
+	// --- Wiring: database, mail sender, service and LLM client from env ---
 	models.ConnectDatabase()
 
 	var sender mail.Sender = &mail.MemorySender{}
@@ -143,6 +150,7 @@ func run(ctx context.Context, opts options) error {
 		return preview(svc, issue, opts.htmlPath)
 	}
 
+	// --- Logic: save this week's issue, then test-send it or send it to everyone ---
 	issue, err := svc.EnsureIssue(ctx, opts.week, w)
 	if err != nil {
 		return err
@@ -169,6 +177,8 @@ func run(ctx context.Context, opts options) error {
 		"duration", time.Since(started).Round(time.Millisecond).String())
 	return err
 }
+
+// --- Output: print the preview and write the HTML file ---
 
 // preview prints an unsaved issue to stdout.
 func preview(svc *newsletter.Service, issue *models.NewsletterIssue, htmlPath string) error {

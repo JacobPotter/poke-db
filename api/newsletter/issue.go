@@ -14,6 +14,8 @@ import (
 	"gorm.io/gorm/clause"
 )
 
+// --- Config: batch size and stored issue shape ---
+
 // sendBatch is how many subscribers are loaded at a time.
 const sendBatch = 500
 
@@ -22,6 +24,8 @@ type IssueContent struct {
 	Facts   Facts   `json:"facts"`
 	Writeup Writeup `json:"writeup"`
 }
+
+// --- Logic: build and save the week's issue ---
 
 // BuildIssue picks a Pokémon and writes the issue for the week starting
 // weekStart, without saving it.
@@ -83,6 +87,8 @@ func (s *Service) issueForWeek(ctx context.Context, week time.Time) (*models.New
 	return &issue, nil
 }
 
+// --- Output: render one recipient's email ---
+
 // RenderIssue builds the email for one recipient. unsubscribeToken may be
 // empty for a test send, in which case the footer links to the sign-up page.
 func (s *Service) RenderIssue(issue *models.NewsletterIssue, to, unsubscribeToken string) (pokemail.Message, error) {
@@ -116,6 +122,8 @@ func (s *Service) RenderIssue(issue *models.NewsletterIssue, to, unsubscribeToke
 		Bulk:    true,
 	}, nil
 }
+
+// --- Logic: send to subscribers ---
 
 // SendReport counts one run of SendIssue.
 type SendReport struct {
@@ -171,6 +179,8 @@ func (s *Service) sendTo(ctx context.Context, issue *models.NewsletterIssue, sub
 	if err := s.mail.Send(ctx, msg); err != nil {
 		return err
 	}
+
+	// --- Observability: a failed delivery record is logged, not returned ---
 	// The mail server has it now; a failure to record it would only cause a
 	// duplicate on a re-run, so don't count it as a failed send.
 	delivery := models.NewsletterDelivery{IssueID: issue.ID, SubscriberID: sub.ID, SentAt: s.now().UTC()}
@@ -194,6 +204,8 @@ func (s *Service) SendTest(ctx context.Context, issue *models.NewsletterIssue, t
 	}
 	return s.mail.Send(ctx, msg)
 }
+
+// --- Helpers: cancellable wait ---
 
 func sleep(ctx context.Context, d time.Duration) error {
 	if d <= 0 {

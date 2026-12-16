@@ -45,6 +45,7 @@ import (
 // It connects to the database, sets up the router, and starts the server.
 // If an error occurs during the connection or server startup, a fatal log is generated.
 func main() {
+	// --- Setup: logging, .env, signals, telemetry ---
 	telemetry.SetupLogging(os.Stdout)
 
 	err := godotenv.Load()
@@ -59,6 +60,7 @@ func main() {
 		log.Fatalf("telemetry: %v", err)
 	}
 
+	// --- Wiring: database, asset store, cache, newsletter, router, Swagger and CORS ---
 	docs.SwaggerInfo.BasePath = "/api/v1"
 	models.ConnectDatabase()
 
@@ -70,6 +72,8 @@ func main() {
 	router.GET("/swagger/*any", ginSwagger.WrapHandler(swaggerfiles.Handler))
 
 	router.Use(cors.Default())
+
+	// --- Setup: serve on PORT until a signal, then shut down gracefully ---
 	port := os.Getenv("PORT")
 
 	if port == "" {
@@ -102,6 +106,8 @@ func main() {
 	}
 	telemetry.Shutdown(shutdownCtx, shutdownTelemetry)
 }
+
+// --- Wiring: dependencies that degrade when their backend is missing ---
 
 // connectAssetStore connects to MinIO and ensures the asset bucket exists.
 // If the client can't be built, nil is returned and asset requests return 503.

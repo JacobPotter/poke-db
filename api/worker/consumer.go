@@ -16,6 +16,8 @@ import (
 	"go.opentelemetry.io/otel/trace"
 )
 
+// --- Config: consumer settings and defaults ---
+
 type Config struct {
 	Concurrency     int
 	ReadCount       int64
@@ -40,6 +42,8 @@ func DefaultConfig() Config {
 	}
 }
 
+// --- Wiring: consumer dependencies and shutdown bound ---
+
 type Consumer struct {
 	Queue         *queue.Stream
 	Router        *Router
@@ -54,10 +58,14 @@ type Consumer struct {
 // leaveTimeout bounds the consumer-group cleanup after a graceful shutdown.
 const leaveTimeout = 5 * time.Second
 
+// --- Logic: run the consumer ---
+
 func (c *Consumer) Run(ctx context.Context) error {
 	if c.Queue == nil || c.Router == nil {
 		return errors.New("worker: queue and router are required")
 	}
+
+	// --- Config: fill in defaults ---
 	config := c.Config
 	defaults := DefaultConfig()
 	if config.Concurrency <= 0 {
@@ -88,6 +96,8 @@ func (c *Consumer) Run(ctx context.Context) error {
 	if logger == nil {
 		logger = slog.Default()
 	}
+
+	// --- Wiring: consumer group, workers and reclaim loop ---
 	if err := c.Queue.EnsureGroup(ctx); err != nil {
 		return err
 	}
@@ -118,6 +128,7 @@ func (c *Consumer) Run(ctx context.Context) error {
 		c.reclaimLoop(ctx, consumerID, config, jobs, logger)
 	}()
 
+	// --- Logic: read new tasks and hand them to workers until stopped ---
 	for ctx.Err() == nil {
 		if len(jobs) == cap(jobs) {
 			select {
@@ -147,12 +158,16 @@ func (c *Consumer) Run(ctx context.Context) error {
 			}
 		}
 	}
+
+	// --- Setup: drain workers and leave the group ---
 	reclaim.Wait()
 	close(jobs)
 	workers.Wait()
 	c.leaveGroup(ctx, consumerID, logger)
 	return nil
 }
+
+// --- Setup: leave the group on shutdown ---
 
 // leaveGroup removes this worker's consumer from the group once it has stopped,
 // so rollouts don't leave a dead consumer per pod behind. It runs after the
@@ -180,6 +195,8 @@ func (c *Consumer) leaveGroup(ctx context.Context, consumerID string, logger *sl
 	}
 	logger.Info("removed stream consumer", "consumer", consumerID)
 }
+
+// --- Logic: process, retry, dead-letter, complete and reclaim tasks ---
 
 func (c *Consumer) process(runCtx context.Context, config Config, delivery queue.Delivery, logger *slog.Logger) {
 	ctx, cancel := context.WithTimeoutCause(context.WithoutCancel(runCtx), config.DrainTimeout, errors.New("worker: task drain deadline exceeded"))
@@ -275,6 +292,8 @@ func (c *Consumer) reclaimLoop(ctx context.Context, consumerID string, config Co
 		}
 	}
 }
+
+// --- Helpers: cancellable sleep ---
 
 func sleepContext(ctx context.Context, delay time.Duration) bool {
 	timer := time.NewTimer(delay)

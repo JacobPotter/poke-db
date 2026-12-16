@@ -22,6 +22,8 @@ import (
 	"gorm.io/gorm/clause"
 )
 
+// --- Config: link lifetimes, limits and errors ---
+
 const (
 	// ConfirmTTL is how long a confirmation link works.
 	ConfirmTTL = 48 * time.Hour
@@ -40,6 +42,8 @@ var (
 	// ErrTokenExpired means the confirmation link is older than ConfirmTTL.
 	ErrTokenExpired = errors.New("newsletter: confirmation link expired")
 )
+
+// --- Wiring: the service and its dependencies ---
 
 // Service manages subscriptions. Construct it with NewService.
 type Service struct {
@@ -61,6 +65,8 @@ func NewService(db *gorm.DB, sender pokemail.Sender, baseURL string) (*Service, 
 	}
 	return &Service{db: db, mail: sender, baseURL: u, now: time.Now}, nil
 }
+
+// --- Logic: double opt-in ---
 
 // NormalizeEmail returns the lowercased address, or ErrInvalidEmail unless the
 // input is exactly one bare address (no display name or comments).
@@ -194,6 +200,8 @@ func (s *Service) Unsubscribe(ctx context.Context, token string) error {
 	return nil
 }
 
+// --- Output: links and unsubscribe headers ---
+
 // PageURL returns the newsletter page on the public site with one query value.
 func (s *Service) PageURL(key, value string) string {
 	u := *s.baseURL
@@ -213,6 +221,8 @@ func (s *Service) UnsubscribeHeaders(token string) map[string]string {
 		"List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
 	}
 }
+
+// --- Helpers: tokens ---
 
 // newToken returns 256 random bits, URL-safe.
 func newToken() (string, error) {

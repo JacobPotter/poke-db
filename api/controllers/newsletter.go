@@ -11,6 +11,8 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
+// --- Wiring: handler, service and body limit ---
+
 // maxNewsletterBody caps request bodies; they hold one address or token.
 const maxNewsletterBody = 4 << 10
 
@@ -29,6 +31,8 @@ func NewNewsletterHandler(svc *newsletter.Service) *NewsletterHandler {
 		limiter: newKeyedLimiter(12*time.Minute, 5, 2*time.Second, 30),
 	}
 }
+
+// --- Logic: sign-up, confirmation and unsubscribe ---
 
 // Subscribe starts double opt-in for an email address.
 //
@@ -163,6 +167,8 @@ func (h *NewsletterHandler) Unsubscribe(c *gin.Context) {
 		respond(c, http.StatusOK, "You're unsubscribed and won't get any more emails.")
 	}
 }
+
+// --- Transport: availability check, JSON decoding and responses ---
 
 func (h *NewsletterHandler) available(c *gin.Context) bool {
 	if h.svc == nil {

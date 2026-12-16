@@ -13,6 +13,8 @@ import (
 
 // @BasePath /api/v1
 
+// --- Wiring: handler, database and cache ---
+
 // PokemonHandler represents a handler for Pokemon-related operations.
 type PokemonHandler struct {
 	db    *gorm.DB
@@ -70,6 +72,8 @@ func NewPokemonHandler(db *gorm.DB, c cache.Cache) *PokemonHandler {
 //	h.db.Create(&pokemon)
 //	c.JSON(http.StatusCreated, pokemon)
 //}
+
+// --- Logic: HTTP handlers ---
 
 // GetPokemon retrieves the details of a Pokemon based on the given GenericId.
 // It first retrieves the Pokemon from the database using the provided GenericId.

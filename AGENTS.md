@@ -149,6 +149,10 @@ are retried by the worker. The worker flushes `poke:*` response cache keys when 
 - Use integer range loops: `for i := range n`.
 - Handle context cancellation with `context.WithCancelCause` and `context.WithTimeoutCause`.
 - Document endpoints with Swaggo annotations on handlers and run `swag init` when modifying routes or response types.
+- Mark sections of a file that mixes kinds of code with one-line banners, `// --- Label: what's here ---`. Labels:
+  `Setup` (process lifecycle), `Config` (flags, env, constants), `Wiring` (building dependencies), `Observability`,
+  `Transport` (wire types and I/O), `Output` (rendering), `Logic` (domain decisions) and `Helpers`. Leave a blank line
+  after a top-level banner so godoc doesn't fold it into the next doc comment.
 
 ---
 

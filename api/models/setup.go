@@ -13,6 +13,8 @@ import (
 	"gorm.io/plugin/opentelemetry/tracing"
 )
 
+// --- Wiring: database connection ---
+
 var DB *gorm.DB
 
 // ConnectDatabase establishes a connection to the database and performs necessary migrations.
@@ -72,6 +74,8 @@ func coreModels() []any {
 		&NewsletterDelivery{},
 	}
 }
+
+// --- Logic: migrations under an advisory lock ---
 
 // migrationLockKey identifies the Postgres advisory lock that serializes
 // schema migrations ("pokedb" in ASCII).

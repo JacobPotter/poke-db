@@ -16,6 +16,8 @@ type Writer interface {
 	ChatJSON(ctx context.Context, system, user string, schema json.RawMessage, out any) error
 }
 
+// --- Config: write-up shape, limits, schema and prompts ---
+
 // Writeup is the prose the model adds around the facts.
 type Writeup struct {
 	Headline  string   `json:"headline"`
@@ -60,6 +62,8 @@ Write JSON with:
   name and number exactly as written and adding nothing new:
 %s
 - "battle_tip": 1 or 2 sentences of advice based only on its types, base stats and abilities above.`
+
+// --- Logic: ask the model, then check its answer against the facts ---
 
 // write asks the model for a write-up and checks it, retrying when the model
 // returns something unusable.
@@ -174,6 +178,8 @@ func (w Writeup) clean(name string, seeds []string, known map[string]bool) (Writ
 	}
 	return out, nil
 }
+
+// --- Helpers: number matching and text cleanup ---
 
 var (
 	numberPattern   = regexp.MustCompile(`\d+(?:\.\d+)?`)

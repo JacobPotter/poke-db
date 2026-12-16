@@ -14,6 +14,8 @@ import (
 	"gorm.io/gorm/clause"
 )
 
+// --- Logic: per-entity sync ---
+
 // SyncPokemon fetches one species and all of its varieties, then upserts them.
 // A missing move type is a retryable dependency failure rather than a partial row.
 func (r RefreshDB) SyncPokemon(name string) error {
@@ -255,6 +257,8 @@ func (r RefreshDB) SyncMove(name string) error {
 	return nil
 }
 
+// --- Helpers: type relation IDs ---
+
 func typeRelationIDs(tx *gorm.DB, value any) ([]int64, error) {
 	raw, err := json.Marshal(value)
 	if err != nil {
@@ -288,6 +292,8 @@ func (r RefreshDB) typeID(name string) (uint, error) {
 	}
 	return uint(row.GenericId), nil
 }
+
+// --- Logic: evolution chains ---
 
 // SyncEvolutionChain fetches, validates and upserts one evolution chain.
 func (r RefreshDB) SyncEvolutionChain(id string) error {
@@ -382,6 +388,8 @@ func (r RefreshDB) buildChainLink(link *structs.ChainLink, previousID *uint) (mo
 	return model, nil
 }
 
+// --- Logic: asset mirroring ---
+
 // MirrorAssetTask mirrors one asset task into object storage and updates its DB URL.
 func (r RefreshDB) MirrorAssetTask(ctx context.Context, task tasks.DownloadAssetTask) error {
 	if r.DB == nil {
@@ -458,6 +466,8 @@ func (r RefreshDB) AssetTasks() ([]tasks.DownloadAssetTask, error) {
 	}
 	return tasksToPublish, nil
 }
+
+// --- Config: upsert on ID ---
 
 var upsertByID = clause.OnConflict{
 	Columns:   []clause.Column{{Name: "id"}},

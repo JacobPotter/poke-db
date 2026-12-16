@@ -9,6 +9,8 @@ import (
 	"time"
 )
 
+// --- Config: errors, size cap and fetcher contract ---
+
 // ErrAssetNotFound is returned by an AssetFetcher when the upstream asset does not exist.
 var ErrAssetNotFound = errors.New("refresh: upstream asset not found")
 
@@ -20,6 +22,8 @@ type AssetFetcher interface {
 	// Fetch returns the body and Content-Type of url, or ErrAssetNotFound on a 404.
 	Fetch(ctx context.Context, url string) (body []byte, contentType string, err error)
 }
+
+// --- Transport: HTTP asset downloads ---
 
 // HTTPAssetFetcher fetches assets over HTTP.
 type HTTPAssetFetcher struct {

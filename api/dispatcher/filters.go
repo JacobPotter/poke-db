@@ -10,6 +10,8 @@ import (
 	"github.com/JacobPotter/pokeapi-go/structs"
 )
 
+// --- Config: entities, ID ranges, filters and generation ranges ---
+
 type Entity string
 
 const (
@@ -48,6 +50,8 @@ var generationRanges = map[int]IDRange{
 	8: {Start: 810, End: 905},
 	9: {Start: 906, End: 1025},
 }
+
+// --- Logic: validate and apply a filter ---
 
 func (f Filter) Validate() error {
 	if f.Limit < 0 {
@@ -114,6 +118,8 @@ func (f Filter) Apply(entity Entity, results []structs.Result) ([]structs.Result
 	}
 	return output, nil
 }
+
+// --- Helpers: resource IDs and generations ---
 
 func resourceID(result structs.Result) (uint, error) {
 	resourceURL, err := url.Parse(result.URL)

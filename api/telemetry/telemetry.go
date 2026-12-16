@@ -24,6 +24,8 @@ import (
 	"go.opentelemetry.io/otel/trace"
 )
 
+// --- Setup: tracer provider and trace-context propagation ---
+
 // Version is set at build time (-ldflags "-X .../telemetry.Version=...") from
 // the VERSION build argument and reported as service.version.
 var Version = "dev"
@@ -67,6 +69,8 @@ func Setup(ctx context.Context, getenv func(string) string) (func(context.Contex
 	return tp.Shutdown, nil
 }
 
+// --- Setup: logging ---
+
 // SetupLogging makes slog (and the standard log package, which writes through
 // slog's default) emit JSON with trace_id and span_id to w.
 func SetupLogging(w io.Writer) *slog.Logger {
@@ -77,6 +81,8 @@ func SetupLogging(w io.Writer) *slog.Logger {
 	slog.SetDefault(logger)
 	return logger
 }
+
+// --- Observability: trace IDs on log records ---
 
 // LogHandler adds trace_id and span_id from the context to every record, so
 // Grafana can jump from a log line to its trace.
@@ -104,6 +110,8 @@ func (h traceHandler) WithGroup(name string) slog.Handler {
 	return traceHandler{h.Handler.WithGroup(name)}
 }
 
+// --- Transport: trace context across the task queue ---
+
 // Inject returns the W3C traceparent of the span in ctx, or "" without one.
 func Inject(ctx context.Context) string {
 	carrier := propagation.MapCarrier{}
@@ -118,6 +126,8 @@ func Extract(ctx context.Context, traceparent string) context.Context {
 	}
 	return otel.GetTextMapPropagator().Extract(ctx, propagation.MapCarrier{"traceparent": traceparent})
 }
+
+// --- Setup: flush on shutdown ---
 
 // Shutdown flushes telemetry with its own deadline and logs any failure.
 func Shutdown(ctx context.Context, shutdown func(context.Context) error) {
