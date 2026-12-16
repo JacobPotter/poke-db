@@ -139,6 +139,7 @@ REDIS_ADDR=localhost:6379
 | `OLLAMA_URL` | Ollama server, e.g. `http://localhost:11434`. With `LLM_PROVIDER=ollama` and no URL, no model is configured | None |
 | `ANTHROPIC_API_KEY` | Claude API key; required with `LLM_PROVIDER=anthropic` | None |
 | `GEMINI_API_KEY` | Gemini API key; required with `LLM_PROVIDER=gemini` | None |
+| `TRUSTED_PROXIES` | Comma-separated IP addresses or CIDR ranges whose `X-Forwarded-For` gives the client IP (per-IP rate limits, request logs). In the cluster, the pod network `10.42.0.0/16`, where Envoy and the frontend's nginx run. An invalid entry stops the API | None: the client IP is the connection's address |
 
 `docker compose up -d s3` starts a local SeaweedFS S3 gateway on `:9000` (`minioadmin`/`minioadmin`). MinIO community
 images are no longer published; any S3-compatible store works through `minio-go`.

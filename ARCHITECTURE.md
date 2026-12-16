@@ -242,7 +242,8 @@ classDiagram
 `ON CONFLICT DO NOTHING` insert followed by a row lock, so concurrent sign-ups can't race), stores the SHA-256 of a new
 256-bit confirmation token and emails the link `NEWSLETTER_BASE_URL/newsletter?confirm=<token>`. The response is the
 same `202` for new, pending and already-confirmed addresses, so it doesn't reveal who is subscribed; an address is
-mailed at most once per 10 minutes, and sign-ups are rate limited per client IP and globally.
+mailed at most once per 10 minutes, and sign-ups are rate limited per client IP and globally. The client IP comes from
+`X-Forwarded-For` only when the request arrives from a `TRUSTED_PROXIES` address, so clients can't choose their own.
 
 The SPA's `/newsletter` page posts the token to `/newsletter/confirm` (links work for 48 hours), so link scanners that
 fetch URLs in emails can't confirm or unsubscribe anyone. Every subscriber also has a stable unsubscribe token used by

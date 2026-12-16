@@ -62,3 +62,6 @@ jobs:
 
       - name: Test LLM Client
         run: go test -v ./llm/...
+
+      - name: Test Routes
+        run: go test -v ./routes/...
