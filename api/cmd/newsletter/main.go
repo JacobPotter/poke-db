@@ -198,6 +198,9 @@ func preview(svc *newsletter.Service, issue *models.NewsletterIssue, htmlPath st
 	return nil
 }
 
+// writeHTML writes a saved issue's HTML email to path for -html. It renders
+// with a placeholder recipient and no unsubscribe token, so the footer links
+// to the sign-up page.
 func writeHTML(svc *newsletter.Service, issue *models.NewsletterIssue, path string) error {
 	msg, err := svc.RenderIssue(issue, "preview@example.com", "")
 	if err != nil {
