@@ -1,4 +1,4 @@
-import React from "react";
+import React, {useEffect, useRef} from "react";
 import {PokemonSpecies} from "@/models/pokemon.ts";
 import {PokemonListItem} from "./PokemonListItem.tsx";
 
@@ -9,10 +9,26 @@ export interface PokemonListProps {
     className?: string;
 }
 
+/**
+ * PokemonList shows the current page as a horizontally scrolling thumbnail strip
+ * below md, and as a six-column keypad grid from md up.
+ */
 export const PokemonList: React.FC<PokemonListProps> = ({pokemon, pokemonId, onPokemonSelect, className = ""}) => {
+    const stripRef = useRef<HTMLDivElement>(null);
+
+    // Keep the selected thumbnail in view when the strip scrolls sideways.
+    useEffect(() => {
+        const strip = stripRef.current;
+        const active = strip?.querySelector<HTMLElement>('[aria-current="true"]');
+        if (!strip || !active || strip.scrollWidth <= strip.clientWidth) return;
+        strip.scrollTo?.({left: active.offsetLeft - (strip.clientWidth - active.offsetWidth) / 2, behavior: "smooth"});
+    }, [pokemonId, pokemon]);
+
     return (
         <div
-            className={`grid grid-cols-3 md:grid-cols-6 lg:grid-cols-6 gap-1 sm:gap-1.5 md:gap-1.5 p-0.5 sm:p-1 w-full h-full items-stretch content-center ${className}`}>
+            ref={stripRef}
+            data-testid="pokemon-list"
+            className={`relative flex overflow-x-auto snap-x snap-mandatory md:grid md:grid-cols-6 lg:grid-cols-6 md:overflow-visible gap-1.5 md:gap-1.5 p-0.5 sm:p-1 w-full h-full items-stretch content-center ${className}`}>
             {pokemon.map((p, index) => {
                 const isActive = pokemonId ? p.id === parseInt(pokemonId, 10) : index === 0;
                 return (

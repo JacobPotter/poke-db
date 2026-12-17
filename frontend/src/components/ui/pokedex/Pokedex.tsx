@@ -205,6 +205,7 @@ export const PokedexRoot: React.FC<PokedexProps> = ({children, onRefresh, refres
                                 </div>
                             </div>
 
+                            {tabButtons}
                             {rightScreen}
                             {keyboardButtons}
                             {leftControls}

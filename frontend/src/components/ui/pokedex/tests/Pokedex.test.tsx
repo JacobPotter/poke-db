@@ -268,11 +268,12 @@ describe("Pokedex", () => {
         expect(keyboardButtonsIdx).toBeGreaterThan(rightScreenIdx);
         expect(leftControlsIdx).toBeGreaterThan(keyboardButtonsIdx);
 
-        // Verify TabButtons container is hidden on mobile via hidden md:flex
-        const tabButtonGrid = container.querySelector("[data-testid='tab-button-keypad-grid']");
+        // TabButtons (the thumbnail strip) sit right below the hinge on mobile
+        const tabButtonGrid = mobileContainer?.querySelector("[data-testid='tab-button-keypad-grid']");
         expect(tabButtonGrid).not.toBeNull();
-        expect(tabButtonGrid?.className).toContain("hidden");
-        expect(tabButtonGrid?.className).toContain("md:flex");
+        const tabButtonsIdx = children.indexOf(tabButtonGrid!);
+        expect(tabButtonsIdx).toBeGreaterThan(hingeIdx);
+        expect(rightScreenIdx).toBeGreaterThan(tabButtonsIdx);
     });
 
     it("should render full-height desktop hinge on >= md and full-width edge-to-edge mobile hinge on < md", () => {

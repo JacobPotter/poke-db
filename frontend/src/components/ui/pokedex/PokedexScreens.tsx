@@ -2,6 +2,7 @@ import React, {PropsWithChildren} from "react";
 import {Sizeable} from "@/models/general.ts";
 import {Loadable} from "@/models/interfaces.ts";
 import {SkeletonIcon, SkeletonText} from "../Skeletons.tsx";
+import {SwipeHandlers, useSwipe} from "@/hooks/useSwipe.ts";
 
 const LeftScreenLoading: React.FC = () => {
     return <div
@@ -43,10 +44,18 @@ const RightScreenLoading: React.FC = () => {
     );
 };
 
-export const LeftScreenContainer: React.FC<PropsWithChildren<Loadable>> = ({children, loading}) => {
+export const LeftScreenContainer: React.FC<PropsWithChildren<Loadable & SwipeHandlers>> = ({
+                                                                                              children,
+                                                                                              loading,
+                                                                                              onSwipeLeft,
+                                                                                              onSwipeRight
+                                                                                          }) => {
+    const swipeHandlers = useSwipe({onSwipeLeft, onSwipeRight});
+    const swipeable = Boolean(onSwipeLeft || onSwipeRight);
     return (
         <div data-testid="left-screen-container"
-             className="flex flex-col justify-between w-full h-full min-h-0 flex-1 flex-grow">
+             {...(swipeable ? swipeHandlers : {})}
+             className={`flex flex-col justify-between w-full h-full min-h-0 flex-1 flex-grow ${swipeable ? "touch-pan-y" : ""}`}>
             {/* Unified Screen Housing: Johto Upper Lid on mobile (< md), Kanto White Beveled Housing on desktop (>= md) */}
             <div
                 className="flex flex-col justify-between bg-slate-800/90 md:bg-slate-200 dark:bg-slate-800/90 dark:md:bg-slate-300 border-2 md:border-4 border-slate-700 md:border-slate-400 rounded-xl md:rounded-2xl p-1.5 sm:p-2 md:p-3 shadow-xl min-h-[140px] sm:min-h-[160px] md:min-h-0 max-h-[280px] sm:max-h-[320px] md:max-h-none flex-1 flex-grow relative h-full">

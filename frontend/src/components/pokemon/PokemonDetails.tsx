@@ -1,4 +1,4 @@
-import {PokemonSpecies, PokemonVariety} from "../../models/pokemon.ts";
+import {BaseStats, PokemonSpecies, PokemonVariety} from "../../models/pokemon.ts";
 import {useOutletContext} from "react-router-dom";
 import {capitalize} from "lodash";
 import {useMemo} from "react";
@@ -25,6 +25,18 @@ interface StatItem {
     icon: typeof HeartIcon;
 }
 
+/** The highest base stat any Pokémon has (Blissey's HP), so bars compare across stats. */
+const STAT_MAX = 255;
+
+const STAT_CONFIG: (Omit<StatItem, "name" | "value"> & { key: keyof BaseStats })[] = [
+    {key: "hp", label: "HP", max: STAT_MAX, color: "text-emerald-400", barColor: "bg-emerald-500", icon: HeartIcon},
+    {key: "attack", label: "Attack", max: STAT_MAX, color: "text-red-400", barColor: "bg-red-500", icon: FireIcon},
+    {key: "defense", label: "Defense", max: STAT_MAX, color: "text-amber-400", barColor: "bg-amber-500", icon: ShieldCheckIcon},
+    {key: "special_attack", label: "Sp. Atk", max: STAT_MAX, color: "text-cyan-400", barColor: "bg-cyan-400", icon: SparklesIcon},
+    {key: "special_defense", label: "Sp. Def", max: STAT_MAX, color: "text-indigo-400", barColor: "bg-indigo-400", icon: ShieldExclamationIcon},
+    {key: "speed", label: "Speed", max: STAT_MAX, color: "text-pink-400", barColor: "bg-pink-500", icon: BoltIcon},
+];
+
 export const PokemonDetails = ({pokemon: propPokemon}: PokemonDetailsProps) => {
     const context = useOutletContext<{ pokemonSpecies: PokemonSpecies | null } | undefined>();
     const pokemonSpecies = propPokemon || context?.pokemonSpecies;
@@ -32,77 +44,11 @@ export const PokemonDetails = ({pokemon: propPokemon}: PokemonDetailsProps) => {
     const variety = (pokemonSpecies?.varieties?.[0] as PokemonVariety) || null;
     const speciesName = pokemonSpecies?.name ? capitalize(pokemonSpecies.name) : (variety?.name ? capitalize(variety.name) : "Pokemon");
 
-    // Deterministic stat generation based on species ID and traits
-    const stats: StatItem[] = useMemo(() => {
-        if (!pokemonSpecies) return [];
-        const seed = (pokemonSpecies.id * 37 + (variety?.weight ?? 100)) % 100;
-        const isLegendary = pokemonSpecies.is_legendary || pokemonSpecies.is_mythical;
-        const baseBonus = isLegendary ? 40 : pokemonSpecies.is_baby ? -20 : 0;
-
-        const hp = Math.min(250, Math.max(20, 45 + ((seed * 7) % 80) + baseBonus));
-        const attack = Math.min(200, Math.max(20, 50 + ((seed * 11) % 90) + baseBonus));
-        const defense = Math.min(200, Math.max(20, 48 + ((seed * 13) % 85) + baseBonus));
-        const spAtk = Math.min(200, Math.max(20, 52 + ((seed * 17) % 95) + baseBonus));
-        const spDef = Math.min(200, Math.max(20, 49 + ((seed * 19) % 85) + baseBonus));
-        const speed = Math.min(200, Math.max(20, 45 + ((seed * 23) % 90) + baseBonus));
-
-        return [
-            {
-                name: "hp",
-                label: "HP",
-                value: hp,
-                max: 255,
-                color: "text-emerald-400",
-                barColor: "bg-emerald-500",
-                icon: HeartIcon
-            },
-            {
-                name: "attack",
-                label: "Attack",
-                value: attack,
-                max: 200,
-                color: "text-red-400",
-                barColor: "bg-red-500",
-                icon: FireIcon
-            },
-            {
-                name: "defense",
-                label: "Defense",
-                value: defense,
-                max: 200,
-                color: "text-amber-400",
-                barColor: "bg-amber-500",
-                icon: ShieldCheckIcon
-            },
-            {
-                name: "spAtk",
-                label: "Sp. Atk",
-                value: spAtk,
-                max: 200,
-                color: "text-cyan-400",
-                barColor: "bg-cyan-400",
-                icon: SparklesIcon
-            },
-            {
-                name: "spDef",
-                label: "Sp. Def",
-                value: spDef,
-                max: 200,
-                color: "text-indigo-400",
-                barColor: "bg-indigo-400",
-                icon: ShieldExclamationIcon
-            },
-            {
-                name: "speed",
-                label: "Speed",
-                value: speed,
-                max: 200,
-                color: "text-pink-400",
-                barColor: "bg-pink-500",
-                icon: BoltIcon
-            },
-        ];
-    }, [pokemonSpecies, variety]);
+    const baseStats = variety?.base_stats;
+    const stats: StatItem[] = useMemo(
+        () => baseStats ? STAT_CONFIG.map(({key, ...item}) => ({...item, name: key, value: baseStats[key]})) : [],
+        [baseStats]
+    );
 
     const totalStat = useMemo(() => stats.reduce((acc, curr) => acc + curr.value, 0), [stats]);
 
@@ -126,7 +72,7 @@ export const PokemonDetails = ({pokemon: propPokemon}: PokemonDetailsProps) => {
                 </div>
                 <div className="text-right">
                     <span className="text-[10px] sm:text-xs uppercase text-sky-300 tracking-wider">Total</span>
-                    <div className="text-base sm:text-lg md:text-xl font-extrabold text-amber-300">{totalStat}</div>
+                    <div className="text-base sm:text-lg md:text-xl font-extrabold text-amber-300">{baseStats ? totalStat : "—"}</div>
                 </div>
             </div>
 
@@ -171,6 +117,9 @@ export const PokemonDetails = ({pokemon: propPokemon}: PokemonDetailsProps) => {
             {/* Stats Bars List */}
             <div
                 className="flex flex-col gap-1 sm:gap-1.5 flex-grow justify-evenly bg-sky-900/40 rounded-xl p-2 sm:p-2.5 border border-sky-700/40 min-h-0">
+                {stats.length === 0 && (
+                    <p className="text-sm text-sky-200 text-center">Stats unavailable</p>
+                )}
                 {stats.map((stat) => {
                     const Icon = stat.icon;
                     const percent = Math.min(100, Math.round((stat.value / stat.max) * 100));

@@ -39,7 +39,8 @@ export const usePokemon = () => {
     const pageSize = rawPageSize ? normalizePageSize(rawPageSize, defaultPageSize) : defaultPageSize;
     const loaderData = useLoaderData() as Awaited<
         ReturnType<ReturnType<typeof loader>>> | undefined
-    const initialData = loaderData?.pokemonData
+    // The loader can't know the viewport, so its page is only usable when the page sizes agree.
+    const initialData = loaderData?.pokemonData?.pageSize === pageSize ? loaderData.pokemonData : undefined
 
 
     const queryClient = useQueryClient()

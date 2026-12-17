@@ -68,7 +68,7 @@ export const TabButtonContainer: FC<PropsWithChildren<{ className?: string }>> =
     return (
         <div
             data-testid="tab-button-keypad-grid"
-            className={`hidden md:flex w-full shrink-0 bg-slate-800/90 md:bg-slate-800/95 dark:bg-slate-950 p-1 sm:p-1.5 md:p-2 rounded-xl border-2 border-slate-700/80 dark:border-slate-800 shadow-inner justify-center items-center ${className}`}
+            className={`flex w-full shrink-0 bg-slate-800/90 md:bg-slate-800/95 dark:bg-slate-950 p-1 sm:p-1.5 md:p-2 rounded-xl border-2 border-slate-700/80 dark:border-slate-800 shadow-inner justify-center items-center ${className}`}
         >
             <div data-testid="tab-button-mobile-touch-bar" className="w-full flex items-center justify-center">
                 {children}
