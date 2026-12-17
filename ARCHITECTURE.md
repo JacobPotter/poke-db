@@ -39,7 +39,7 @@ graph TD
         TaskStream -->|terminal failures| DLQ["Redis DLQ stream"]
     end
 
-    subgraph BackendAPI ["Backend API (Go 1.23 / Gin)"]
+    subgraph BackendAPI ["Backend API (Go 1.26 / Gin)"]
         GinServer["Gin Web Framework (api/main.go)"]
         Routes["Route Handlers (pokemon, types, evolutions)"]
         GormORM["GORM ORM (AutoMigrate coreModels)"]

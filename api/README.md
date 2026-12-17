@@ -1,6 +1,6 @@
 # PokeDB Backend API
 
-The **PokeDB API** is a high-performance RESTful API written in Go 1.23 using the [Gin Web Framework](https://github.com/gin-gonic/gin) and [GORM](https://gorm.io/) with PostgreSQL 15+. It provides structured endpoints for retrieving Pokémon, move types, moves, locations, and multi-branch evolution chains.
+The **PokeDB API** is a high-performance RESTful API written in Go 1.26 using the [Gin Web Framework](https://github.com/gin-gonic/gin) and [GORM](https://gorm.io/) with PostgreSQL 15+. It provides structured endpoints for retrieving Pokémon, move types, moves, locations, and multi-branch evolution chains.
 
 ---
 
@@ -72,7 +72,7 @@ api/
 ├── seed/                  # Offline pre-seeded database dump
 │   └── mock-dump.sql
 ├── main.go                # API server entrypoint & Swagger annotations
-└── go.mod                 # Go 1.23 module definition
+└── go.mod                 # Go 1.26 module definition
 ```
 
 ---
@@ -455,7 +455,7 @@ func (s *ExampleTestSuite) TestGetPokemonList() {
 
 ---
 
-## 8. Go 1.23 Standards & Conventions
+## 8. Go 1.26 Standards & Conventions
 
 - Use `any` instead of `interface{}`.
 - Use `errors.Is(err, target)` instead of direct equality `err == target`.
