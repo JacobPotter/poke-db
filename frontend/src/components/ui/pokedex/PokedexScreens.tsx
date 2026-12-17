@@ -58,7 +58,7 @@ export const LeftScreenContainer: React.FC<PropsWithChildren<Loadable & SwipeHan
              className={`flex flex-col justify-between w-full h-full min-h-0 flex-1 flex-grow ${swipeable ? "touch-pan-y" : ""}`}>
             {/* Unified Screen Housing: Johto Upper Lid on mobile (< md), Kanto White Beveled Housing on desktop (>= md) */}
             <div
-                className="flex flex-col justify-between bg-slate-200 dark:bg-slate-800/90 dark:md:bg-slate-300 border-2 md:border-4 border-slate-400 dark:border-slate-700 dark:md:border-slate-400 rounded-xl md:rounded-2xl p-1.5 sm:p-2 md:p-3 shadow-xl min-h-56 sm:min-h-64 short:min-h-[220px] md:h-full md:min-h-0 flex-1 flex-grow relative">
+                className="flex flex-col justify-between bg-slate-200 dark:bg-slate-800/90 dark:md:bg-slate-300 border-2 md:border-4 border-slate-400 dark:border-slate-700 dark:md:border-slate-400 rounded-xl md:rounded-2xl p-1.5 sm:p-2 md:p-3 shadow-xl min-h-64 sm:min-h-72 short:min-h-[220px] md:h-full md:min-h-0 flex-1 flex-grow relative">
                 {/* Desktop Top Bezel Sensor Dots (>= md) */}
                 <div aria-hidden="true" className="hidden md:flex justify-center items-center gap-4 pb-1.5 shrink-0">
                     <div className="w-2.5 h-2.5 rounded-full bg-red-600 border border-red-800 shadow-sm"></div>
@@ -67,7 +67,7 @@ export const LeftScreenContainer: React.FC<PropsWithChildren<Loadable & SwipeHan
 
                 {/* Inner Screen Viewport */}
                 <div
-                    className="flex-grow flex-1 flex flex-col justify-between md:border-2 md:border-sky-300 dark:md:border-slate-700/80 bg-sky-50 dark:bg-slate-900/95 text-slate-900 dark:text-sky-50 md:shadow-inner md:rounded-xl p-1.5 sm:p-2 md:p-2.5 overflow-y-auto overflow-x-hidden min-h-0">
+                    className="flex-grow flex-1 flex flex-col justify-between md:border-2 md:border-sky-400 dark:md:border-slate-700/80 bg-sky-200 dark:bg-slate-900/95 text-slate-900 dark:text-sky-50 md:shadow-inner md:rounded-xl p-1.5 sm:p-2 md:p-2.5 overflow-y-auto overflow-x-hidden min-h-0">
                     {loading ? <LeftScreenLoading/> : children}
                 </div>
 
@@ -117,7 +117,7 @@ export const RightScreenContainer: React.FC<PropsWithChildren<Sizeable & Loadabl
                                                                                        }) => (
     <div
         data-testid="right-screen-container"
-        className={`min-h-[110px] sm:min-h-[130px] md:min-h-0 border-slate-400 dark:border-slate-700/80 border-2 md:border-4 bg-sky-50 dark:bg-slate-900/95 text-slate-900 dark:text-sky-50 shadow-inner rounded-xl md:rounded-2xl md:overflow-y-auto overflow-x-hidden p-1.5 sm:p-2 md:p-2.5 lg:p-3 flex-1 flex-grow flex flex-col justify-between w-full md:h-full ${size === 'small' ? "md:row-span-5" : 'md:row-span-6'}`}>
+        className={`min-h-[22rem] short:min-h-0 md:min-h-0 border-slate-400 dark:border-slate-700/80 border-2 md:border-4 bg-sky-200 dark:bg-slate-900/95 text-slate-900 dark:text-sky-50 shadow-inner rounded-xl md:rounded-2xl md:overflow-y-auto overflow-x-hidden p-1.5 sm:p-2 md:p-2.5 lg:p-3 flex-1 flex-grow flex flex-col justify-between w-full md:h-full ${size === 'small' ? "md:row-span-5" : 'md:row-span-6'}`}>
         {loading ? <RightScreenLoading/> : children}
     </div>
 );

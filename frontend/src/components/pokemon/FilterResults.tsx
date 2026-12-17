@@ -33,7 +33,7 @@ export const FilterResults: FC<FilterResultsProps> = ({
                                                       }) => {
     if (total === 0 || pokemon.length === 0) {
         return (
-            <section className="flex flex-col items-center justify-center gap-3 h-full text-center p-4 font-mono">
+            <section className="flex flex-col items-center justify-center gap-3 h-full flex-1 text-center p-4 font-mono">
                 <p className="text-base font-bold text-slate-900 dark:text-white">No Pokémon match</p>
                 <p className="text-sm text-sky-800 dark:text-sky-200">Try a shorter name or a different type.</p>
                 <button
@@ -76,7 +76,7 @@ export const FilterResults: FC<FilterResultsProps> = ({
                                 ) : (
                                     <span className="w-10 h-10 shrink-0" aria-hidden="true"/>
                                 )}
-                                <span className="text-sm text-sky-700 dark:text-sky-300 shrink-0">#{String(p.id).padStart(3, "0")}</span>
+                                <span className="text-sm text-sky-800 dark:text-sky-300 shrink-0">#{String(p.id).padStart(3, "0")}</span>
                                 <span className="text-sm font-bold text-slate-900 dark:text-white truncate">{capitalize(p.name)}</span>
                                 {types.length > 0 && (
                                     <span className="ml-auto text-xs text-sky-800 dark:text-sky-200 shrink-0">{types.join(" / ")}</span>

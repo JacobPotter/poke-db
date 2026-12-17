@@ -57,25 +57,25 @@ export const PokemonDetails = ({pokemon: propPokemon}: PokemonDetailsProps) => {
 
     if (!pokemonSpecies) {
         return (
-            <div className="flex flex-col items-center justify-center h-full text-center p-4">
+            <div className="flex flex-col items-center justify-center h-full flex-1 text-center p-4">
                 <p className="text-sky-800 dark:text-sky-200">No Pokemon Selected</p>
             </div>
         );
     }
 
     return (
-        <section className="flex flex-col justify-between h-full w-full font-mono text-slate-900 dark:text-sky-50 p-1 sm:p-2 min-h-0">
+        <section className="flex flex-col justify-between h-full flex-1 w-full font-mono text-slate-900 dark:text-sky-50 p-1 sm:p-2 min-h-0">
             {/* Header */}
             <div className="border-b border-sky-300 dark:border-sky-600/50 pb-1.5 mb-1.5 flex items-center justify-between shrink-0">
                 <div>
                     <h1 className="text-lg sm:text-xl md:text-2xl font-black tracking-tight text-slate-900 dark:text-white flex items-center gap-2">
                         <span>{speciesName}</span>
-                        <span className="text-sky-700 dark:text-sky-300 text-xs sm:text-sm md:text-base font-normal">Base Stats</span>
+                        <span className="text-sky-800 dark:text-sky-300 text-xs sm:text-sm md:text-base font-normal">Base Stats</span>
                     </h1>
                 </div>
                 <div className="text-right">
-                    <span className="text-xs sm:text-xs uppercase text-sky-700 dark:text-sky-300 tracking-wider">Total</span>
-                    <div className="text-base sm:text-lg md:text-xl font-extrabold text-amber-700 dark:text-amber-300">{baseStats ? totalStat : "—"}</div>
+                    <span className="text-xs sm:text-xs uppercase text-sky-800 dark:text-sky-300 tracking-wider">Total</span>
+                    <div className="text-base sm:text-lg md:text-xl font-extrabold text-amber-800 dark:text-amber-300">{baseStats ? totalStat : "—"}</div>
                 </div>
             </div>
 
@@ -91,7 +91,7 @@ export const PokemonDetails = ({pokemon: propPokemon}: PokemonDetailsProps) => {
                 </span>
                 {pokemonSpecies.is_legendary && (
                     <span
-                        className="text-sm font-bold px-2.5 py-0.5 rounded-full bg-amber-500/20 text-amber-700 dark:text-amber-300 border border-amber-400/40">
+                        className="text-sm font-bold px-2.5 py-0.5 rounded-full bg-amber-500/20 text-amber-800 dark:text-amber-300 border border-amber-400/40">
                         Legendary
                     </span>
                 )}
@@ -135,7 +135,7 @@ export const PokemonDetails = ({pokemon: propPokemon}: PokemonDetailsProps) => {
                                 </div>
                                 <div className="font-mono font-bold">
                                     <span className="text-slate-900 dark:text-white">{stat.value}</span>
-                                    <span className="text-sky-700/70 dark:text-sky-300/60 text-xs ml-1">/{stat.max}</span>
+                                    <span className="text-sky-800 dark:text-sky-300/60 text-xs ml-1">/{stat.max}</span>
                                 </div>
                             </div>
                             <div

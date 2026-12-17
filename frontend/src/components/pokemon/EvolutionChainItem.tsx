@@ -155,7 +155,7 @@ export const EvolutionChainItem: FC<EvolutionChainItemProps> = ({
             {/* Inline Evolution Trigger Chip */}
             {showTriggerBadge && triggerBadge && (
                 <span
-                    className="mt-1 text-xs font-mono font-bold text-amber-700 dark:text-amber-300 bg-amber-100 dark:bg-amber-950/80 border border-amber-400 dark:border-amber-500/50 rounded-full px-1.5 py-0.2 max-w-[110px] text-center shadow-sm">
+                    className="mt-1 text-xs font-mono font-bold text-amber-800 dark:text-amber-300 bg-amber-100 dark:bg-amber-950/80 border border-amber-400 dark:border-amber-500/50 rounded-lg leading-tight px-1.5 py-0.5 max-w-[80px] sm:max-w-[110px] text-center shadow-sm">
                     {triggerBadge}
                 </span>
             )}

@@ -922,6 +922,67 @@ describe('PokemonPage', () => {
             }
         });
 
+        it("should draw the sprite larger than its 96px source on a phone", async () => {
+            await page.viewport(375, 812);
+            const {container} = renderPokemonPageWithLayout("/pokemon/stats");
+
+            await vi.waitFor(() => {
+                expect(container.textContent).toContain("Active Pokemon");
+            });
+
+            const sprite = container.querySelector<HTMLElement>("[data-testid='pokedex-mobile-clamshell'] button[aria-label$=\"cry\"] img")!;
+            expect(sprite).not.toBeNull();
+            await vi.waitFor(() => {
+                expect(sprite.getBoundingClientRect().height).toBeGreaterThanOrEqual(150);
+            });
+        });
+
+        it("should keep the right screen the same height across views on a phone", async () => {
+            await page.viewport(375, 812);
+            const {container, getByRole} = renderPokemonPageWithLayout("/pokemon/stats");
+
+            await vi.waitFor(() => {
+                expect(container.textContent).toContain("Speed");
+            });
+
+            const screenHeight = () => container
+                .querySelector<HTMLElement>("[data-testid='pokedex-mobile-clamshell'] [data-testid='right-screen-container']")!
+                .getBoundingClientRect().height;
+            const statsHeight = screenHeight();
+
+            await getByRole("radio", {name: "View Evolution Chain"}).click();
+            await vi.waitFor(() => {
+                expect(container.textContent).toContain("Evolution Line");
+            });
+            expect(screenHeight()).toBeCloseTo(statsHeight, 0);
+
+            await getByRole("radio", {name: "Filter"}).click();
+            await vi.waitFor(() => {
+                expect(container.textContent).toContain("Filter Pokemon");
+            });
+            expect(screenHeight()).toBeCloseTo(statsHeight, 0);
+        });
+
+        it("should lay a three-stage evolution out in a row inside the screen at 375px", async () => {
+            await page.viewport(375, 812);
+            const {container} = renderPokemonPageWithLayout("/pokemon/evolutions");
+
+            await vi.waitFor(() => {
+                expect(container.querySelectorAll("[data-testid='pokedex-mobile-clamshell'] [data-testid='chain-item']").length).toBe(3);
+            });
+
+            const clamshell = container.querySelector<HTMLElement>("[data-testid='pokedex-mobile-clamshell']")!;
+            const pipeline = clamshell.querySelector<HTMLElement>("[data-testid='evolution-pipeline']")!;
+            expect(getComputedStyle(pipeline).flexDirection).toBe("row");
+
+            const screen = clamshell.querySelector<HTMLElement>("[data-testid='right-screen-container']")!.getBoundingClientRect();
+            for (const item of Array.from(clamshell.querySelectorAll<HTMLElement>("[data-testid='chain-item']"))) {
+                const rect = item.getBoundingClientRect();
+                expect(rect.left).toBeGreaterThanOrEqual(screen.left);
+                expect(rect.right).toBeLessThanOrEqual(screen.right);
+            }
+        });
+
         it("should keep the clamshell, with the D-Pad and view tabs on screen, in phone landscape", async () => {
             await page.viewport(812, 375);
             const {container, getByRole} = renderPokemonPageWithLayout("/pokemon/stats");

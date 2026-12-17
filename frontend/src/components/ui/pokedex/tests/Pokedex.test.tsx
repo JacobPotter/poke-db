@@ -97,14 +97,14 @@ describe("Pokedex", () => {
         // LeftScreen housing: fixed height on mobile, fills its column from md up
         const leftScreenHousing = container.querySelector("[data-testid='left-screen-container'] > div");
         expect(leftScreenHousing).not.toBeNull();
-        expect(leftScreenHousing?.className).toContain("min-h-56");
+        expect(leftScreenHousing?.className).toContain("min-h-64");
         expect(leftScreenHousing?.className).toContain("md:h-full");
         expect(leftScreenHousing?.className).toContain("md:min-h-0");
 
         // RightScreen: grows with its content on mobile, scrolls inside the frame from md up
         const rightScreenContainer = container.querySelector("[data-testid='right-screen-container']");
         expect(rightScreenContainer).not.toBeNull();
-        expect(rightScreenContainer?.className).toContain("min-h-[110px]");
+        expect(rightScreenContainer?.className).toContain("min-h-[22rem]");
         expect(rightScreenContainer?.className).toContain("md:min-h-0");
         expect(rightScreenContainer?.className).not.toContain("max-h-[280px]");
         expect(rightScreenContainer?.className).toContain("md:overflow-y-auto");
@@ -200,8 +200,8 @@ describe("Pokedex", () => {
 
             const leftHousing = container.querySelector<HTMLElement>("[data-testid='pokedex-mobile-clamshell'] [data-testid='left-screen-container'] > div");
             expect(leftHousing).not.toBeNull();
-            // min-h-56: tall enough that the sprite stays a good size on small phones
-            expect(leftHousing!.getBoundingClientRect().height).toBeGreaterThanOrEqual(224);
+            // min-h-64: tall enough that the sprite stays a good size on small phones
+            expect(leftHousing!.getBoundingClientRect().height).toBeGreaterThanOrEqual(256);
         } finally {
             await page.viewport(originalWidth, originalHeight);
         }

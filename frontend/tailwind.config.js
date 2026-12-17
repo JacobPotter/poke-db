@@ -11,6 +11,8 @@ export default {
     theme: {
         screens: {
             'xxs': '300px',
+            // Wide enough for a three-stage evolution row (375px phones and up).
+            'phone': '370px',
             'xs': '414px',
             ...defaultTheme.screens,
             // The two-screen desktop Pokédex needs width and height: phones in landscape

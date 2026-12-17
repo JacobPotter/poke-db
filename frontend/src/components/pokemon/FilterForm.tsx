@@ -83,7 +83,7 @@ export const FilterForm = ({onSubmit, onApply}: FilterFormProps) => {
 
     return (
         <Form onSubmit={handleSubmit}
-              className="flex flex-col justify-between h-full w-full font-mono text-slate-900 dark:text-sky-50 p-1 sm:p-2 min-h-0">
+              className="flex flex-col justify-between h-full flex-1 w-full font-mono text-slate-900 dark:text-sky-50 p-1 sm:p-2 min-h-0">
             <div className="flex flex-col gap-2 sm:gap-2.5 shrink-0">
                 <div className="flex items-center justify-between border-b border-sky-300 dark:border-sky-600/50 pb-1.5">
                     <h1 className="text-lg sm:text-xl font-bold flex items-center gap-2">
@@ -118,7 +118,7 @@ export const FilterForm = ({onSubmit, onApply}: FilterFormProps) => {
                                 type="button"
                                 aria-label="Clear name"
                                 onClick={() => setPokemonName("")}
-                                className="absolute right-2 text-sky-700 dark:text-sky-300 hover:text-slate-900 dark:hover:text-white p-1"
+                                className="absolute right-2 text-sky-800 dark:text-sky-300 hover:text-slate-900 dark:hover:text-white p-1"
                             >
                                 <XMarkIcon className="w-4 h-4"/>
                             </button>
