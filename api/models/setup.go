@@ -72,6 +72,8 @@ func coreModels() []any {
 		&Subscriber{},
 		&NewsletterIssue{},
 		&NewsletterDelivery{},
+		&User{},
+		&Session{},
 	}
 }
 

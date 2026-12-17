@@ -12,6 +12,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/JacobPotter/poke-db/api/accounts"
 	"github.com/JacobPotter/poke-db/api/cache"
 	"github.com/JacobPotter/poke-db/api/docs"
 	"github.com/JacobPotter/poke-db/api/mail"
@@ -60,7 +61,7 @@ func main() {
 		log.Fatalf("telemetry: %v", err)
 	}
 
-	// --- Wiring: database, asset store, cache, newsletter, router, Swagger and CORS ---
+	// --- Wiring: database, asset store, cache, newsletter, accounts, router, Swagger and CORS ---
 	docs.SwaggerInfo.BasePath = "/api/v1"
 	models.ConnectDatabase()
 
@@ -72,8 +73,10 @@ func main() {
 	}
 	slog.Info("trusted proxies", "cidrs", trustedProxies)
 
+	sender := connectMail()
 	router := routes.SetupRouter(models.DB, connectAssetStore(), connectCache(),
-		routes.WithNewsletter(connectNewsletter()), routes.WithTrustedProxies(trustedProxies))
+		routes.WithNewsletter(connectNewsletter(sender)), routes.WithAccounts(connectAccounts(sender)),
+		routes.WithTrustedProxies(trustedProxies))
 
 	router.GET("/swagger/*any", ginSwagger.WrapHandler(swaggerfiles.Handler))
 
@@ -158,22 +161,32 @@ func connectCache() cache.Cache {
 	return c
 }
 
-// connectNewsletter builds the newsletter service from SMTP_*, MAIL_FROM and
-// NEWSLETTER_BASE_URL. When SMTP_HOST is unset or the settings are invalid it
-// returns nil, and the newsletter endpoints return 503.
-func connectNewsletter() *newsletter.Service {
+// connectMail builds the SMTP sender from SMTP_* and MAIL_FROM. When
+// SMTP_HOST is unset or the settings are invalid it returns nil, and the
+// newsletter and account endpoints return 503.
+func connectMail() mail.Sender {
 	cfg, err := mail.ConfigFromEnv(os.Getenv)
 	if err != nil {
-		slog.Warn("newsletter disabled: invalid mail settings", "error", err)
+		slog.Warn("email disabled: invalid mail settings", "error", err)
 		return nil
 	}
 	if cfg == nil {
-		slog.Info("newsletter disabled: SMTP_HOST not set")
+		slog.Info("email disabled: SMTP_HOST not set")
 		return nil
 	}
 	sender, err := mail.NewSMTPSender(*cfg)
 	if err != nil {
-		slog.Warn("newsletter disabled", "error", err)
+		slog.Warn("email disabled", "error", err)
+		return nil
+	}
+	slog.Info("email enabled", "smtp_host", cfg.Host)
+	return sender
+}
+
+// connectNewsletter builds the newsletter service, with links to
+// NEWSLETTER_BASE_URL. It returns nil when sender is nil or the URL is invalid.
+func connectNewsletter(sender mail.Sender) *newsletter.Service {
+	if sender == nil {
 		return nil
 	}
 	svc, err := newsletter.NewService(models.DB, sender, os.Getenv("NEWSLETTER_BASE_URL"))
@@ -181,6 +194,21 @@ func connectNewsletter() *newsletter.Service {
 		slog.Warn("newsletter disabled", "error", err)
 		return nil
 	}
-	slog.Info("newsletter enabled", "smtp_host", cfg.Host)
+	return svc
+}
+
+// connectAccounts builds the account service. Its emails link to
+// NEWSLETTER_BASE_URL, the public site address, which also decides whether
+// session cookies are Secure. It returns nil when sender is nil or the URL is
+// invalid.
+func connectAccounts(sender mail.Sender) *accounts.Service {
+	if sender == nil {
+		return nil
+	}
+	svc, err := accounts.NewService(models.DB, sender, os.Getenv("NEWSLETTER_BASE_URL"))
+	if err != nil {
+		slog.Warn("accounts disabled", "error", err)
+		return nil
+	}
 	return svc
 }

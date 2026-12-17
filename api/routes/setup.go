@@ -3,9 +3,11 @@ package routes
 import (
 	"fmt"
 
+	"github.com/JacobPotter/poke-db/api/accounts"
 	"github.com/JacobPotter/poke-db/api/cache"
 	"github.com/JacobPotter/poke-db/api/metrics"
 	"github.com/JacobPotter/poke-db/api/newsletter"
+	"github.com/JacobPotter/poke-db/api/routes/accountroutes"
 	"github.com/JacobPotter/poke-db/api/routes/assetroutes"
 	"github.com/JacobPotter/poke-db/api/routes/evolutionroutes"
 	"github.com/JacobPotter/poke-db/api/routes/healthroutes"
@@ -25,6 +27,7 @@ type Option func(*options)
 
 type options struct {
 	newsletter     *newsletter.Service
+	accounts       *accounts.Service
 	trustedProxies []string
 }
 
@@ -32,6 +35,12 @@ type options struct {
 // service) they return 503.
 func WithNewsletter(svc *newsletter.Service) Option {
 	return func(o *options) { o.newsletter = svc }
+}
+
+// WithAccounts enables the account endpoints. Without it (or with a nil
+// service) they return 503.
+func WithAccounts(svc *accounts.Service) Option {
+	return func(o *options) { o.accounts = svc }
 }
 
 // WithTrustedProxies sets the IP addresses and CIDR ranges (see
@@ -86,6 +95,7 @@ func SetupRouter(db *gorm.DB, store storage.ObjectStore, c cache.Cache, opts ...
 		evolutionroutes.RegisterRoutes(v1, db, c)
 		assetroutes.RegisterRoutes(v1, store)
 		newsletterroutes.RegisterRoutes(v1, o.newsletter)
+		accountroutes.RegisterRoutes(v1, o.accounts)
 		healthroutes.RegisterRoutes(v1, db)
 	}
 	return router

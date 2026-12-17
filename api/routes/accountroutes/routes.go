@@ -1,0 +1,25 @@
+// Package accountroutes registers the account endpoints.
+package accountroutes
+
+import (
+	"github.com/JacobPotter/poke-db/api/accounts"
+	"github.com/JacobPotter/poke-db/api/controllers"
+	"github.com/gin-gonic/gin"
+)
+
+// RegisterRoutes adds the account endpoints. svc may be nil, in which case
+// they return 503.
+func RegisterRoutes(router *gin.RouterGroup, svc *accounts.Service) {
+	h := controllers.NewAccountHandler(svc)
+	group := router.Group("/account", h.Available)
+	group.POST("/register", h.Register)
+	group.POST("/password-reset", h.RequestPasswordReset)
+	group.POST("/password", h.SetPassword)
+	group.POST("/login", h.Login)
+	group.POST("/logout", h.Logout)
+
+	signedIn := group.Group("", h.RequireSession)
+	signedIn.GET("", h.Get)
+	signedIn.PUT("/newsletter", h.SetNewsletter)
+	signedIn.DELETE("", h.Delete)
+}
