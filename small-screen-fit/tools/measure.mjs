@@ -1,4 +1,6 @@
-// Small-screen acceptance check for the PokeDB Pokédex.
+// No-page-scroll acceptance check for the PokeDB Pokédex, at every size (phones and the `md` desktop layout).
+// Covers desktop sizes, desktop parts, clipping by any overflow ancestor,
+// and nested page scrollers (Layout's own overflow-y-auto divs), not only document.scrollingElement.
 //
 // Run from frontend/ with the dev server on :5173 (so `playwright` resolves from its node_modules).
 // Results go to $TMPDIR/pokedb-small-screen unless --out / --json say otherwise:
@@ -8,8 +10,11 @@
 //   node <path>/measure.mjs --views stats1,evo133 --viewports 360x640,667x375 --themes light
 //   node <path>/measure.mjs --webkit              # adds the iOS sanity runs (375x667, 390x844 stats in WebKit)
 //
-// Fails (exit 1) when, at any target viewport, the page scrolls vertically or horizontally, or a
-// Pokédex part ends below the viewport (clipped by overflow-hidden). Screens may scroll inside.
+// Fails (exit 1) when, at any target viewport, the page scrolls vertically or horizontally, any element outside
+// the two screens scrolls vertically (e.g. Layout's md:overflow-y-auto div), or a Pokédex part ends outside the
+// viewport or outside an ancestor that clips it (overflow hidden/auto). Screens may scroll inside.
+//   --viewports 1024x600,320x568   any WxH list; sizes not in ALL_VIEWPORTS are accepted too.
+//   --desktop-only / --phone-only  restrict to the md layout's sizes or to the clamshell's sizes.
 import {createRequire} from 'node:module';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -19,7 +24,7 @@ const require = createRequire(path.join(process.env.PW_FRONTEND ?? process.cwd()
 const {chromium, webkit} = require('playwright');
 
 // Results go to a temp folder by default, never into the repo.
-const RESULTS = path.join(os.tmpdir(), 'pokedb-small-screen');
+const RESULTS = process.env.POKEDB_RESULTS ?? path.join(os.tmpdir(), 'pokedb-small-screen');
 const args = process.argv.slice(2);
 const flag = (name) => args.includes(`--${name}`);
 const opt = (name, def) => {
@@ -36,12 +41,20 @@ const INJECT_JS = opt('inject-js', null);
 const SHOTS = !flag('check');
 const CONCURRENCY = Number(opt('concurrency', 4));
 
+// Phones (clamshell) first, then the md desktop layout: (min-width: 768px) and (min-height: 501px).
 const ALL_VIEWPORTS = [
-    {w: 360, h: 640}, {w: 375, h: 667}, {w: 390, h: 844}, {w: 430, h: 932},
+    {w: 320, h: 568}, {w: 360, h: 640}, {w: 375, h: 667}, {w: 390, h: 844}, {w: 430, h: 932},
     {w: 667, h: 375}, {w: 844, h: 390},
+    {w: 768, h: 501}, {w: 800, h: 560}, {w: 1024, h: 600}, {w: 1280, h: 720}, {w: 1280, h: 800},
+    {w: 1440, h: 900}, {w: 1920, h: 1080},
 ];
+const isDesktopSize = (v) => v.w >= 768 && v.h >= 501;
 const vpFilter = opt('viewports', null)?.split(',');
-const VIEWPORTS = vpFilter ? ALL_VIEWPORTS.filter(v => vpFilter.includes(`${v.w}x${v.h}`)) : ALL_VIEWPORTS;
+let VIEWPORTS = vpFilter
+    ? vpFilter.map(s => ALL_VIEWPORTS.find(v => `${v.w}x${v.h}` === s) ?? {w: Number(s.split('x')[0]), h: Number(s.split('x')[1])})
+    : ALL_VIEWPORTS;
+if (flag('desktop-only')) VIEWPORTS = VIEWPORTS.filter(isDesktopSize);
+if (flag('phone-only')) VIEWPORTS = VIEWPORTS.filter(v => !isDesktopSize(v));
 const THEMES = opt('themes', 'light,dark').split(',');
 
 async function settle(page) {
@@ -55,7 +68,8 @@ const VIEWS = {
     stats1: {name: 'pokemon-stats1', url: '/pokemon/stats?pokemonId=1'},
     // ?pokemonId= is ignored on load (the page's first Pokémon is shown), so pick from the thumbnail strip.
     stats6: {name: 'pokemon-stats6', url: '/pokemon/stats?page=1', after: (page) => page.getByRole('button', {name: 'Charizard #006'}).click()},
-    evo133: {name: 'pokemon-evolution133', url: '/pokemon/evolutions?page=17', after: (page) => page.getByRole('button', {name: 'Eevee #133'}).click()},
+    // Pages hold 8 Pokémon on phones and 6 on desktop, so Eevee is on page 17 or 23.
+    evo133: {name: 'pokemon-evolution133', url: (vp) => `/pokemon/evolutions?page=${isDesktopSize(vp) ? 23 : 17}`, after: (page) => page.getByRole('button', {name: 'Eevee #133'}).click()},
     evo1: {name: 'pokemon-evolution1', url: '/pokemon/evolutions?pokemonId=1'},
     filter: {
         name: 'pokemon-filter', url: '/pokemon/stats?pokemonId=1', after: async (page) => {
@@ -100,6 +114,8 @@ function collect() {
     const leftViewport = leftHousing ? [...leftHousing.children].find(c => getComputedStyle(c).overflowY === 'auto') : null;
     const statusDots = leftHousing?.lastElementChild?.getAttribute('aria-hidden') === 'true' ? leftHousing.lastElementChild : null;
     const right = q('[data-testid=right-screen-container]');
+    const desktopGrid = q('[data-testid=desktop-hinge]')?.nextElementSibling ?? null;
+    const isDesktop = Boolean(desktopGrid);
 
     const parts = {
         layoutRoot: box(q('#root > div')),
@@ -119,7 +135,13 @@ function collect() {
         viewPills: box(q('[data-testid=keyboard-button-container]')),
         controls: box(q('[data-testid=left-hardware-controls]')),
         dpad: box(q('[data-testid=left-hardware-controls] [role=group]')),
-        chin: box(chin),
+        chin: isDesktop ? null : box(chin),
+        // Desktop (md) parts.
+        desktopHinge: box(q('[data-testid=desktop-hinge]')),
+        desktopGrid: box(desktopGrid),
+        leftPanel: box(desktopGrid?.children[0]),
+        rightPanel: box(desktopGrid?.children[2]),
+        divider: isDesktop ? box(chin) : null,
     };
 
     const scrollInfo = (el) => el ? {
@@ -217,15 +239,69 @@ function collect() {
     }
 
     const se = document.scrollingElement;
-    const keys = ['antenna', 'header', 'leftScreen', 'thumbSlider', 'hinge', 'rightScreen', 'viewPills', 'controls', 'chin'];
-    const clipped = keys.filter(k => parts[k] && parts[k].h > 0 && (parts[k].bottom > innerHeight + 0.5 || parts[k].top < -0.5));
+    const keys = ['antenna', 'header', 'leftScreen', 'thumbSlider', 'hinge', 'rightScreen', 'viewPills', 'controls', 'chin',
+        'desktopGrid', 'leftPanel', 'rightPanel', 'divider'];
+    const els = {
+        antenna, header, leftScreen: leftContainer, thumbSlider: q('[data-testid=tab-button-keypad-grid]'),
+        hinge: q('[data-testid=mobile-hinge]'), rightScreen: right, viewPills: q('[data-testid=keyboard-button-container]'),
+        controls: q('[data-testid=left-hardware-controls]'), chin: isDesktop ? null : chin,
+        desktopGrid, leftPanel: desktopGrid?.children[0], rightPanel: desktopGrid?.children[2], divider: isDesktop ? chin : null,
+    };
+    // A part is clipped when it ends outside the viewport, or outside any ancestor whose overflow clips it.
+    const clipReason = (el) => {
+        if (!el) return null;
+        const b = el.getBoundingClientRect();
+        if (b.height === 0) return null;
+        if (b.bottom > innerHeight + 0.5 || b.top < -0.5) return 'viewport';
+        for (let a = el.parentElement; a && a !== document.body; a = a.parentElement) {
+            const cs = getComputedStyle(a);
+            if (cs.overflowY === 'visible' || cs.display === 'contents') continue;
+            const ab = a.getBoundingClientRect();
+            if (b.bottom > ab.bottom + 0.5 || b.top < ab.top - 0.5) return a.dataset.testid ?? a.tagName.toLowerCase();
+        }
+        return null;
+    };
+    const clipped = keys.filter(k => clipReason(els[k]));
+    // Information only (not a failure): parts cut off sideways by a clipping ancestor, e.g. the D-pad at 768px wide.
+    const clipXReason = (el) => {
+        if (!el) return null;
+        const b = el.getBoundingClientRect();
+        if (b.width === 0) return null;
+        for (let a = el.parentElement; a && a !== document.body; a = a.parentElement) {
+            const cs = getComputedStyle(a);
+            if (cs.overflowX === 'visible' || cs.display === 'contents') continue;
+            const ab = a.getBoundingClientRect();
+            if (b.right > ab.right + 0.5 || b.left < ab.left - 0.5) return a.dataset.testid ?? a.tagName.toLowerCase();
+        }
+        return null;
+    };
+    const xEls = {...els, dpad: q('[data-testid=left-hardware-controls] [role=group]'), header};
+    const clippedX = Object.keys(xEls).filter(k => clipXReason(xEls[k]));
+    // Information only: visible labels cut with an ellipsis (status LCD, tab labels).
+    const truncated = [...(pokedexRoot?.querySelectorAll('*') ?? [])]
+        .filter(el => getComputedStyle(el).textOverflow === 'ellipsis' && el.scrollWidth > el.clientWidth + 1 && (el.checkVisibility?.() ?? true) && el.textContent.trim())
+        .map(el => el.textContent.trim().slice(0, 30));
+    const clippedBy = Object.fromEntries(clipped.map(k => [k, clipReason(els[k])]));
+    // Elements outside the two screens that scroll vertically: they are page scroll, whatever the document does.
+    const screenRoots = [leftViewport, right].filter(Boolean);
+    const pageScrollers = [];
+    const innerScrollers = [];
+    for (const el of document.querySelectorAll('body *')) {
+        const cs = getComputedStyle(el);
+        if (!['auto', 'scroll'].includes(cs.overflowY)) continue;
+        if (el.scrollHeight <= el.clientHeight + 1) continue;
+        const label = el.dataset.testid ?? (el.id ? '#' + el.id : el.tagName.toLowerCase() + '.' + [...el.classList].slice(0, 3).join('.'));
+        const entry = {label, scrollH: el.scrollHeight, clientH: el.clientHeight, excess: el.scrollHeight - el.clientHeight};
+        if (screenRoots.some(r => r === el || r.contains(el))) innerScrollers.push(entry); else pageScrollers.push(entry);
+    }
     return {
         innerWidth, innerHeight,
         scrollHeight: se.scrollHeight, scrollWidth: se.scrollWidth,
         overflow: se.scrollHeight - innerHeight,
         overflowX: se.scrollWidth - innerWidth,
         chassisClipped: chassis ? chassis.scrollHeight > chassis.clientHeight + 1 : null,
-        clipped,
+        clipped, clippedBy, pageScrollers, innerScrollers, clippedX, truncated,
+        screenSizes: {left: leftViewport ? Math.round(leftViewport.clientHeight) : null, right: right ? Math.round(right.clientHeight) : null},
         mobileLayout: Boolean(q('[data-testid=pokedex-mobile-clamshell]')),
         parts,
         screens: {left: scrollInfo(leftViewport), right: scrollInfo(right)},
@@ -242,7 +318,8 @@ async function run(browserType, browserName, vp, theme, viewKey, extra = {}) {
     const context = await browser.newContext({
         viewport: {width: vp.w, height: vp.h},
         deviceScaleFactor: 2,
-        ...(browserName === 'chromium' ? {isMobile: true, hasTouch: true} : {hasTouch: true, isMobile: true}),
+        // Phones get a touch, mobile context; md sizes a desktop one (mouse, hover). WebKit has no isMobile.
+        ...(isDesktopSize(vp) ? {} : (browserName === 'chromium' ? {isMobile: true, hasTouch: true} : {hasTouch: true})),
         colorScheme: theme,
     });
     await context.addInitScript(([t, css]) => {
@@ -258,7 +335,7 @@ async function run(browserType, browserName, vp, theme, viewKey, extra = {}) {
     const page = await context.newPage();
     const id = `${view.name}-${vp.w}x${vp.h}-${theme}${extra.suffix ?? ''}${browserName === 'webkit' ? '-webkit' : ''}`;
     try {
-        await page.goto(BASE + view.url);
+        await page.goto(BASE + (typeof view.url === 'function' ? view.url(vp) : view.url));
         await settle(page);
         if (view.after) {
             await view.after(page);
@@ -300,8 +377,12 @@ if (!flag('no-extra') && !viewFilter) {
     }
 }
 if (flag('webkit')) {
-    for (const vp of [{w: 375, h: 667}, {w: 390, h: 844}]) {
+    // iOS sanity runs, plus Safari-on-Mac sanity at the short desktop sizes.
+    for (const vp of [{w: 320, h: 568}, {w: 375, h: 667}, {w: 390, h: 844}]) {
         jobs.push(() => run(webkit, 'webkit', vp, 'light', 'stats1'));
+    }
+    for (const vp of [{w: 768, h: 501}, {w: 1024, h: 600}, {w: 1280, h: 800}]) {
+        for (const k of ['stats1', 'types', 'newsletter']) jobs.push(() => run(webkit, 'webkit', vp, 'light', k));
     }
 }
 
@@ -312,7 +393,7 @@ await Promise.all(Array.from({length: CONCURRENCY}, async () => {
         const j = jobs[next++];
         const r = await j();
         results.push(r);
-        const status = r.error ? `ERROR ${r.error}` : `overflow=${r.overflow} x=${r.overflowX}${r.clipped?.length ? ` clipped=${r.clipped}` : ''}`;
+        const status = r.error ? `ERROR ${r.error}` : `overflow=${r.overflow} x=${r.overflowX}${r.pageScrollers?.length ? ` scrollers=${r.pageScrollers.map(p => `${p.label}+${p.excess}`).join(',')}` : ''}${r.clipped?.length ? ` clipped=${r.clipped.map(k => `${k}<${r.clippedBy[k]}`).join(',')}` : ''} screens=${r.screenSizes?.left}/${r.screenSizes?.right}${r.clippedX?.length ? ` [info: x-clipped ${r.clippedX}]` : ''}${r.truncated?.length ? ` [info: truncated ${JSON.stringify(r.truncated)}]` : ''}`;
         console.log(`${r.id.padEnd(48)} ${status}`);
     }
 }));
@@ -320,9 +401,9 @@ results.sort((a, b) => a.id.localeCompare(b.id));
 fs.mkdirSync(path.dirname(JSON_OUT), {recursive: true});
 fs.writeFileSync(JSON_OUT, JSON.stringify(results, null, 2));
 
-const failures = results.filter(r => r.acceptance !== false && (r.error || r.overflow > 0 || r.overflowX > 0 || (r.clipped?.length ?? 0) > 0));
+const failures = results.filter(r => r.acceptance !== false && (r.error || r.overflow > 0 || r.overflowX > 0 || (r.clipped?.length ?? 0) > 0 || (r.pageScrollers?.length ?? 0) > 0));
 console.log(`\n${results.length} runs, ${failures.length} failing. Measurements: ${JSON_OUT}`);
 for (const f of failures) {
-    console.log(`FAIL ${f.id}: ${f.error ?? `page overflow ${f.overflow}px, horizontal ${f.overflowX}px${f.clipped?.length ? `, clipped: ${f.clipped.join(', ')}` : ''}`}`);
+    console.log(`FAIL ${f.id}: ${f.error ?? `page overflow ${f.overflow}px, horizontal ${f.overflowX}px${f.pageScrollers?.length ? `, page scrollers: ${f.pageScrollers.map(p => `${p.label} +${p.excess}`).join(', ')}` : ''}${f.clipped?.length ? `, clipped: ${f.clipped.map(k => `${k} by ${f.clippedBy[k]}`).join(', ')}` : ''}`}`);
 }
 process.exit(failures.length ? 1 : 0);

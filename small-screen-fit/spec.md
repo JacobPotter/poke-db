@@ -7,39 +7,60 @@ Mockups and before/after captures: [PokeDB small-screen fit: review and mockups]
 
 ## Goal
 
-Below the `md` screen (`(min-width: 768px) and (min-height: 501px)`), the page and the Pokédex chassis never scroll.
-The whole interface fits inside `100dvh`, so the browser bars count. Only the inside of the two screens may
-scroll, as on desktop. The desktop layout does not change: every `md:` value stays as it is.
+At every viewport size, the page and the Pokédex chassis never scroll. The whole interface fits inside `100dvh`, so
+the browser bars count. Only the inside of the two screens may scroll.
 
-Target sizes, all of which must fit: 360×640, 375×667, 390×844, 430×932 in portrait; 667×375, 844×390 in
-landscape. This covers every page: Pokémon (Stats, Evolution, Filter form, Filter results), Types, Evolutions,
-Moves and Newsletter, in light and dark mode.
+- **Below the `md` screen** (`(min-width: 768px) and (min-height: 501px)`): C1–C17, C23 and C24 make the clamshell fit.
+- **At `md` and up:** the desktop layout already fits from 580px tall. Its look there must not change, and
+  screenshots stay pixel-identical. The one intended exception is C25, which fixes a clipped D-pad at 768–839px wide.
+- **On desktops 501–579px tall** (the new `squat` screen): C18–C22 shrink decoration and controls, so the screens keep
+  roughly the size they have at 580px.
 
-This reverses the "mobile page grows and scrolls" decision from #184.
+Target sizes, all of which must fit:
+
+- Phones, portrait: 320×568, 360×640, 375×667, 390×844, 430×932.
+- Phones, landscape: 667×375, 844×390.
+- Desktop and tablet (`md`): 768×501, 800×560, 1024×600, 1280×720, 1280×800, 1440×900, 1920×1080.
+
+This covers every page: Pokémon (Stats, Evolution, Filter form, Filter results), Types, Evolutions, Moves and
+Newsletter, in light and dark mode. The on-screen-keyboard stand-in (390×360, Newsletter with the email field
+focused) is measured too, but isn't part of acceptance: it must keep flipping to the `short` layout (F10).
+
+This reverses the "mobile page grows and scrolls" decision from #184, and removes the desktop's 580px floor.
 
 ## Acceptance check
 
-[`small-screen-fit/measure.mjs`](tools/measure.mjs) opens every view at every target size in
-Playwright. It measures `document.scrollingElement.scrollHeight` against `innerHeight`, horizontal overflow, and
-whether any Pokédex part ends outside the viewport. It exits 1 if any of those fails. Run it from `frontend/`
+[`small-screen-fit/measure.mjs`](small-screen-fit/measure.mjs) opens every view at every target size in
+Playwright. It exits 1 if any of these fails:
+
+- `document.scrollingElement.scrollHeight` is taller than `innerHeight`;
+- the page overflows horizontally;
+- an element outside the two screens scrolls vertically, such as Layout's own divs;
+- a Pokédex part ends outside the viewport, or outside an ancestor that clips it.
+
+`--desktop-only` and `--phone-only` limit the sizes, and `--viewports` takes any `WxH`. Run it from `frontend/`
 with the API on :8080 and `npm run dev` on :5173:
 
 ```bash
-node <path-to>/measure.mjs --check
+node ../docs/ui/small-screen-fit/measure.mjs --check
 ```
 
 ```bash
-node <path-to>/measure.mjs --webkit
+node ../docs/ui/small-screen-fit/measure.mjs --webkit
 ```
 
 `--webkit` adds iOS runs. Without `--check` it also saves screenshots. Results go to `$TMPDIR/pokedb-small-screen`.
 To preview a change before editing classes, inject CSS:
-`--inject <path-to>/proposed.css --inject-js <path-to>/proposed.js --tag proposed`.
-[`proposed.css`](tools/proposed.css) is the whole proposal as CSS overrides, commented by change ID.
+`--inject ../docs/ui/small-screen-fit/proposed.css --inject-js ../docs/ui/small-screen-fit/proposed.js --tag proposed`.
+[`proposed.css`](small-screen-fit/proposed.css) is the whole proposal as CSS overrides, commented by change ID.
 It only applies to pages that render the mobile clamshell, and it is a verification aid, not the implementation.
 
-Done means: `--check` and `--webkit` both exit 0, the desktop screenshots at 1280×800 and 1440×900 are
-unchanged, and the Vitest tests below pass.
+Done means:
+
+- `--check` and `--webkit` both exit 0.
+- The desktop screenshots at 1024×600, 1280×720, 1280×800, 1440×900 and 1920×1080 are byte-identical before and
+  after, for every view in light and dark mode.
+- The Vitest tests below pass.
 
 ## Today
 
@@ -55,11 +76,15 @@ Page overflow in px, light mode. Dark mode is identical, and WebKit matches Chro
 | Evolutions / Moves       |     488 |     461 |     284 |     196 |      76 |      13 |
 | Newsletter               |     457 |     430 |     253 |     152 |     206 |     175 |
 
+The new sizes: at 320×568 every view overflows by 560–912px. Desktops 501–579px tall scroll by exactly
+`580 − height` (79px at 768×501, 20px at 800×560) in every view. From 580px tall and up, no view scrolls and nothing
+is clipped.
+
 Below 640px wide the Pokémon page is 1177px tall whatever the phone's height, because every part has a fixed
 height. At 360×640 the chrome outside the two screen viewports costs about 472px.
 
-![Pokémon Stats at 360×640 today, full length](now/pokemon-stats6-360x640-light.png)
-![Pokémon Stats at 360×640 with the proposal applied](proposed/pokemon-stats6-360x640-light.png)
+![Pokémon Stats at 360×640 today, full length](small-screen-fit/now-stats-360x640.png)
+![Pokémon Stats at 360×640 with the proposal applied](small-screen-fit/proposed-stats-360x640.png)
 
 ## Findings
 
@@ -80,6 +105,16 @@ height. At 360×640 the chrome outside the two screen viewports costs about 472p
 | F13 | Minor    | Light-mode contrast on the type list is low: 3.7:1 for text, 3.2:1 for badges.                                                                                                       | C12                |
 | F14 | Minor    | Inner scroll areas need `overscroll-contain`, or they trigger pull-to-refresh and rubber-banding.                                                                                     | C4                 |
 | F15 | Bug      | `?pokemonId=` is ignored on load (`usePokemon.ts`), so deep links open the page's first Pokémon. Outside this brief: fix it separately.                                                     | –                  |
+| D1  | Blocker  | Desktops 501–579px tall scroll by `580 − height`. `md:min-h-[580px]` on both `Layout.tsx` divs beats `md:h-screen md:max-h-screen`.                                                   | C1                 |
+| D2  | Major    | Both Layout divs are `md:overflow-y-auto`, so the layout can become a page scroller of its own even when `document` doesn't scroll.                                                     | C1                 |
+| D3  | Major    | With C1 alone, short desktops fit but the screens shrink: at 768×501 the sprite viewport is 197px and the info screen 240px.                                                          | C18–C22            |
+| D4  | Major    | At 320×568 the Types tabs truncate to "Summa…" and "Match…".                                                                                                                          | C23                |
+| D5  | Minor    | At 320×568 the status LCD has about 96px, and "#001 BULBASAUR" needs about 109.                                                                                                       | C24                |
+| D7  | Minor    | Below about 840px wide, the desktop D-pad's right arm is clipped by the left panel's `overflow-hidden` at every height (768×1024 included).                                          | C21, C25           |
+| D8  | Minor    | At 768px wide the Types list truncates "Fighting" and "Electric". Not addressed here.                                                                                                 | –                  |
+| D9  | Info     | Tailwind 3.4 emits `.h-dvh` before `.h-screen`, so `h-screen h-dvh` resolves to `100vh`. Use `h-dvh` alone.                                                                            | C1                 |
+| D10 | Info     | `max-*` variants aren't generated, because `md` is a raw screen. Narrow and short-desktop rules need their own raw screens.                                                            | C18, C23, C25      |
+| D11 | Info     | Windows under 768px wide but over 500px tall in landscape (700×520) get the portrait clamshell, with an 82–90px sprite screen. It fits. Not addressed here.                           | –                  |
 
 ## Height budget (measured with the proposal applied)
 
@@ -105,17 +140,27 @@ Each change lists the file, today's classes and the proposed classes. "Desktop" 
 unaffected. **Verified** means it was injected and measured at all six sizes in light and dark mode. **Mocked**
 means its size was checked with a stand-in. **Untested** means it was not tried.
 
-### C1: page is exactly one viewport tall · `components/layout/Layout.tsx` · verified
+### C1: page is exactly one viewport tall, at every size · `components/layout/Layout.tsx` · verified
 
 - Outer div:
   - Today: `w-full min-h-screen min-h-[100dvh] md:min-h-[580px] md:h-screen md:max-h-screen md:overflow-y-auto`
-  - Proposed: `w-full h-[100dvh] overflow-y-hidden md:h-screen md:min-h-[580px] md:max-h-screen md:overflow-y-auto`
-- Inner div: replace `min-h-screen min-h-[100dvh]` with `h-full`. Keep the rest.
+  - Proposed: `w-full h-dvh overflow-hidden`
+- Inner div:
+  - Replace `min-h-screen min-h-[100dvh] md:min-h-[580px] md:h-screen md:max-h-screen` with `h-full`.
+  - Drop `md:overflow-y-auto`.
+  - Keep the rest.
 - `<main>`:
   - Today: `w-full flex-grow flex items-center justify-center md:h-full md:min-h-0 …`
   - Proposed: `w-full flex-grow flex items-stretch md:items-center justify-center min-h-0 md:h-full md:max-h-full md:overflow-hidden`
-- Update the comment ("Below md the page grows with its content and scrolls").
-- Desktop: the `md:` values are unchanged.
+- Use `h-dvh` alone (D9).
+- Update the comment: the page never scrolls at any size, and only the screens scroll.
+- Update `components/layout/tests/Layout.test.tsx` (lines 87–96), which asserts the removed classes. Assert `h-dvh`
+  and `overflow-hidden` on the outer div, and `h-full` on the inner one.
+- Desktop:
+  - The 580px floor and both `md:overflow-y-auto` go.
+  - From 580px tall nothing scrolled before, so the render is unchanged: 100 of 100 screenshots are byte-identical
+    from 1024×600 to 1920×1080.
+  - Under 580px tall, the frame now fits the window, and C18–C22 give the screens their room back.
 
 ### C2: Pokédex root and chassis fill the height · `components/ui/pokedex/Pokedex.tsx` · verified
 
@@ -288,6 +333,102 @@ longer sit below the screen's fold at 360×640.
 - A speaker hint on the sprite (it plays the cry): `<SpeakerWaveIcon aria-hidden className="absolute bottom-1 right-1 w-4 h-4 md:hidden …"/>` inside the cry button.
 - A bottom fade on screens that scroll.
 
+Changes C18–C25 cover the sizes added later: desktops under 580px tall, phones under 360px wide, and narrow desktops. They come from a second review on 2026-12-17. **Verified** there means injected and measured at all 14 sizes in light and dark mode, with the pixel diff at 580px and taller. The real Tailwind output for each new `squat:` and `narrow:` class was checked with the Tailwind CLI: every class is generated, and the new screens' media blocks come after `md:` and `lg:`.
+
+### C18: a `squat` screen for short desktops · `tailwind.config.js` · verified
+
+Add under `theme.extend.screens`, after `short`:
+
+```js
+// The two-screen desktop Pokédex in a window under 580px tall: shrink decoration so the screens keep their size.
+// Nothing styled with it applies at 580px and up, so the desktop look there is unchanged.
+'squat': {raw: '(min-width: 768px) and (min-height: 501px) and (max-height: 579px)'},
+```
+
+- Why 579: today's frame was designed for the 580px floor and never scrolls from 580 up, and the look at 580+ must
+  not change. A 640px threshold would change 1024×600, a common netbook and tablet size.
+- Keep it in `extend` so it sorts after `md`/`lg`; verified in the generated CSS.
+- Desktop: only active at 501–579px tall.
+
+### C19: compact desktop header on short desktops · `components/ui/pokedex/Pokedex.tsx` (desktop header) · verified
+
+Saves 22px: the header goes from 44 to 28px, and the gap under it from 10 to 4px.
+
+- Header row: `hidden md:flex items-center justify-between w-full mb-2 md:mb-2.5 px-1 shrink-0` gets `squat:mb-1`.
+- Blue sensor lens: `relative w-11 h-11 lg:w-12 lg:h-12 … p-1 …` gets `squat:w-7 squat:h-7 squat:p-0.5`.
+  The refresh, newsletter and theme buttons are already 28px tall at `md`, so the row is 28px.
+- Desktop at 580px+: unchanged (`squat` only).
+
+### C20: sprite-screen housing drops its top decoration row on short desktops · `PokedexScreens.tsx` (`LeftScreenContainer`) · verified
+
+Saves 24px.
+
+- Top two-red-dots row: `hidden md:flex justify-center items-center gap-4 pb-1.5 shrink-0` gets `squat:hidden`.
+  **This removes decoration**: the two red dots above the sprite screen disappear on desktops under 580px tall.
+  The SIGNAL row below the screen stays.
+- Housing padding: `p-1.5 sm:p-2 md:p-3` gets `squat:p-2`.
+- Desktop at 580px+: unchanged.
+
+### C21: smaller D-pad on short desktops · `LeftHardwareControls.tsx` (`DPad`) · verified
+
+Saves 24px: the hardware controls go from 116 to 92px.
+
+- D-pad grid: `relative grid grid-cols-3 grid-rows-3 w-[132px] h-[132px] md:w-24 md:h-24 …` gets
+  `squat:w-[72px] squat:h-[72px]`. Use the arbitrary value: `w-18`/`h-18` are not generated (F12).
+- Each arm cell becomes 24px. That is a mouse-and-trackpad layout, and the chevrons (`md:w-5 md:h-5`) still fit.
+- As a side effect, this removes D7's horizontal clipping at 768–800px wide on short desktops (except on Filter
+  results, whose longer LCD readout still pushes it).
+- Desktop at 580px+: unchanged.
+
+### C22: tighter vertical rhythm on short desktops · `Pokedex.tsx`, `TabButton.tsx`, `KeyboardButton.tsx` · verified
+
+Saves about 30px.
+
+- Chassis: `… pt-1.5 sm:pt-2 md:pt-2.5 lg:pt-3 pb-1.5 sm:pb-2 md:pb-2.5 lg:pb-3 …` gets `squat:pt-1.5 squat:pb-1.5`.
+- Both desktop panels: `flex flex-col gap-2 sm:gap-2.5 md:gap-2.5 lg:gap-3 …` get `squat:gap-1.5`.
+- `TabButtonContainer`: `p-1 sm:p-1.5 md:p-2` gets `squat:p-1`.
+- `KeyboardButtonContainer`: `p-1.5 sm:p-2` gets `squat:p-1`. The 44px buttons stay 44px.
+- Measured at 768×501: grid 427px, i.e. left `329 + 6 + 92` and right `292 + 6 + 67 + 56`. The whole page is 501px.
+- Desktop at 580px+: unchanged.
+
+### C23: Types tabs stack icon over label under 360px · `tailwind.config.js`, `TabButton.tsx` · verified
+
+Builds on C9.
+
+- Add under `theme.extend.screens`: `'narrow': {raw: '(max-width: 359px)'}`. A new raw screen is needed because
+  `max-*` variants aren't generated with the raw `md` screen (D10).
+- `TabButton` layout (after C9): `flex items-center justify-center gap-1.5 px-1.5 short:gap-1 short:px-1 md:gap-0 md:p-1`
+  gets `narrow:flex-col narrow:gap-0.5 narrow:px-0.5`.
+- Icon wrapper (after C9): `w-5 h-5 shrink-0 md:w-full md:h-full` gets `narrow:w-4 narrow:h-4`.
+- Measured at 320×568 and 280×653: Summary, Matchups and Matrix are whole, each tab is 44px tall, and nothing is truncated.
+- Desktop: `narrow` never overlaps `md` (that needs 768px+).
+
+### C24: status LCD fits under 360px · `Pokedex.tsx` (mobile header from C7) · mocked
+
+- Header row (C7's `[refresh][LCD flex-1][newsletter][theme]`): `gap-2` gets `narrow:gap-1`.
+- LCD box: `px-2` gets `narrow:px-1`.
+- LCD text: `font-mono font-bold text-xs … tracking-wider truncate` gets `narrow:text-[11px] narrow:tracking-normal`.
+- Result at 320: readouts of up to 14 characters fit ("#001 BULBASAUR", "#006 CHARIZARD", "TYPE: POISON",
+  "TYPE: ELECTRIC"). Longer ones such as "#004 CHARMANDER" still end in an ellipsis. The full name is in the summary
+  heading right below, and in the LCD's `aria-label`.
+- Decided: 11px, under the spec's 12px floor, but only below 360px wide.
+- Mocked on top of the C7 clone. `proposed.css` also models C7's real single-row `gap-2` header. The spec's mock
+  kept the old two groups plus 6px margins, which under-reports the LCD's width by about 30px.
+- Desktop: unaffected.
+
+
+### C25: smaller D-pad on narrow desktops · `tailwind.config.js`, `LeftHardwareControls.tsx` (`DPad`) · untested
+
+Fixes D7: below about 840px wide, the D-pad's right arm is clipped by the left panel at every height, iPad
+portrait (768×1024) included. This is an intended desktop look change, but only at 768–839px wide.
+
+- Add under `theme.extend.screens`: `'slim': {raw: '(min-width: 768px) and (max-width: 839px)'}`.
+- D-pad grid: add `slim:w-[72px] slim:h-[72px]` next to C21's `squat:` pair.
+- If 72px still clips on Filter results (its longer LCD readout pushes the D-pad), also give the LCD column
+  `min-w-0` with a truncating readout at `slim` and `squat`.
+- Verify with `measure.mjs --viewports 768x600,768x800,768x1024,800x800,820x1180`. No part may be clipped
+  horizontally (`clippedX`). 840px wide and up must stay byte-identical.
+
 ## Tests
 
 - `components/ui/pokedex/tests/Pokedex.test.tsx` checks today's mobile behaviour. Rewrite these tests for the new one:
@@ -304,14 +445,17 @@ expect(root.scrollHeight).toBeLessThanOrEqual(window.innerHeight);
 expect(root.scrollWidth).toBeLessThanOrEqual(window.innerWidth);
 ```
 
-  Restore the original viewport afterwards, as the existing tests do. Cover `PokemonPage`, `TypesPage`,
-  `NewsletterPage` and `EvolutionsPage`.
+  Use every target size, desktop included. Restore the original viewport afterwards, as the existing tests do.
+  Cover `PokemonPage`, `TypesPage`, `NewsletterPage` and `EvolutionsPage`. On desktop sizes, also assert that the
+  Layout divs don't scroll (`scrollHeight <= clientHeight`).
+- Update `components/layout/tests/Layout.test.tsx` for C1.
 - Add tests for C8: the navigator arrows call previous and next, and roll over pages.
 
 ## Suggested order: three stacked PRs
 
-1. **Fit**: C1–C6, C11, C15, and the no-overflow tests. Every view fits.
-2. **Controls**: C7–C10, C13, C14, C16. Header LCD, navigator, tabs and the compact summary.
+1. **Fit**: C1–C6, C11, C15, C18–C22, and the no-overflow tests. Every view fits at every size.
+2. **Controls**: C7–C10, C13, C14, C16, C23–C25. Header LCD, navigator, tabs, the compact summary, and the narrow
+   desktop D-pad.
 3. **Light-mode contrast**: C12. Independent of the others; it also fixes desktop.
 
 Every UI PR includes before and after screenshots, uploaded to the `pr-screenshots` branch.
@@ -321,6 +465,7 @@ Every UI PR includes before and after screenshots, uploaded to the `pr-screensho
 - C7 and C8 were mocks: the LCD was a cloned element and the arrows were pseudo-elements. Their size is
   verified, but not their markup or behaviour.
 - C10's `short:` label fix, C16 and C17.
-- Desktop safety of the real class edits. The injection never touched desktop, so this rests on the `md:`
-  overrides. Diff desktop screenshots after each PR.
+- Desktop safety of the real class edits. The phone injection never touched desktop, and the desktop injection
+  was diffed at 1024×600 and up. Diff desktop screenshots again after each PR.
+- C24 builds on the C7 mock. C25 is untested.
 - Real iOS and Android browser bars, and a real on-screen keyboard. The keyboard was simulated as 390×360.
