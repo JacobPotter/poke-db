@@ -186,7 +186,7 @@ export const PillButton = forwardRef<HTMLButtonElement, PillButtonProps>(({
 
     let sizeStyles = "w-10 h-3 sm:w-11 sm:h-3 md:w-12 md:h-3.5";
     if (size === "large") {
-        sizeStyles = "w-full h-8 sm:h-9 md:h-9.5 lg:h-10";
+        sizeStyles = "w-full h-11 md:h-9.5 lg:h-10";
     } else if (size === "medium") {
         sizeStyles = "w-14 sm:w-16 h-6 sm:h-7";
     }
@@ -241,7 +241,7 @@ export const BlackButton: FC<BlackButtonProps> = ({
             title={accessibleLabel}
             disabled={disabled}
             onClick={onClick}
-            className={`w-7 h-7 sm:w-8 sm:h-8 md:w-10 md:h-10 rounded-full bg-gradient-to-b from-slate-700 via-slate-800 to-slate-950 border-2 border-slate-950 shadow-lg active:scale-95 active:shadow-inner hover:brightness-110 focus:outline-none focus:ring-2 focus:ring-amber-400 transition-all flex items-center justify-center text-slate-200 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer ${className}`}
+            className={`w-11 h-11 md:w-10 md:h-10 rounded-full bg-gradient-to-b from-slate-700 via-slate-800 to-slate-950 border-2 border-slate-950 shadow-lg active:scale-95 active:shadow-inner hover:brightness-110 focus:outline-none focus:ring-2 focus:ring-amber-400 transition-all flex items-center justify-center text-slate-200 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer ${className}`}
         >
             {children || <div className="w-2 h-2 sm:w-2.5 sm:h-2.5 rounded-full bg-slate-600 shadow-inner"></div>}
         </button>

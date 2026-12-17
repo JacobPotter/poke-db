@@ -21,6 +21,8 @@ export default {
             },
             screens: {
                 '3xl': '1920px',
+                // Devices with a real hover (mouse, trackpad); touch screens leave hover styles stuck on.
+                'can-hover': {raw: '(hover: hover)'},
             },
             fontSize: {
                 'xxs': ['0.6rem', '0.8rem'],

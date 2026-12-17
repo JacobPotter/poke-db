@@ -373,6 +373,61 @@ describe('PokemonPage', () => {
         }
     });
 
+    it("should give header buttons, Play Cry and view tabs touch-sized targets on mobile", async () => {
+        await page.viewport(375, 812);
+        const {getByRole, container} = render(<PokemonPage/>, {}, loader);
+
+        await vi.waitFor(() => {
+            expect(container.textContent).toContain("Active Pokemon");
+        });
+
+        const targets = [
+            getByRole("button", {name: "Refresh Pokemon Data"}),
+            getByRole("link", {name: "Pokémon of the Week newsletter"}),
+            getByRole("switch"),
+            getByRole("button", {name: "Play Cry"}),
+            getByRole("radio", {name: "View Base Stats"}),
+            getByRole("radio", {name: "View Evolution Chain"}),
+            getByRole("radio", {name: "Filter"}),
+        ];
+        for (const target of targets) {
+            const rect = target.element().getBoundingClientRect();
+            expect(rect.height).toBeGreaterThanOrEqual(44);
+            expect(rect.width).toBeGreaterThanOrEqual(44);
+        }
+    });
+
+    it("should label the view tabs with text, not only icons", async () => {
+        const {getByRole, container} = render(<PokemonPage/>, {}, loader);
+
+        await vi.waitFor(() => {
+            expect(container.textContent).toContain("Active Pokemon");
+        });
+
+        expect(getByRole("radio", {name: "View Base Stats"}).element().textContent).toBe("Stats");
+        expect(getByRole("radio", {name: "View Evolution Chain"}).element().textContent).toBe("Evolution");
+        expect(getByRole("radio", {name: "Filter"}).element().textContent).toBe("Filter");
+    });
+
+    it("should use 16px filter fields on mobile so iOS doesn't zoom in", async () => {
+        await page.viewport(375, 812);
+        const {getByRole, container} = render(<PokemonPage/>, {}, loader);
+
+        await vi.waitFor(() => {
+            expect(container.textContent).toContain("Active Pokemon");
+        });
+
+        await getByRole("radio", {name: "Filter"}).click();
+        // Scope to the mobile copy: both Pokédex layouts render the form, with the same ids.
+        const fields = () => container.querySelectorAll("[data-testid='pokedex-mobile-clamshell'] form input, [data-testid='pokedex-mobile-clamshell'] form select");
+        await vi.waitFor(() => {
+            expect(fields().length).toBe(2);
+        });
+        for (const field of Array.from(fields())) {
+            expect(parseFloat(getComputedStyle(field).fontSize)).toBeGreaterThanOrEqual(16);
+        }
+    });
+
     it("should select base stats when clicking red pill button and not toggle away when already selected", async () => {
         const {getByRole, container} = render(<PokemonPage/>, {}, loader);
 
