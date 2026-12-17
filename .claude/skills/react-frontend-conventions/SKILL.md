@@ -82,7 +82,8 @@ Components are grouped by domain under `src/components/<domain>/`:
 | `pages/` | Page-level components |
 | `pokemon/` | Pokemon-specific UI (cards, details, pokedex) |
 | `moveTypes/` | Move type badges, filters |
-| `ui/` | Shared primitives (buttons, modals, etc.) |
+| `newsletter/` | Newsletter sign-up form and token results |
+| `ui/` | Shared primitives (buttons, modals, etc.); the Pokédex chassis is in `ui/pokedex/` |
 
 Shared types are in `src/models/`.
 

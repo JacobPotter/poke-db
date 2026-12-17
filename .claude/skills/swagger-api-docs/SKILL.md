@@ -18,10 +18,10 @@ description: Use when adding or modifying API endpoints, Swagger / OpenAPI annot
 Global API metadata is configured in `../../../api/main.go` doc comments:
 
 ```go
-// @title PokeDB REST API
-// @version 1.0
-// @description REST API for PokeDB Pokemon and evolution data.
-// @BasePath /api/v1
+// @title           PokeDB API
+// @version         1.0
+// @description     Pokemon Database API.
+// @BasePath  /api/v1
 ```
 
 ### 2. Controller Handler Annotations
@@ -61,12 +61,15 @@ After adding or editing any handler annotations, response models in `../../../ap
 
 ```bash
 cd api
-swag init
+swag init --parseDependency --parseInternal
 ```
+
+The flags let swag resolve types from dependencies and internal packages; without them the generated docs can drop or misresolve types.
 
 **Verification:**
 1. Check that `../../../api/docs/docs.go`, `api/docs/swagger.json`, and `api/docs/swagger.yaml` are updated.
 2. Ensure no parse errors or unresolved type warnings occur during `swag init`.
+3. Review the diff in `api/docs`: only the endpoints you changed should move.
 3. Verify interactive Swagger UI locally at `http://localhost:8080/swagger/index.html`.
 
 ---

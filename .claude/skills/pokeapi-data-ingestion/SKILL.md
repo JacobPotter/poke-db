@@ -1,214 +1,137 @@
 ---
 name: pokeapi-data-ingestion
-description: Use when working with the PokeAPI data ingestion pipeline in api/refresh. Covers the refresh step ordering, error handling, adding new entity types, debugging partial failures, and understanding seed modes (sample vs full, -if-empty flag).
+description: Use when working with the PokeAPI data ingestion pipeline (api/dispatcher, api/worker, api/tasks, api/queue, api/refresh). Covers dispatch phases, task types, retries and the DLQ, adding new entity types, seeding (--if-empty, the offline dump), and debugging partial syncs.
 ---
 # PokeAPI Data Ingestion Protocol
 
 ## Context
-- **Package**: `../../../api/refresh` — ingests data from PokeAPI into PostgreSQL.
-- **Entry point**: `../../../api/cmd/refresh-db` — standalone binary, not part of the API server.
-- **Runtime**: Runs as a Kubernetes CronJob (nightly) and as an ArgoCD PostSync hook (initial seed).
-- **API client**: `github.com/JacobPotter/pokeapi-go` — Go client for PokeAPI.
-- **Database**: PostgreSQL 15+ (evolution tables require `NULLS NOT DISTINCT`).
+- **Dispatcher**: `../../../api/cmd/dispatcher` + `../../../api/dispatcher` — lists PokeAPI resources and publishes typed tasks.
+- **Worker**: `../../../api/cmd/worker` + `../../../api/worker` — consumes tasks, syncs one entity per task, retries, dead-letters.
+- **Tasks & stream**: `../../../api/tasks` (payload types) and `../../../api/queue` (Redis Stream client).
+  - Stream `stream:poke:tasks`, consumer group `poke-ingest-group`, DLQ `stream:poke:tasks:dlq`.
+- **Per-entity sync**: `../../../api/refresh` (`RefreshDB.SyncPokemon`, `SyncType`, `SyncItem`, `SyncRegion`, `SyncMove`, `SyncEvolutionChain`, `MirrorAssetTask`).
+- **API client**: `github.com/JacobPotter/pokeapi-go`, behind the `refresh.PokeAPIClient` interface (`MockPokeAPIClient` in tests). Requests are limited to 20/s, burst 5.
+- **Database**: PostgreSQL 15+ (evolution tables need `NULLS NOT DISTINCT`).
+- The API server does not ingest data.
 
 ---
 
 ## Execution Steps
 
-### 1. Refresh Pipeline — Step Ordering and Dependencies
+### 1. Dispatch Phases
 
-The refresh pipeline runs steps in strict dependency order in `RefreshDB.Run()`:
+`Orchestrator.RunAndWait` (`../../../api/dispatcher/publisher.go`) publishes in dependency phases. With `--wait`, each phase must be acknowledged or dead-lettered before the next one starts:
 
 ```
-1. refreshTypes()          → ERROR ABORTS THE RUN (hard dependency)
-2. refreshItems()          → errors logged, does not abort
-3. refreshLocations()      → errors logged, does not abort
-4. refreshPokemon()        → errors logged, does not abort
-5. refreshMoves()          → errors logged, does not abort
-6. refreshEvolutionTriggers() → errors logged, does not abort
-7. refreshEvolutionsChains()  → errors logged, does not abort
+1. Move types                  (upserted before damage relations, so concurrent type tasks resolve cyclic references)
+2. Items, regions/locations
+3. Pokémon species + varieties (genus, flavor text, habitat, generation, stats, abilities; needs types)
+4. Moves, evolution chains     (moves link learned-by Pokémon already present; chains need species)
 ```
 
-**Why types must succeed first**: Damage type relationships (e.g., `double_damage_to`) reference `MoveType` IDs. All other steps depend on types being populated.
+Workers enqueue `download_asset` tasks (sprites, artwork, cries, type icons, item sprites) with the parent `JobID`. Assets are copied into the S3 bucket and DB URLs are rewritten to `/api/v1/assets/<key>`. A missing upstream asset clears the URL; other failures retry.
 
-**All other steps are best-effort**: They log errors but do not return them to `Run()`, allowing the pipeline to continue even if one entity type fails.
+The worker flushes the `poke:*` response cache when the last task of a job phase completes.
 
-### 2. Seed Modes — Sample vs Full
+### 2. Task Types
 
-The refresh pipeline supports two modes controlled by the `REFRESH_TEST_MODE` environment variable:
+Defined in `../../../api/tasks/schemas.go`: `sync_type`, `sync_item`, `sync_region`, `sync_pokemon`, `sync_move`, `sync_evolution` and `download_asset`. Their handlers are registered in `NewRouter` in `../../../api/worker/router.go`.
 
-| Mode | Variable | Records | Use Case |
-|------|----------|---------|----------|
-| **Sample** | `REFRESH_TEST_MODE=true` | ~50 per entity | Local development, testing |
-| **Full** | Not set | ~1,500 Pokémon + all associations | Production, full data |
+### 3. Retries and the DLQ
 
-**Commands:**
+- Failed tasks retry with exponential backoff up to `WORKER_MAX_ATTEMPTS`.
+- Wrap an error with `worker.Permanent(err)` when retrying can't help; it goes straight to the DLQ.
+- Entries idle longer than `WORKER_RECLAIM_IDLE` are reclaimed from dead consumers.
+- Failed fetches are skipped, never stored as nil/zero entries: one transient PokeAPI error must not drop a whole entity type.
+
+### 4. Running Ingestion
+
 ```bash
-# Sample seed via test suite
 cd api
-go test -v ./refresh -run TestRefreshDBSuite
-
-# Full seed via test suite (slow — makes extensive API calls)
-cd api
-FULL_SEED_TEST=true go test -v -timeout 30m ./refresh -run TestRefreshDBSuite
-
-# Sample seed via direct command
-cd api
-REFRESH_TEST_MODE=true go run ./cmd/refresh-db
-
-# Full seed via direct command
-cd api
-go run ./cmd/refresh-db
+go run ./cmd/worker                              # Consume tasks; metrics and health on :8082
+go run ./cmd/dispatcher --all --wait             # Full sync, phase by phase
+go run ./cmd/dispatcher --all --wait --if-empty  # Seed only when move types or species are missing
+go run ./cmd/dispatcher --pokemon-only --gen 1   # Subset: also --types-only, --items-only, --regions-only, --moves-only, --evolution-only, --ids, --range, --limit
+go run ./cmd/dispatcher --assets-only            # Mirror upstream assets already referenced in the DB
+go run ./cmd/dispatcher --serve                  # Admin API on :8081 (set DISPATCHER_BEARER_TOKEN in production)
+go run ./cmd/queue-admin info                    # Stream, consumers, pending entries, DLQ
+go run ./cmd/queue-admin drain-dlq -dry-run      # Summarize the DLQ; without -dry-run, delete it
+go run ./cmd/queue-admin prune-consumers -dry-run
 ```
 
-### 3. The `-if-empty` Flag
+Redis needs `noeviction` and persistence for the stream (unlike the disposable response cache).
 
-The `-if-empty` flag (used by the ArgoCD PostSync hook) makes the refresh a no-op when data already exists:
+### 5. Ingestion in Kubernetes (cluster-gitops `apps/poke-db`, Helm)
 
-```go
-if *ifEmpty {
-    var types, species int64
-    // ... count move_types and pokemon_species ...
-    if types > 0 && species > 0 {
-        log.Printf("refresh-db: already seeded (%d move types, %d species), skipping", types, species)
-        return
-    }
-}
-```
+| Resource | Template | Schedule | Command |
+|---|---|---|---|
+| **CronJob** `dispatcher` | `templates/dispatcher-cronjob.yaml` | `dispatcher.schedule` (00:00 UTC) | `/app/dispatcher --all --wait` |
+| **PostSync hook** `dispatcher-seed` | `templates/dispatcher-seed-hook.yaml` | After every Argo CD sync | `/app/dispatcher --all --wait --if-empty` |
+| **Deployment** `worker` | `templates/worker.yaml` | Always on | `/app/worker` |
 
-**Behavior**: Checks that both `move_types` and `pokemon_species` have rows. If yes, skips the entire refresh; if a previous seed stopped part-way (types but no species), it runs again. This makes routine ArgoCD syncs cheap — the PostSync hook runs on every sync but does nothing once seeded.
+All three use the API image, which ships `poke-api`, `dispatcher`, `worker`, `queue-admin` and `newsletter`.
 
-### 4. Refresh in Kubernetes
-
-Two K8s resources handle data ingestion:
-
-| Resource          | Manifest (in `cluster-gitops`)   | Schedule                | Command                     |
-|-------------------|----------------------------------|-------------------------|-----------------------------|
-| **CronJob**       | `base/refresh-db-cronjob.yaml`   | 00:00 UTC daily         | `/app/refresh-db`           |
-| **PostSync Hook** | `base/refresh-db-seed-hook.yaml` | After every ArgoCD sync | `/app/refresh-db -if-empty` |
-
-**Both use the API image** — the Dockerfile (`../../../api/Dockerfile`) builds both `poke-api` and `refresh-db` binaries into the same image.
-
-**Manual trigger:**
 ```bash
-kubectl create job --from=cronjob/refresh-db refresh-db-manual -n poke-db
+kubectl create job --from=cronjob/dispatcher dispatcher-manual -n poke-db
+kubectl logs -n poke-db deploy/worker --tail=100
+kubectl exec -n poke-db deploy/worker -- /app/queue-admin info
 ```
 
-### 5. Adding a New Entity Type to the Ingestion Pipeline
+### 6. Adding a New Entity Type
 
-**When adding a new entity type (e.g., `Abilities`):**
+1. **Model** in `../../../api/models`; add it to `coreModels()` in `../../../api/models/setup.go` (API runtime), or to `MigrateAll()` if only the worker needs it.
+2. **Sync method** on `RefreshDB` in `../../../api/refresh/sync.go`: fetch one resource, transform, upsert idempotently.
+3. **Task type** and payload in `../../../api/tasks/schemas.go`.
+4. **Worker handler** registered in `NewRouter` in `../../../api/worker/router.go`. Return `worker.Permanent` for errors retrying can't fix.
+5. **Dispatcher**: add the `Entity`, its endpoint and a `--<entity>-only` flag; place it in the right phase in `RunAndWait`, after its dependencies.
+6. **Tests** with `MockPokeAPIClient`, `storage.MemoryStore` and `cache.MemoryCache` (no internet).
+7. **API endpoint and frontend** if it should be queryable (controller, `routes/<entity>routes`, `src/query/{api,hooks}`).
 
-1. **Create the model** in `../../../api/models` with appropriate GORM tags.
-2. **Add to migrations**:
-   - If needed by the API server: add to `coreModels()` in `../../../api/models/setup.go`.
-   - If only populated by refresh: add to `MigrateAll()` in `../../../api/models/setup.go`.
-3. **Create the refresh function** in `api/refresh/refresh-<entity>.go`:
-   ```go
-   func (r RefreshDB) refreshAbilities() error {
-       abilities, err := pokeapi.Resource("ability", 0, 100)
-       // ... fetch, transform, upsert
-   }
-   ```
-4. **Register in `Run()`** in `../../../api/refresh/refresh-db.go`:
-   - Place it after its dependencies and before its dependents.
-   - Decide whether errors should abort the run (only types should).
-5. **Add API endpoint** if the entity should be queryable:
-   - Create controller in `../../../api/controllers`.
-   - Create routes in `api/routes/<entity>routes/`.
-   - Register in `../../../api/routes/setup.go`.
-6. **Add frontend integration** if applicable:
-   - Raw API function in `../../../frontend/src/query/api`.
-   - Query key and options in `../../../frontend/src/query`.
-   - Custom hook in `../../../frontend/src/query/hooks`.
+### 7. Tests
 
-### 6. Debugging and Database Verification via Postgres MCP
+```bash
+scripts/test-db.sh test ./refresh ./dispatcher ./worker   # Postgres 5433, Redis 6380, SeaweedFS 9002
+```
 
-Use the PostgreSQL MCP server (`postgres` toolset) or `psql` to verify data ingestion status and database integrity:
+- `api/refresh/refresh_test.go`: per-entity sync against Postgres + mock PokeAPI.
+- `api/dispatcher/dispatcher_test.go`, `api/worker/*_test.go`: Redis tests skip unless `REDIS_ADDR` is set.
 
-**Key verification queries:**
+### 8. Debugging with SQL
+
+Use `psql` or a Postgres MCP server:
+
 ```sql
--- Check entity counts after ingestion
-SELECT 'move_types' AS table_name, count(*) FROM move_types
-UNION ALL
-SELECT 'items', count(*) FROM items
-UNION ALL
-SELECT 'locations', count(*) FROM locations
-UNION ALL
-SELECT 'pokemon_species', count(*) FROM pokemon_species
-UNION ALL
-SELECT 'moves', count(*) FROM moves
-UNION ALL
-SELECT 'evolution_chains', count(*) FROM evolution_chains;
-
--- Verify PostgreSQL 15+ NULLS NOT DISTINCT index on evolution_details
-SELECT indexname, indexdef
-FROM pg_indexes
-WHERE tablename = 'evolution_details' AND indexname LIKE '%nulls_not_distinct%';
-
--- Verify foreign key relations and damage relations
-SELECT count(*) FROM move_types WHERE double_damage_to IS NOT NULL AND array_length(double_damage_to, 1) > 0;
+SELECT 'move_types', count(*) FROM move_types
+UNION ALL SELECT 'items', count(*) FROM items
+UNION ALL SELECT 'locations', count(*) FROM locations
+UNION ALL SELECT 'pokemon_species', count(*) FROM pokemon_species
+UNION ALL SELECT 'moves', count(*) FROM moves
+UNION ALL SELECT 'evolution_chains', count(*) FROM evolution_chains;
 ```
 
-**Common issues:**
+| Symptom | Likely cause |
+|---|---|
+| Phase never finishes with `--wait` | Worker not running or crash-looping; check `queue-admin info` for pending entries |
+| Entities missing after a run | Tasks dead-lettered; `queue-admin drain-dlq -dry-run` summarizes why |
+| Evolution chains fail | PostgreSQL < 15, or species not synced yet |
+| Stale API responses | Cache not flushed; the worker flushes `poke:*` at the end of each phase |
 
-| Symptom | Likely Cause |
-|---------|--------------|
-| Types fail to ingest | PokeAPI rate limiting or network error |
-| Evolution chains fail | PostgreSQL < 15 (missing `NULLS NOT DISTINCT`) |
-| Damage relations are empty | Types not yet populated when relations are linked |
-| Partial data after refresh | Non-types step failed silently (check logs) |
-
-**Debugging commands:**
-```bash
-# Check CronJob logs
-kubectl logs -n poke-db job/refresh-db-seed
-kubectl logs -n poke-db -l app=refresh-db --tail=100
-
-# Check database state via kubectl
-kubectl exec -it -n poke-db -l app=postgres -- psql -U postgres -d postgres -c "SELECT count(*) FROM move_types;"
-kubectl exec -it -n poke-db -l app=postgres -- psql -U postgres -d postgres -c "SELECT count(*) FROM pokemon_species;"
-
-# Run refresh locally with sample data
-cd api
-REFRESH_TEST_MODE=true go run ./cmd/refresh-db
-```
-
-### 7. Refresh Test Suite
-
-The test suite (`../../../api/refresh/refresh-db_test.go`) runs the full pipeline against a real database:
+### 9. Offline Seed Alternative
 
 ```bash
-# Run refresh tests (sample mode)
-cd api
-go test -v ./refresh -run TestRefreshDBSuite
-
-# Run refresh tests (full mode — slow)
-cd api
-FULL_SEED_TEST=true go test -v -timeout 30m ./refresh -run TestRefreshDBSuite
+psql -h localhost -U postgres -d pokedb -f api/seed/mock-dump.sql   # from repo root
 ```
 
-The test suite uses `REFRESH_TEST_MODE=true` by default, fetching ~50 records per entity.
-
-### 8. Offline Seed Alternative
-
-For fast local setup without network calls, use the SQL dump:
-
-```bash
-# From repo root
-psql -h localhost -U postgres -d pokedb -f api/seed/mock-dump.sql
-```
-
-This is the recommended method for local development — it's instant and doesn't depend on PokeAPI availability.
+Instant, and doesn't depend on PokeAPI.
 
 ---
 
 ## Key Constraints
 
-- **Types failure aborts the entire run** — all other steps are best-effort.
-- **Step order matters** — types must run before any step that references them.
-- **`-if-empty` checks `move_types` and `pokemon_species`** — the refresh is skipped only when both have rows, so a seed that stopped part-way is retried.
-- **Failed fetches are skipped, never stored as nil/zero entries** — GORM rejects a batch containing a nil element, so one transient PokeAPI error used to drop a whole entity type (e.g. every species).
-- **Both binaries are in the API image** — `poke-api` and `refresh-db` share the same Docker image.
-- **PostgreSQL 15+ is required** — evolution details use `NULLS NOT DISTINCT` unique index.
-- **PokeAPI has no official rate limit documentation** — the full seed makes extensive sequential calls and may take 10-15 minutes.
-- **The API server does not ingest data** — ingestion is exclusively the refresh binary's responsibility.
+- **Phase order matters**: types → items/regions → Pokémon → moves/evolutions.
+- **One entity per task, idempotent upserts**: a task may run more than once.
+- **Permanent errors go to the DLQ**; transient ones retry with backoff.
+- **`--if-empty` checks `move_types` and `pokemon_species`**: it skips only when both have rows, so a partial seed is retried.
+- **The stream Redis needs `noeviction` + persistence.**
+- **PostgreSQL 15+ is required** for `NULLS NOT DISTINCT`.
+- **The API server does not ingest data**: only the dispatcher and worker do.

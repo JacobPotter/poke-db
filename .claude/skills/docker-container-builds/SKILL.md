@@ -1,14 +1,15 @@
 ---
 name: docker-container-builds
-description: Use when working with Docker images, the CI build-and-push workflow, image tagging strategy, or loading images into local clusters (Kind/Minikube). Covers the API and frontend Dockerfiles, GHCR publishing, and PR-specific image tags.
+description: Use when working with Docker images, the CI build-and-push workflow, image tagging strategy, or production promotion. Covers the API and frontend Dockerfiles, GHCR publishing, PR-specific image tags and the cluster-gitops Helm promotion.
 ---
 # Docker Container Builds Protocol
 
 ## Context
-- **API image**: `../../../api/Dockerfile` — multi-stage Go build → Debian slim runtime.
+- **API image**: `../../../api/Dockerfile` — multi-stage Go build → Debian slim runtime, five binaries.
 - **Frontend image**: `../../../frontend/Dockerfile` — multi-stage Node build → nginx runtime.
 - **Registry**: GitHub Container Registry (GHCR) — `ghcr.io/jacobpotter/poke-db-{api,frontend}`.
-- **Tagging**: `:pr-<N>` and `:sha-<short>` on PRs, `:sha-<short>` and `:latest` on merge to `main`.
+- **Tagging**: `:pr-<N>` and `:sha-<short>` on PRs; `:sha-<short>`, `:<short>` and `:latest` on merge to `main`.
+- **Deployment**: the Helm chart `apps/poke-db` in [cluster-gitops](https://github.com/JacobPotter/cluster-gitops), synced by Argo CD to k3s.
 
 ---
 
@@ -19,45 +20,58 @@ description: Use when working with Docker images, the CI build-and-push workflow
 **File**: `../../../api/Dockerfile`
 
 ```dockerfile
-# Stage 1: Build
-FROM golang:1.23-bookworm AS builder
+FROM golang:1.26-bookworm AS builder
 WORKDIR /app
 COPY go.mod go.sum ./
 RUN go mod download
 COPY . .
-RUN go build -buildvcs=false -o poke-api ./main.go \
-    && go build -buildvcs=false -o refresh-db ./cmd/refresh-db
 
-# Stage 2: Runtime
+# Reported as the service.version trace attribute; CI passes the image tag.
+ARG VERSION=dev
+ENV LDFLAGS="-X github.com/JacobPotter/poke-db/api/telemetry.Version=${VERSION}"
+
+# Build into /out: /app/dispatcher and /app/worker are source package directories.
+RUN go build -buildvcs=false -ldflags="$LDFLAGS" -o /out/poke-api ./main.go \
+    && go build -buildvcs=false -ldflags="$LDFLAGS" -o /out/dispatcher ./cmd/dispatcher \
+    && go build -buildvcs=false -ldflags="$LDFLAGS" -o /out/worker ./cmd/worker \
+    && go build -buildvcs=false -ldflags="$LDFLAGS" -o /out/queue-admin ./cmd/queue-admin \
+    && go build -buildvcs=false -ldflags="$LDFLAGS" -o /out/newsletter ./cmd/newsletter
+
 FROM debian:bookworm-slim
 WORKDIR /app
 RUN apt-get update && apt-get install -y ca-certificates && rm -rf /var/lib/apt/lists/*
-COPY --from=builder /app/poke-api /app/poke-api
-COPY --from=builder /app/refresh-db /app/refresh-db
+COPY --from=builder /out/poke-api /out/dispatcher /out/worker /out/queue-admin /out/newsletter /app/
 EXPOSE 8080
 CMD ["/app/poke-api"]
 ```
 
 **Key points:**
-- **Two binaries in one image**: Both `poke-api` (the API server) and `refresh-db` (the ingestion job) are built and bundled.
-- **`-buildvcs=false`**: Disables VCS info in the binary to avoid build issues in CI.
-- **Runtime image**: `debian:bookworm-slim` with only `ca-certificates` (for HTTPS calls to PokeAPI from the refresh job).
-- **Default CMD**: Runs the API server. The refresh job is invoked via Kubernetes CronJob/Job with an overridden command.
+- **Five binaries in one image**, each run by a different Kubernetes workload:
+  - `poke-api`: the API Deployment (default `CMD`).
+  - `dispatcher`: the nightly CronJob and the Argo CD PostSync seed hook.
+  - `worker`: the task consumer Deployment.
+  - `queue-admin`: run by hand with `kubectl exec` to inspect or drain the stream.
+  - `newsletter`: the weekly CronJob.
+- **Build into `/out`**: `/app/dispatcher` and `/app/worker` are source directories, so binaries can't be written there.
+- **`VERSION` build arg** sets `telemetry.Version` (trace `service.version`); CI passes the image tag.
+- **`-buildvcs=false`**: disables VCS stamping, which fails in CI.
+- **Runtime image**: `debian:bookworm-slim` with only `ca-certificates` (HTTPS to PokeAPI, SMTP, LLM providers).
 
 ### 2. Frontend Dockerfile — Multi-Stage Build
 
 **File**: `../../../frontend/Dockerfile`
 
 ```dockerfile
-# Stage 1: Build
 FROM node:18-bookworm AS builder
 WORKDIR /app
 COPY package*.json ./
 RUN npm ci
 COPY . .
+# The image tag (CI build arg), reported as Faro app.version.
+ARG VERSION=dev
+ENV VITE_APP_VERSION=$VERSION
 RUN npm run build
 
-# Stage 2: Runtime
 FROM nginx:1.27-alpine
 COPY nginx.conf /etc/nginx/conf.d/default.conf
 COPY --from=builder /app/dist /usr/share/nginx/html
@@ -66,102 +80,69 @@ CMD ["nginx", "-g", "daemon off;"]
 ```
 
 **Key points:**
-- **Build stage**: `node:18-bookworm` runs `npm ci` and `npm run build` (which includes `tsc -b` typecheck).
-- **Runtime**: `nginx:1.27-alpine` serves the static files.
-- **nginx.conf**: Custom config (`../../../frontend/nginx.conf`) — `location /api/` proxies to `http://api:8080/`. The trailing slash strips the `/api/` prefix so Go routes resolve under `/api/v1`.
+- **Build stage**: `npm run build` includes the `tsc -b` typecheck.
+- **`VERSION`** becomes `VITE_APP_VERSION` (Faro `app.version`).
+- **nginx.conf** (`../../../frontend/nginx.conf`): `location /api/` proxies to `http://api:8080/`. The trailing slash on `proxy_pass` preserves route resolution under `/api/v1`.
 
-### 3. CI Image Tagging Strategy
+### 3. CI Image Tagging
 
-**Workflow**: `../../../.github/workflows/_publish-image.yml` (called from `ci.yml`)
+**Workflow**: `../../../.github/workflows/_publish-image.yml` (called from `ci.yml` for `api` and `frontend`)
 
-| Event | Tags Pushed | Used By |
-|-------|-------------|---------|
-| **Pull Request** | `:pr-<N>`, `:sha-<short>` | Preview environments (`sha-<short>` injected by ApplicationSet) |
-| **Push to main** | `:sha-<short>`, `:latest` | Production (`sha-<short>`), local/manual (`latest`) |
+| Event | Tags pushed | Used by |
+|---|---|---|
+| **Pull request** | `:pr-<N>`, `:sha-<short>` | Preview environments |
+| **Push to main** | `:sha-<short>`, `:<short>`, `:latest` | Production (`sha-<short>`); `latest` for local/manual use |
 
-**Tag format:**
-- `:pr-42` — built from PR #42 head commit.
-- `:sha-b6a6a6b` — built from commit `b6a6a6b...` (7-character short SHA) on PRs and main.
-- `:latest` — always points to the last main build.
+Builds use the GHA cache and pull through `mirror.gcr.io` (BuildKit image and a `docker.io` registry mirror) to avoid Docker Hub's anonymous pull limit.
 
-**Important**: Production never deploys from `:latest`. The `deploy-prod` CI job dispatches a promotion event to
-`cluster-gitops`, which commits the `:sha-<short>` tag into `overlays/prod/kustomization.yaml`, and ArgoCD deploys from
-that committed overlay.
-
-### 4. CI Pipeline Flow
+### 4. CI Pipeline and Promotion
 
 ```
 PR or push to main
   → changes (path filter)
-    → backend tests (if api/ changed)
-    → frontend tests (if frontend/ changed)
-  → publish (both images always)
-    → deploy-prod (push to main only)
-      → repository_dispatch to cluster-gitops
-      → promote.yml commits sha-<short> to overlays/prod
-      → ArgoCD syncs production
+    → backend tests (if api/ changed, always on push)
+    → frontend tests (if frontend/ changed, always on push)
+  → publish (both images; skipped if a test suite failed)
+    → deploy-prod (push to main only, _deploy-prod.yml)
+      → repository_dispatch "promote-prod" to cluster-gitops
+      → promote.yml sets api.image.tag / frontend.image.tag in apps/poke-db/values-prod.yaml
+      → Argo CD syncs poke-db-prod
 ```
 
-**Reusable workflows**: Job bodies are in `_*.yml` files (e.g., `_publish-image.yml`, `_deploy-prod.yml`). `ci.yml` only defines the job graph and triggers.
+Production never deploys `:latest`. The image tags in `values-prod.yaml` are managed by `promote.yml`; don't edit them by hand.
+
+**Reusable workflows**: job bodies are in `_*.yml` files (`_test-backend.yml`, `_test-frontend.yml`, `_publish-image.yml`, `_deploy-prod.yml`). `ci.yml` only defines the job graph and triggers.
 
 ### 5. Local Image Building
 
-**Using Docker Compose:**
 ```bash
-docker compose up --build    # Builds local images and starts full stack
-```
+docker compose up --build    # Builds local images and starts the full stack
 
-**Manual build commands:**
-```bash
-# Build API image
 docker build -t ghcr.io/jacobpotter/poke-db-api:latest ./api
-
-# Build Frontend image
 docker build -t ghcr.io/jacobpotter/poke-db-frontend:latest ./frontend
 ```
 
-### 6. Container Inspection via Docker MCP
+Test dependencies for the backend suite run from `../../../compose.test.yaml` via `scripts/test-db.sh` (Postgres 5433, SeaweedFS 9002, Redis 6380).
 
-Use the Docker MCP server (`docker` toolset) or the Docker CLI to manage and inspect local containers during development:
-- **Inspect local images**: List built images and verify tag presence (`ghcr.io/jacobpotter/poke-db-api:latest`, `ghcr.io/jacobpotter/poke-db-frontend:latest`).
-- **Container health & logs**: Query container status and stream logs for `../../../compose.test.yaml` or local Kind/Minikube control planes.
-- **Port bindings & environment**: Verify running container port bindings (e.g. Postgres on 5432/5433, API on 8080).
+### 6. Modifying Dockerfiles
 
-### 7. GHCR Visibility
+**API Dockerfile:**
+- Keep all five binaries: the cluster's Deployments and CronJobs run them by path (`/app/<name>`).
+- When adding a new `cmd/<name>`, add a build line and include it in the `COPY`.
+- Keep `-buildvcs=false` and the `VERSION` ldflags.
 
-- GHCR packages must be set to **Public** for the cluster to pull images without `imagePullSecrets`.
-- To change visibility: GitHub → Packages → `poke-db-api` / `poke-db-frontend` → Package settings → Change visibility → Public.
-- If packages are private, you must configure `imagePullSecrets` in the K8s manifests.
-
-### 8. Modifying Dockerfiles
-
-**When modifying the API Dockerfile:**
-- Keep both binaries (`poke-api` and `refresh-db`) in the build.
-- The runtime image only needs `ca-certificates` for HTTPS.
-- Use `-buildvcs=false` to avoid VCS-related build failures.
-
-**When modifying the Frontend Dockerfile:**
-- `npm run build` includes typechecking — if types are broken, the Docker build fails.
-- The nginx config (`../../../frontend/nginx.conf`) must proxy `/api/` to the Go API.
+**Frontend Dockerfile:**
+- `npm run build` typechecks; broken types fail the image build.
+- The nginx config must keep proxying `/api/` to the Go API.
 - Keep the nginx version pinned (currently `1.27-alpine`).
-
-### 9. Image Size Considerations
-
-| Image | Base | Approximate Size |
-|-------|------|-----------------|
-| API | `debian:bookworm-slim` + Go binary | ~50-80 MB |
-| Frontend | `nginx:1.27-alpine` + dist | ~30-50 MB |
-
-The multi-stage builds ensure only the compiled artifacts are in the final image, not the build toolchain.
 
 ---
 
 ## Key Constraints
 
-- **Both binaries in the API image** — `poke-api` and `refresh-db` share the same image.
-- **Production uses `sha-<short>` tags only** — never `:latest`.
-- **`:latest` is for local/manual use** — committed by CI but not deployed to prod.
-- **GHCR packages must be public** — or configure `imagePullSecrets`.
-- **Frontend build includes typecheck** — `npm run build` runs `tsc -b` first.
-- **nginx proxy_pass trailing slash** — strips `/api/` prefix so Go routes resolve correctly.
-- **`-buildvcs=false` is required** — prevents VCS info build failures in CI.
+- **All five binaries ship in the API image**: `poke-api`, `dispatcher`, `worker`, `queue-admin`, `newsletter`.
+- **Production uses `sha-<short>` tags only**, committed to `values-prod.yaml` by cluster-gitops' `promote.yml`.
+- **`:latest` is for local/manual use**: pushed by CI but never deployed.
+- **Frontend build includes typecheck**: `npm run build` runs `tsc -b` first.
+- **nginx `proxy_pass` trailing slash** keeps Go routes resolving under `/api/v1`.
+- **`-buildvcs=false` is required** in CI builds.
