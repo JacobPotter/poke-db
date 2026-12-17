@@ -27,6 +27,9 @@ interface StatItem {
 
 /** The highest base stat any Pokémon has (Blissey's HP), so bars compare across stats. */
 const STAT_MAX = 255;
+// Bars fill against 180, not 255: typical stats are 40–130 and almost none reach 255,
+// so a 255 scale leaves every bar mostly empty. 180 and above draw as a full bar.
+const BAR_SCALE = 180;
 
 const STAT_CONFIG: (Omit<StatItem, "name" | "value"> & { key: keyof BaseStats })[] = [
     {key: "hp", label: "HP", max: STAT_MAX, color: "text-emerald-400", barColor: "bg-emerald-500", icon: HeartIcon},
@@ -122,7 +125,7 @@ export const PokemonDetails = ({pokemon: propPokemon}: PokemonDetailsProps) => {
                 )}
                 {stats.map((stat) => {
                     const Icon = stat.icon;
-                    const percent = Math.min(100, Math.round((stat.value / stat.max) * 100));
+                    const percent = Math.min(100, Math.round((stat.value / BAR_SCALE) * 100));
                     return (
                         <div key={stat.name} className="flex flex-col gap-0.5">
                             <div className="flex items-center justify-between text-xs sm:text-sm">
