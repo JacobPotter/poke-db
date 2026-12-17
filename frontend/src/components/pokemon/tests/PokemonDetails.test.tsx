@@ -48,6 +48,32 @@ describe("PokemonDetails", () => {
         expect(getByText("65", {exact: true}).elements()).toHaveLength(2);
     });
 
+    it("should scale stat bars to 180 while labelling them out of 255", async () => {
+        const species = pokemon_page_1.pokemon[0] as PokemonSpecies;
+        const variety = species.varieties[0];
+        const mockSpecies: PokemonSpecies = {
+            ...species,
+            varieties: [{...variety, base_stats: {...variety.base_stats!, attack: 200}}],
+        };
+
+        const {container, getByText} = render(
+            <PokemonDetails pokemon={mockSpecies}/>,
+            {wrapper: Pokedex.RightScreen},
+            loader,
+            {},
+            {pokemonSpecies: mockSpecies}
+        );
+
+        await expect.element(getByText("200", {exact: true})).toBeInTheDocument();
+        const bars = Array.from(container.querySelectorAll<HTMLElement>("div[style*='width']"));
+        expect(bars).toHaveLength(6);
+        // HP 45 of 180
+        expect(bars[0].style.width).toBe("25%");
+        // Attack 200 is past the 180 cap, so the bar is full
+        expect(bars[1].style.width).toBe("100%");
+        expect(getByText("/255", {exact: true}).elements()).toHaveLength(6);
+    });
+
     it("should say stats are unavailable when the API has none", async () => {
         const species = pokemon_page_1.pokemon[0] as PokemonSpecies;
         const mockSpecies: PokemonSpecies = {
