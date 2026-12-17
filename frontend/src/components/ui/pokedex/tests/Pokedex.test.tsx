@@ -97,14 +97,14 @@ describe("Pokedex", () => {
         // LeftScreen housing: fixed height on mobile, fills its column from md up
         const leftScreenHousing = container.querySelector("[data-testid='left-screen-container'] > div");
         expect(leftScreenHousing).not.toBeNull();
-        expect(leftScreenHousing?.className).toContain("min-h-56");
+        expect(leftScreenHousing?.className).toContain("min-h-80");
         expect(leftScreenHousing?.className).toContain("md:h-full");
         expect(leftScreenHousing?.className).toContain("md:min-h-0");
 
         // RightScreen: grows with its content on mobile, scrolls inside the frame from md up
         const rightScreenContainer = container.querySelector("[data-testid='right-screen-container']");
         expect(rightScreenContainer).not.toBeNull();
-        expect(rightScreenContainer?.className).toContain("min-h-[110px]");
+        expect(rightScreenContainer?.className).toContain("min-h-[22rem]");
         expect(rightScreenContainer?.className).toContain("md:min-h-0");
         expect(rightScreenContainer?.className).not.toContain("max-h-[280px]");
         expect(rightScreenContainer?.className).toContain("md:overflow-y-auto");
@@ -200,8 +200,8 @@ describe("Pokedex", () => {
 
             const leftHousing = container.querySelector<HTMLElement>("[data-testid='pokedex-mobile-clamshell'] [data-testid='left-screen-container'] > div");
             expect(leftHousing).not.toBeNull();
-            // min-h-56: tall enough that the sprite stays a good size on small phones
-            expect(leftHousing!.getBoundingClientRect().height).toBeGreaterThanOrEqual(224);
+            // min-h-80: tall enough that the sprite stays a good size on small phones
+            expect(leftHousing!.getBoundingClientRect().height).toBeGreaterThanOrEqual(320);
         } finally {
             await page.viewport(originalWidth, originalHeight);
         }
@@ -240,7 +240,7 @@ describe("Pokedex", () => {
         expect(mockRefresh).toHaveBeenCalled();
     });
 
-    it("should position LeftScreen above mobile hinge, and RightScreen, KeyboardButtons, and LeftControls below hinge on mobile", () => {
+    it("should position LeftScreen and the TabButtons slider above the mobile hinge, and RightScreen, KeyboardButtons, and LeftControls below it on mobile", () => {
         const {container} = render(
             <DarkModeProvider>
                 <Pokedex>
@@ -302,15 +302,19 @@ describe("Pokedex", () => {
         expect(keyboardButtonsIdx).toBeGreaterThan(rightScreenIdx);
         expect(leftControlsIdx).toBeGreaterThan(keyboardButtonsIdx);
 
-        // TabButtons (the thumbnail strip) sit right below the hinge on mobile
+        // TabButtons (the thumbnail slider) sit in the upper lid, between the sprite screen and the hinge
         const tabButtonGrid = mobileContainer?.querySelector("[data-testid='tab-button-keypad-grid']");
         expect(tabButtonGrid).not.toBeNull();
+        expect(tabButtonGrid?.parentElement?.dataset.testid).toBe("clamshell-upper");
         const tabButtonsIdx = children.indexOf(tabButtonGrid!);
-        expect(tabButtonsIdx).toBeGreaterThan(hingeIdx);
-        expect(rightScreenIdx).toBeGreaterThan(tabButtonsIdx);
+        expect(tabButtonsIdx).toBeGreaterThan(leftScreenIdx);
+        expect(hingeIdx).toBeGreaterThan(tabButtonsIdx);
     });
 
-    it("should render full-height desktop hinge on >= md and full-width edge-to-edge mobile hinge on < md", () => {
+    it("should render full-height desktop hinge on >= md and full-width edge-to-edge mobile hinge on < md", async () => {
+        const originalWidth = window.innerWidth;
+        const originalHeight = window.innerHeight;
+        await page.viewport(1280, 800);
         const {container} = render(
             <DarkModeProvider>
                 <Pokedex>
@@ -355,6 +359,16 @@ describe("Pokedex", () => {
         expect(bottomBracket?.className).toContain("border-t");
         expect(grooves?.querySelectorAll(".bg-slate-950").length).toBeGreaterThanOrEqual(4);
 
+        // Only one layout is rendered: no mobile hinge on desktop
+        expect(container.querySelector("[data-testid='mobile-hinge']")).toBeNull();
+
+        // Switching to a phone viewport swaps in the clamshell and its hinge
+        await page.viewport(375, 812);
+        await vi.waitFor(() => {
+            expect(container.querySelector("[data-testid='mobile-hinge']")).not.toBeNull();
+        });
+        expect(container.querySelector("[data-testid='desktop-hinge']")).toBeNull();
+
         // Verify Mobile full-width edge-to-edge horizontal hinge (< md)
         const mobileHinge = container.querySelector("[data-testid='mobile-hinge']");
         expect(mobileHinge).not.toBeNull();
@@ -368,5 +382,6 @@ describe("Pokedex", () => {
         expect(innerMobileBar?.className).toContain("rounded-none");
         expect(innerMobileBar?.className).toContain("border-y-2");
         expect(innerMobileBar?.className).toContain("border-slate-950");
+        await page.viewport(originalWidth, originalHeight);
     });
 });

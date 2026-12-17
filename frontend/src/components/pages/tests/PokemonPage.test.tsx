@@ -213,11 +213,11 @@ describe('PokemonPage', () => {
         expect(filterBtn.element().getAttribute("aria-checked")).toBe("false");
         expect(filterBtn.element().getAttribute("tabindex")).toBe("-1");
 
-        // Verify DualPillVents are rendered on both sides of pill buttons in desktop and mobile layouts
+        // DualPillVents flank the pill buttons; only the active layout is rendered
         const desktopVents = container.querySelectorAll(".hidden.md\\:grid [data-testid='dual-pill-vents']");
         expect(desktopVents.length).toBe(2);
         const allVents = container.querySelectorAll("[data-testid='dual-pill-vents']");
-        expect(allVents.length).toBe(4);
+        expect(allVents.length).toBe(2);
 
         await evolutionsBtn.click();
         await vi.waitFor(() => {
@@ -418,7 +418,7 @@ describe('PokemonPage', () => {
         });
 
         await getByRole("radio", {name: "Filter"}).click();
-        // Scope to the mobile copy: both Pokédex layouts render the form, with the same ids.
+        // At this viewport only the mobile clamshell is rendered.
         const fields = () => container.querySelectorAll("[data-testid='pokedex-mobile-clamshell'] form input, [data-testid='pokedex-mobile-clamshell'] form select");
         await vi.waitFor(() => {
             expect(fields().length).toBe(2);
@@ -426,6 +426,66 @@ describe('PokemonPage', () => {
         for (const field of Array.from(fields())) {
             expect(parseFloat(getComputedStyle(field).fontSize)).toBeGreaterThanOrEqual(16);
         }
+    });
+
+    it("should render only the layout for the current viewport, so ids and controls are unique", async () => {
+        for (const [width, height, visible, absent] of [
+            [1280, 800, ".hidden.md\\:grid", "[data-testid='pokedex-mobile-clamshell']"],
+            [375, 812, "[data-testid='pokedex-mobile-clamshell']", ".hidden.md\\:grid"],
+        ] as const) {
+            await page.viewport(width, height);
+            const {getByRole, container, unmount} = render(<PokemonPage/>, {}, loader);
+
+            await vi.waitFor(() => {
+                expect(container.textContent).toContain("Active Pokemon");
+            });
+            expect(container.querySelector(visible)).not.toBeNull();
+            expect(container.querySelector(absent)).toBeNull();
+            expect(container.querySelectorAll("[role='status']").length).toBe(1);
+            expect(container.querySelectorAll("button[aria-label='Refresh Pokemon Data']").length).toBe(1);
+
+            await getByRole("radio", {name: "Filter"}).click();
+            await vi.waitFor(() => {
+                expect(container.querySelectorAll("#pokemonName").length).toBe(1);
+            });
+            unmount();
+        }
+    });
+
+    it("should use light screens in light mode and dark screens in dark mode", async () => {
+        const {container} = render(<PokemonPage/>, {}, loader);
+
+        await vi.waitFor(() => {
+            expect(container.textContent).toContain("Active Pokemon");
+        });
+
+        const screen = container.querySelector<HTMLElement>("[data-testid='right-screen-container']")!;
+        const brightness = () => {
+            const [r, g, b] = getComputedStyle(screen).backgroundColor.match(/\d+(\.\d+)?/g)!.map(Number);
+            return (r + g + b) / 3;
+        };
+
+        document.documentElement.classList.remove("dark");
+        expect(brightness()).toBeGreaterThan(200);
+
+        document.documentElement.classList.add("dark");
+        try {
+            expect(brightness()).toBeLessThan(60);
+        } finally {
+            document.documentElement.classList.remove("dark");
+        }
+    });
+
+    it("should play the cry from a real, keyboard-reachable button on the sprite", async () => {
+        const {getByRole, container} = render(<PokemonPage/>, {}, loader);
+
+        await vi.waitFor(() => {
+            expect(container.textContent).toContain("#001 BULBASAUR");
+        });
+
+        const sprite = getByRole("button", {name: "Play Bulbasaur's cry"});
+        expect(sprite.element().tagName).toBe("BUTTON");
+        expect(sprite.element().querySelector("img")).not.toBeNull();
     });
 
     it("should select base stats when clicking red pill button and not toggle away when already selected", async () => {
@@ -854,6 +914,68 @@ describe('PokemonPage', () => {
             });
 
             const clamshell = container.querySelector<HTMLElement>("[data-testid='pokedex-mobile-clamshell']")!;
+            const screen = clamshell.querySelector<HTMLElement>("[data-testid='right-screen-container']")!.getBoundingClientRect();
+            for (const item of Array.from(clamshell.querySelectorAll<HTMLElement>("[data-testid='chain-item']"))) {
+                const rect = item.getBoundingClientRect();
+                expect(rect.left).toBeGreaterThanOrEqual(screen.left);
+                expect(rect.right).toBeLessThanOrEqual(screen.right);
+            }
+        });
+
+        it("should draw the sprite larger than its 96px source on a phone", async () => {
+            await page.viewport(375, 812);
+            const {container} = renderPokemonPageWithLayout("/pokemon/stats");
+
+            await vi.waitFor(() => {
+                expect(container.textContent).toContain("Active Pokemon");
+            });
+
+            const sprite = container.querySelector<HTMLElement>("[data-testid='pokedex-mobile-clamshell'] button[aria-label$=\"cry\"] img")!;
+            expect(sprite).not.toBeNull();
+            await vi.waitFor(() => {
+                // The taller upper lid (min-h-80) gives the sprite over twice its 96px source size
+                expect(sprite.getBoundingClientRect().height).toBeGreaterThanOrEqual(200);
+            });
+        });
+
+        it("should keep the right screen the same height across views on a phone", async () => {
+            await page.viewport(375, 812);
+            const {container, getByRole} = renderPokemonPageWithLayout("/pokemon/stats");
+
+            await vi.waitFor(() => {
+                expect(container.textContent).toContain("Speed");
+            });
+
+            const screenHeight = () => container
+                .querySelector<HTMLElement>("[data-testid='pokedex-mobile-clamshell'] [data-testid='right-screen-container']")!
+                .getBoundingClientRect().height;
+            const statsHeight = screenHeight();
+
+            await getByRole("radio", {name: "View Evolution Chain"}).click();
+            await vi.waitFor(() => {
+                expect(container.textContent).toContain("Evolution Line");
+            });
+            expect(screenHeight()).toBeCloseTo(statsHeight, 0);
+
+            await getByRole("radio", {name: "Filter"}).click();
+            await vi.waitFor(() => {
+                expect(container.textContent).toContain("Filter Pokemon");
+            });
+            expect(screenHeight()).toBeCloseTo(statsHeight, 0);
+        });
+
+        it("should lay a three-stage evolution out in a row inside the screen at 375px", async () => {
+            await page.viewport(375, 812);
+            const {container} = renderPokemonPageWithLayout("/pokemon/evolutions");
+
+            await vi.waitFor(() => {
+                expect(container.querySelectorAll("[data-testid='pokedex-mobile-clamshell'] [data-testid='chain-item']").length).toBe(3);
+            });
+
+            const clamshell = container.querySelector<HTMLElement>("[data-testid='pokedex-mobile-clamshell']")!;
+            const pipeline = clamshell.querySelector<HTMLElement>("[data-testid='evolution-pipeline']")!;
+            expect(getComputedStyle(pipeline).flexDirection).toBe("row");
+
             const screen = clamshell.querySelector<HTMLElement>("[data-testid='right-screen-container']")!.getBoundingClientRect();
             for (const item of Array.from(clamshell.querySelectorAll<HTMLElement>("[data-testid='chain-item']"))) {
                 const rect = item.getBoundingClientRect();

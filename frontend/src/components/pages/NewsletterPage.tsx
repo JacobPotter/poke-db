@@ -27,8 +27,8 @@ export function NewsletterPage() {
     const tokenMutation = action === "unsubscribe" ? unsubscribe : confirm;
     const [email, setEmail] = useState("");
 
-    // The Pokédex renders each screen twice (desktop and mobile), so the page
-    // owns the request: one link click, one POST, even under StrictMode.
+    // The page owns the request, not the screen: the Pokédex remounts its screens
+    // when it swaps layouts, and StrictMode runs effects twice. One click, one POST.
     const sentToken = useRef<string | null>(null);
     const {mutate: runTokenAction} = tokenMutation;
     useEffect(() => {
