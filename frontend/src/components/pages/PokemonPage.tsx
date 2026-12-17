@@ -12,15 +12,18 @@ import {useQueryClient} from "@tanstack/react-query";
 import {usePokemon} from "@/query/hooks/usePokemon.ts";
 import {getEvolutionChainQueryOptions} from "@/query/keyFactories.ts";
 import {
-    ChartPieIcon,
-    DocumentTextIcon,
-    FunnelIcon
+    ChartBarIcon,
+    FunnelIcon,
+    ShareIcon
 } from "@heroicons/react/24/outline";
 
 type TabName = "summary" | "stats" | "evolutions";
 type RadioView = 'stats' | 'evolutions' | 'filter';
 
 const RADIO_VIEWS: RadioView[] = ['stats', 'evolutions', 'filter'];
+
+// Visible text next to each view icon: touch screens have no hover to explain an icon.
+const TAB_LABEL_CLASSES = "ml-1 xs:ml-1.5 text-xs xs:text-sm font-mono font-bold tracking-tight xs:tracking-normal drop-shadow-sm";
 
 export const PokemonPage: FC = () => {
     const {pathname} = useLocation();
@@ -245,8 +248,9 @@ export const PokemonPage: FC = () => {
                             ariaLabel="View Base Stats"
                             title="View Base Stats"
                         >
-                            <DocumentTextIcon
-                                className="w-4 h-4 sm:w-5 sm:h-5 md:w-5.5 md:h-5.5 text-white drop-shadow-sm"/>
+                            <ChartBarIcon aria-hidden="true"
+                                          className="w-4 h-4 xs:w-5 xs:h-5 shrink-0 text-white drop-shadow-sm"/>
+                            <span className={TAB_LABEL_CLASSES}>Stats</span>
                         </Pokedex.PillButton>
 
                         {/* Evolution Chain View Pill */}
@@ -261,8 +265,9 @@ export const PokemonPage: FC = () => {
                             ariaLabel="View Evolution Chain"
                             title="View Evolution Chain"
                         >
-                            <ChartPieIcon
-                                className="w-4 h-4 sm:w-5 sm:h-5 md:w-5.5 md:h-5.5 text-white drop-shadow-sm"/>
+                            <ShareIcon aria-hidden="true"
+                                       className="w-4 h-4 xs:w-5 xs:h-5 shrink-0 text-white drop-shadow-sm"/>
+                            <span className={TAB_LABEL_CLASSES}>Evolution</span>
                         </Pokedex.PillButton>
 
                         {/* Filter Pill Button */}
@@ -278,8 +283,9 @@ export const PokemonPage: FC = () => {
                             title="Filter Pokemon"
                             className="relative"
                         >
-                            <FunnelIcon
-                                className={`w-4 h-4 sm:w-5 sm:h-5 md:w-5.5 md:h-5.5 ${hasActiveFilters || isFilterSelected ? 'text-amber-950' : 'text-white'} drop-shadow-sm`}/>
+                            <FunnelIcon aria-hidden="true"
+                                        className={`w-4 h-4 xs:w-5 xs:h-5 shrink-0 ${hasActiveFilters || isFilterSelected ? 'text-amber-950' : 'text-white'} drop-shadow-sm`}/>
+                            <span className={`${TAB_LABEL_CLASSES} ${hasActiveFilters || isFilterSelected ? 'text-amber-950' : ''}`}>Filter</span>
                             {hasActiveFilters && !isFilterSelected && (
                                 <span
                                     className="absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full bg-red-500 ring-2 ring-slate-900 animate-pulse"/>
