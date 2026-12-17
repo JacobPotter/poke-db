@@ -933,7 +933,8 @@ describe('PokemonPage', () => {
             const sprite = container.querySelector<HTMLElement>("[data-testid='pokedex-mobile-clamshell'] button[aria-label$=\"cry\"] img")!;
             expect(sprite).not.toBeNull();
             await vi.waitFor(() => {
-                expect(sprite.getBoundingClientRect().height).toBeGreaterThanOrEqual(150);
+                // The taller upper lid (min-h-80) gives the sprite over twice its 96px source size
+                expect(sprite.getBoundingClientRect().height).toBeGreaterThanOrEqual(200);
             });
         });
 

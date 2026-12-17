@@ -191,15 +191,19 @@ export const PokedexRoot: React.FC<PokedexProps> = ({children, onRefresh, refres
                         </>
                         )}
 
-                        {/* Mobile Clamshell Flow (< md). In portrait the two halves stack around the hinge;
-                            in phone landscape (`short`) they sit side by side, with the D-pad and view
-                            tabs at the top of the right half so they stay on screen. */}
+                        {/* Mobile Clamshell Flow (< md). In portrait the two halves stack around the hinge, with
+                            the sprite screen and thumbnail slider in the upper lid; in phone landscape (`short`)
+                            they sit side by side, with the D-pad and view tabs at the top of the right half
+                            so they stay on screen. */}
                         {!isDesktop && (
                         <div data-testid="pokedex-mobile-clamshell"
                              className="md:hidden flex flex-col short:flex-row short:items-start gap-1 sm:gap-1.5 short:gap-3 w-full flex-1 justify-between">
                             <div data-testid="clamshell-upper"
                                  className="contents short:flex short:flex-col short:gap-1.5 short:w-1/2 short:min-w-0">
                                 {leftScreen}
+
+                                {/* The thumbnail slider sits in the upper lid, under the sprite screen */}
+                                {tabButtons}
 
                                 {/* Mobile Johto Central Horizontal Cylindrical Hinge Bar (< md) */}
                                 <div
@@ -219,8 +223,6 @@ export const PokedexRoot: React.FC<PokedexProps> = ({children, onRefresh, refres
                                             className="w-5 h-2.5 sm:w-6 sm:h-3 rounded-sm bg-gradient-to-r from-slate-600 via-slate-400 to-slate-600 border border-slate-900 shadow"></div>
                                     </div>
                                 </div>
-
-                                {tabButtons}
                             </div>
 
                             <div data-testid="clamshell-lower"

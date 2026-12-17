@@ -97,7 +97,7 @@ describe("Pokedex", () => {
         // LeftScreen housing: fixed height on mobile, fills its column from md up
         const leftScreenHousing = container.querySelector("[data-testid='left-screen-container'] > div");
         expect(leftScreenHousing).not.toBeNull();
-        expect(leftScreenHousing?.className).toContain("min-h-64");
+        expect(leftScreenHousing?.className).toContain("min-h-80");
         expect(leftScreenHousing?.className).toContain("md:h-full");
         expect(leftScreenHousing?.className).toContain("md:min-h-0");
 
@@ -200,8 +200,8 @@ describe("Pokedex", () => {
 
             const leftHousing = container.querySelector<HTMLElement>("[data-testid='pokedex-mobile-clamshell'] [data-testid='left-screen-container'] > div");
             expect(leftHousing).not.toBeNull();
-            // min-h-64: tall enough that the sprite stays a good size on small phones
-            expect(leftHousing!.getBoundingClientRect().height).toBeGreaterThanOrEqual(256);
+            // min-h-80: tall enough that the sprite stays a good size on small phones
+            expect(leftHousing!.getBoundingClientRect().height).toBeGreaterThanOrEqual(320);
         } finally {
             await page.viewport(originalWidth, originalHeight);
         }
@@ -240,7 +240,7 @@ describe("Pokedex", () => {
         expect(mockRefresh).toHaveBeenCalled();
     });
 
-    it("should position LeftScreen above mobile hinge, and RightScreen, KeyboardButtons, and LeftControls below hinge on mobile", () => {
+    it("should position LeftScreen and the TabButtons slider above the mobile hinge, and RightScreen, KeyboardButtons, and LeftControls below it on mobile", () => {
         const {container} = render(
             <DarkModeProvider>
                 <Pokedex>
@@ -302,12 +302,13 @@ describe("Pokedex", () => {
         expect(keyboardButtonsIdx).toBeGreaterThan(rightScreenIdx);
         expect(leftControlsIdx).toBeGreaterThan(keyboardButtonsIdx);
 
-        // TabButtons (the thumbnail strip) sit right below the hinge on mobile
+        // TabButtons (the thumbnail slider) sit in the upper lid, between the sprite screen and the hinge
         const tabButtonGrid = mobileContainer?.querySelector("[data-testid='tab-button-keypad-grid']");
         expect(tabButtonGrid).not.toBeNull();
+        expect(tabButtonGrid?.parentElement?.dataset.testid).toBe("clamshell-upper");
         const tabButtonsIdx = children.indexOf(tabButtonGrid!);
-        expect(tabButtonsIdx).toBeGreaterThan(hingeIdx);
-        expect(rightScreenIdx).toBeGreaterThan(tabButtonsIdx);
+        expect(tabButtonsIdx).toBeGreaterThan(leftScreenIdx);
+        expect(hingeIdx).toBeGreaterThan(tabButtonsIdx);
     });
 
     it("should render full-height desktop hinge on >= md and full-width edge-to-edge mobile hinge on < md", async () => {
