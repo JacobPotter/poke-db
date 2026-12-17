@@ -184,34 +184,43 @@ export const PokedexRoot: React.FC<PokedexProps> = ({children, onRefresh, refres
                             </div>
                         </div>
 
-                        {/* Mobile Clamshell Flow (< md) */}
+                        {/* Mobile Clamshell Flow (< md). In portrait the two halves stack around the hinge;
+                            in phone landscape (`short`) they sit side by side, with the D-pad and view
+                            tabs at the top of the right half so they stay on screen. */}
                         <div data-testid="pokedex-mobile-clamshell"
-                             className="md:hidden flex flex-col gap-1 sm:gap-1.5 w-full flex-1 justify-between">
-                            {leftScreen}
+                             className="md:hidden flex flex-col short:flex-row short:items-start gap-1 sm:gap-1.5 short:gap-3 w-full flex-1 justify-between">
+                            <div data-testid="clamshell-upper"
+                                 className="contents short:flex short:flex-col short:gap-1.5 short:w-1/2 short:min-w-0">
+                                {leftScreen}
 
-                            {/* Mobile Johto Central Horizontal Cylindrical Hinge Bar (< md) */}
-                            <div
-                                data-testid="mobile-hinge"
-                                className="my-0.5 sm:my-1 -mx-2 sm:-mx-3 w-[calc(100%+1rem)] sm:w-[calc(100%+1.5rem)] flex items-center justify-center shrink-0">
+                                {/* Mobile Johto Central Horizontal Cylindrical Hinge Bar (< md) */}
                                 <div
-                                    className="relative w-full h-4 sm:h-5 rounded-none bg-gradient-to-b from-slate-700 via-slate-900 to-slate-800 border-y-2 border-slate-950 shadow-inner flex items-center justify-between px-2 sm:px-3">
+                                    data-testid="mobile-hinge"
+                                    className="short:hidden my-0.5 sm:my-1 -mx-2 sm:-mx-3 w-[calc(100%+1rem)] sm:w-[calc(100%+1.5rem)] flex items-center justify-center shrink-0">
                                     <div
-                                        className="w-5 h-2.5 sm:w-6 sm:h-3 rounded-sm bg-gradient-to-r from-slate-600 via-slate-400 to-slate-600 border border-slate-900 shadow"></div>
-                                    <div className="flex gap-1.5 sm:gap-2">
-                                        <div className="w-1.5 h-1.5 rounded-full bg-slate-400 shadow-inner"></div>
-                                        <div className="w-1.5 h-1.5 rounded-full bg-slate-400 shadow-inner"></div>
-                                        <div className="w-1.5 h-1.5 rounded-full bg-slate-400 shadow-inner"></div>
+                                        className="relative w-full h-4 sm:h-5 rounded-none bg-gradient-to-b from-slate-700 via-slate-900 to-slate-800 border-y-2 border-slate-950 shadow-inner flex items-center justify-between px-2 sm:px-3">
+                                        <div
+                                            className="w-5 h-2.5 sm:w-6 sm:h-3 rounded-sm bg-gradient-to-r from-slate-600 via-slate-400 to-slate-600 border border-slate-900 shadow"></div>
+                                        <div className="flex gap-1.5 sm:gap-2">
+                                            <div className="w-1.5 h-1.5 rounded-full bg-slate-400 shadow-inner"></div>
+                                            <div className="w-1.5 h-1.5 rounded-full bg-slate-400 shadow-inner"></div>
+                                            <div className="w-1.5 h-1.5 rounded-full bg-slate-400 shadow-inner"></div>
+                                        </div>
+                                        <div
+                                            className="w-5 h-2.5 sm:w-6 sm:h-3 rounded-sm bg-gradient-to-r from-slate-600 via-slate-400 to-slate-600 border border-slate-900 shadow"></div>
                                     </div>
-                                    <div
-                                        className="w-5 h-2.5 sm:w-6 sm:h-3 rounded-sm bg-gradient-to-r from-slate-600 via-slate-400 to-slate-600 border border-slate-900 shadow"></div>
                                 </div>
+
+                                {tabButtons}
                             </div>
 
-                            {tabButtons}
-                            {rightScreen}
-                            {keyboardButtons}
-                            {leftControls}
-                            {otherChildren}
+                            <div data-testid="clamshell-lower"
+                                 className="contents short:flex short:flex-col-reverse short:justify-end short:gap-1.5 short:w-1/2 short:min-w-0">
+                                {rightScreen}
+                                {keyboardButtons}
+                                {leftControls}
+                                {otherChildren}
+                            </div>
                         </div>
                     </>
                 ) : (

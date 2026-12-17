@@ -1,6 +1,7 @@
 import {FormEventHandler, useState} from "react";
 import {capitalize} from "lodash";
 import {useMoveTypes} from "@/query/hooks/useMoveTypes.ts";
+import {groupMoveTypes} from "@/constants/moveTypes.ts";
 import {Form, useSearchParams} from "react-router-dom";
 import {FunnelIcon, XMarkIcon} from "@heroicons/react/24/outline";
 
@@ -14,6 +15,7 @@ export interface FilterFormProps {
 export const FilterForm = ({onSubmit, onApply}: FilterFormProps) => {
     const [searchParams, setSearchParams] = useSearchParams();
     const moveTypes = useMoveTypes();
+    const {main: mainTypes, special: specialTypes} = groupMoveTypes(moveTypes);
 
     const currentNameParam = searchParams.get("pokemonName") || "";
     const currentTypeIdParam = searchParams.get("pokemonTypeId") || "";
@@ -90,7 +92,7 @@ export const FilterForm = ({onSubmit, onApply}: FilterFormProps) => {
                     </h1>
                     {hasActiveFilters && (
                         <span
-                            className="text-[10px] sm:text-[11px] font-bold px-2 py-0.5 rounded-full bg-amber-400 text-slate-900 uppercase">
+                            className="text-xs font-bold px-2 py-0.5 rounded-full bg-amber-400 text-slate-900 uppercase">
                             Filtered
                         </span>
                     )}
@@ -137,11 +139,20 @@ export const FilterForm = ({onSubmit, onApply}: FilterFormProps) => {
                         className="w-full bg-sky-900/80 border border-sky-600/60 focus:border-amber-400 focus:ring-2 focus:ring-amber-400/40 text-white p-1.5 sm:p-2 rounded-xl text-base sm:text-sm font-mono shadow-inner outline-none transition-all"
                     >
                         <option value="-">All Types</option>
-                        {moveTypes.map((moveType) => (
+                        {mainTypes.map((moveType) => (
                             <option key={`${moveType.id}_option`} value={moveType.name}>
                                 {capitalize(moveType.name)}
                             </option>
                         ))}
+                        {specialTypes.length > 0 && (
+                            <optgroup label="Other">
+                                {specialTypes.map((moveType) => (
+                                    <option key={`${moveType.id}_option`} value={moveType.name}>
+                                        {capitalize(moveType.name)}
+                                    </option>
+                                ))}
+                            </optgroup>
+                        )}
                     </select>
                 </div>
             </div>

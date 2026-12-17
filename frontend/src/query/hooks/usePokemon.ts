@@ -7,6 +7,7 @@ import {PokemonSpecies} from "@/models/pokemon.ts";
 import {getPokemonQueryOptions} from "@/query/keyFactories.ts";
 import {prefetchPokemonHelper} from "@/query/helpers/prefetchPokemonHelper.ts";
 import {DEFAULT_DESKTOP_PAGE_SIZE, DEFAULT_MOBILE_PAGE_SIZE, normalizePageSize} from "@/query/api/pokemon.ts";
+import {DESKTOP_MEDIA_QUERY} from "@/constants/layout.ts";
 
 
 export const usePokemon = () => {
@@ -17,19 +18,19 @@ export const usePokemon = () => {
     const pokemonTypeId = searchParams.get("pokemonTypeId") ?? undefined
 
     const [isMobile, setIsMobile] = useState<boolean>(() => {
-        if (typeof window !== "undefined") {
-            return window.innerWidth < 768;
+        if (typeof window !== "undefined" && window.matchMedia) {
+            return !window.matchMedia(DESKTOP_MEDIA_QUERY).matches;
         }
         return false;
     });
 
     useEffect(() => {
         if (typeof window === "undefined" || !window.matchMedia) return;
-        const mediaQuery = window.matchMedia("(max-width: 767px)");
+        const mediaQuery = window.matchMedia(DESKTOP_MEDIA_QUERY);
         const handler = (e: MediaQueryListEvent) => {
-            setIsMobile(e.matches);
+            setIsMobile(!e.matches);
         };
-        setIsMobile(mediaQuery.matches);
+        setIsMobile(!mediaQuery.matches);
         mediaQuery.addEventListener("change", handler);
         return () => mediaQuery.removeEventListener("change", handler);
     }, []);

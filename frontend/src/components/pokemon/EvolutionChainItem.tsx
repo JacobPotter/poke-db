@@ -122,7 +122,7 @@ export const EvolutionChainItem: FC<EvolutionChainItemProps> = ({
             {/* National ID Pill Badge */}
             {speciesId && (
                 <span
-                    className="text-[9px] sm:text-[10px] font-mono font-bold tracking-wider text-sky-200 dark:text-sky-300 px-1.5 py-0.2 rounded-full bg-sky-950/80 dark:bg-slate-950/80 border border-sky-700/50 mb-0.5">
+                    className="text-xs font-mono font-bold tracking-wider text-sky-200 dark:text-sky-300 px-1.5 py-0.2 rounded-full bg-sky-950/80 dark:bg-slate-950/80 border border-sky-700/50 mb-0.5">
                     #{String(speciesId).padStart(3, "0")}
                 </span>
             )}
@@ -148,14 +148,14 @@ export const EvolutionChainItem: FC<EvolutionChainItemProps> = ({
 
             {/* Species Name */}
             <span
-                className="text-[10px] sm:text-[11px] font-mono font-bold tracking-tight text-white truncate max-w-[80px] sm:max-w-[95px] text-center mt-0.5">
+                className="text-xs font-mono font-bold tracking-tight text-white break-words max-w-[96px] text-center mt-0.5">
                 {speciesName}
             </span>
 
             {/* Inline Evolution Trigger Chip */}
             {showTriggerBadge && triggerBadge && (
                 <span
-                    className="mt-1 text-[8px] sm:text-[9px] font-mono font-bold text-amber-300 bg-amber-950/80 border border-amber-500/50 rounded-full px-1.5 py-0.2 max-w-[90px] truncate text-center shadow-sm">
+                    className="mt-1 text-xs font-mono font-bold text-amber-300 bg-amber-950/80 border border-amber-500/50 rounded-full px-1.5 py-0.2 max-w-[110px] text-center shadow-sm">
                     {triggerBadge}
                 </span>
             )}

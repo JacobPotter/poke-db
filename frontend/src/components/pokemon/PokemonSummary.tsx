@@ -78,7 +78,7 @@ export const PokemonSummary: FC<PokemonSummaryProps> = ({pokemonSpecies: propPok
                                 />
                             ) : (
                                 <span
-                                    className="text-[11px] sm:text-xs uppercase font-bold px-1.5 py-0.5 rounded bg-sky-900/60 text-sky-200 border border-sky-600/40">
+                                    className="text-xs sm:text-xs uppercase font-bold px-1.5 py-0.5 rounded bg-sky-900/60 text-sky-200 border border-sky-600/40">
                                     {primaryType.name}
                                 </span>
                             )
@@ -93,7 +93,7 @@ export const PokemonSummary: FC<PokemonSummaryProps> = ({pokemonSpecies: propPok
                                 />
                             ) : (
                                 <span
-                                    className="text-[11px] sm:text-xs uppercase font-bold px-1.5 py-0.5 rounded bg-sky-900/60 text-sky-200 border border-sky-600/40">
+                                    className="text-xs sm:text-xs uppercase font-bold px-1.5 py-0.5 rounded bg-sky-900/60 text-sky-200 border border-sky-600/40">
                                     {secondaryType.name}
                                 </span>
                             )

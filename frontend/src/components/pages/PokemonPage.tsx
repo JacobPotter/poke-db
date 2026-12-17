@@ -229,7 +229,7 @@ export const PokemonPage: FC = () => {
             <Pokedex.KeyboardButtons>
                 <div className="flex items-center justify-between gap-2 sm:gap-3 md:gap-4 w-full">
                     {/* Left Dual Pill Vents */}
-                    <Pokedex.DualPillVents className="hidden sm:flex flex-shrink-0"/>
+                    <Pokedex.DualPillVents className="hidden sm:flex short:hidden flex-shrink-0"/>
 
                     <div
                         role="radiogroup"
@@ -294,7 +294,7 @@ export const PokemonPage: FC = () => {
                     </div>
 
                     {/* Right Dual Pill Vents */}
-                    <Pokedex.DualPillVents className="hidden sm:flex flex-shrink-0"/>
+                    <Pokedex.DualPillVents className="hidden sm:flex short:hidden flex-shrink-0"/>
                 </div>
             </Pokedex.KeyboardButtons>
         </Pokedex>

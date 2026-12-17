@@ -28,21 +28,21 @@ const DamageGroup: FC<DamageGroupProps> = ({
         <div className={`flex flex-col gap-1.5 p-2 rounded-xl ${bgColor} text-white shadow-sm border border-white/10`}>
             <div className="flex items-center justify-between text-xs font-bold font-mono">
                 <span>{title}</span>
-                <span className="px-1.5 py-0.5 rounded bg-black/30 text-[11px] font-mono">{multiplier}</span>
+                <span className="px-1.5 py-0.5 rounded bg-black/30 text-xs font-mono">{multiplier}</span>
             </div>
             {matchedTypes.length > 0 ? (
                 <div className="flex flex-wrap gap-1 mt-0.5 max-h-20 overflow-y-auto">
                     {matchedTypes.map((type) => (
                         <span
                             key={type.id}
-                            className={`text-[10px] font-bold px-1.5 py-0.5 rounded-md ${badgeBg} text-white shadow-xs truncate`}
+                            className={`text-xs font-bold px-1.5 py-0.5 rounded-md ${badgeBg} text-white shadow-xs truncate`}
                         >
                             {capitalize(type.name)}
                         </span>
                     ))}
                 </div>
             ) : (
-                <span className="text-[11px] text-white/60 italic font-mono">None (0 types)</span>
+                <span className="text-xs text-white/60 italic font-mono">None (0 types)</span>
             )}
         </div>
     );

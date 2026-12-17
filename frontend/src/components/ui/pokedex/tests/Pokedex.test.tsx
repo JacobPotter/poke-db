@@ -276,8 +276,8 @@ describe("Pokedex", () => {
         const mobileHinge = mobileContainer?.querySelector("[data-testid='mobile-hinge']");
         expect(mobileHinge).not.toBeNull();
 
-        // Check DOM child indices within mobileContainer
-        const children = Array.from(mobileContainer?.children || []);
+        // The clamshell groups its parts into upper/lower halves (display: contents in portrait)
+        const children = Array.from(mobileContainer?.querySelectorAll(":scope > [data-testid^='clamshell-'] > *") || []);
         const leftScreen = mobileContainer?.querySelector("[data-testid='left-screen-container']");
         const hinge = mobileContainer?.querySelector("[data-testid='mobile-hinge']");
         const rightScreen = mobileContainer?.querySelector("[data-testid='right-screen-container']");

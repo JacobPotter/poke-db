@@ -48,7 +48,7 @@ export const EvolutionChainSummary = ({
                         data-testid="evolution-stage"
                         className="flex flex-col items-center justify-center w-full"
                     >
-                        <span className="text-[10px] font-mono font-bold text-amber-300 uppercase tracking-wider mb-1">
+                        <span className="text-xs font-mono font-bold text-amber-300 uppercase tracking-wider mb-1">
                             Base Stage
                         </span>
                         <EvolutionChainItem
@@ -67,7 +67,7 @@ export const EvolutionChainSummary = ({
 
                     {/* Downward Branching Chevrons Indicator */}
                     <div className="flex items-center justify-center gap-1 text-sky-400/80 my-0.5">
-                        <span className="text-[10px] font-mono font-bold tracking-widest uppercase text-sky-300">
+                        <span className="text-xs font-mono font-bold tracking-widest uppercase text-sky-300">
                             ▼ 8 Evolution Branches ▼
                         </span>
                     </div>
@@ -94,11 +94,12 @@ export const EvolutionChainSummary = ({
             // Standard 1, 2, or 3-Stage Evolution Pipeline (Horizontal Left-to-Right Flow)
             defaultChain = (
                 <div
-                    className="flex flex-row items-center justify-evenly gap-1.5 sm:gap-2 md:gap-3 w-full h-full py-2 px-1 overflow-x-auto min-h-0">
+                    data-testid="evolution-pipeline"
+                    className="flex flex-col xs:flex-row items-center justify-evenly gap-1.5 sm:gap-2 md:gap-3 w-full h-full py-2 px-1 min-h-0">
                     {evolutionChain.map((stage, stageIndex) => (
                         <div
                             key={`stage_group_${stageIndex}`}
-                            className="flex flex-row items-center justify-center gap-1.5 sm:gap-2 md:gap-3 shrink-0"
+                            className="flex flex-col xs:flex-row items-center justify-center gap-1.5 sm:gap-2 md:gap-3 shrink-0"
                         >
                             {/* Horizontal Neon Stage Connector Chevrons */}
                             {stageIndex > 0 && (
@@ -106,7 +107,7 @@ export const EvolutionChainSummary = ({
                                     <svg
                                         aria-hidden="true"
                                         role="presentation"
-                                        className="w-5 h-5 sm:w-6 sm:h-6 animate-pulse text-amber-400 drop-shadow-[0_0_6px_rgba(251,191,36,0.6)]"
+                                        className="w-5 h-5 sm:w-6 sm:h-6 rotate-90 xs:rotate-0 animate-pulse text-amber-400 drop-shadow-[0_0_6px_rgba(251,191,36,0.6)]"
                                         viewBox="0 0 24 24"
                                         fill="none"
                                         stroke="currentColor"
@@ -129,7 +130,7 @@ export const EvolutionChainSummary = ({
                                 }`}
                             >
                                 <span
-                                    className="text-[9px] sm:text-[10px] font-mono font-bold text-sky-300/80 uppercase tracking-wider mb-1 text-center">
+                                    className="text-xs font-mono font-bold text-sky-300/80 uppercase tracking-wider mb-1 text-center">
                                     Stage {stageIndex + 1}
                                 </span>
                                 <div
@@ -179,7 +180,7 @@ export const EvolutionChainSummary = ({
                 </div>
                 {evolutionChain && evolutionChain.length > 0 && (
                     <span
-                        className="text-[10px] sm:text-[11px] font-mono text-sky-300 font-semibold px-2 py-0.5 rounded-full bg-sky-900/60 border border-sky-700/50">
+                        className="text-xs font-mono text-sky-300 font-semibold px-2 py-0.5 rounded-full bg-sky-900/60 border border-sky-700/50">
                         {evolutionChain.reduce((sum, stage) => sum + stage.length, 0)} Species
                     </span>
                 )}
@@ -187,7 +188,7 @@ export const EvolutionChainSummary = ({
 
             {/* Evolution Flow Canvas */}
             <div
-                className="flex-grow flex items-center justify-center min-h-0 overflow-y-auto overflow-x-hidden w-full">
+                className="flex-grow flex items-center justify-center min-h-0 md:overflow-y-auto overflow-x-auto w-full">
                 {getChain()}
             </div>
         </section>

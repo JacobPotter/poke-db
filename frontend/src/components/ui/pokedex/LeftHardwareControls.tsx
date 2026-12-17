@@ -108,7 +108,7 @@ export const StatusDisplay: FC<StatusDisplayProps> = ({
         <div className={`flex flex-col items-start w-full ${className}`}>
             {label && (
                 <span
-                    className="text-[9px] sm:text-[10px] md:text-xs font-mono font-extrabold tracking-wider text-emerald-300 dark:text-emerald-300 uppercase mb-0.5 sm:mb-1 drop-shadow-sm">
+                    className="text-xs md:text-xs font-mono font-extrabold tracking-wider text-emerald-300 dark:text-emerald-300 uppercase mb-0.5 sm:mb-1 drop-shadow-sm">
                     {label}
                 </span>
             )}
@@ -317,7 +317,7 @@ export const LeftHardwareControls: FC<LeftHardwareControlsProps> = ({
                             ariaLabel={blackButtonLabel}
                         />
                         <span
-                            className="text-[9px] font-mono font-bold text-slate-400 dark:text-slate-400 uppercase tracking-wider">
+                            className="text-xs font-mono font-bold text-slate-400 dark:text-slate-400 uppercase tracking-wider">
                             Audio
                         </span>
                     </div>

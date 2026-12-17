@@ -58,7 +58,7 @@ export const LeftScreenContainer: React.FC<PropsWithChildren<Loadable & SwipeHan
              className={`flex flex-col justify-between w-full h-full min-h-0 flex-1 flex-grow ${swipeable ? "touch-pan-y" : ""}`}>
             {/* Unified Screen Housing: Johto Upper Lid on mobile (< md), Kanto White Beveled Housing on desktop (>= md) */}
             <div
-                className="flex flex-col justify-between bg-slate-800/90 md:bg-slate-200 dark:bg-slate-800/90 dark:md:bg-slate-300 border-2 md:border-4 border-slate-700 md:border-slate-400 rounded-xl md:rounded-2xl p-1.5 sm:p-2 md:p-3 shadow-xl min-h-56 sm:min-h-64 md:h-full md:min-h-0 flex-1 flex-grow relative">
+                className="flex flex-col justify-between bg-slate-800/90 md:bg-slate-200 dark:bg-slate-800/90 dark:md:bg-slate-300 border-2 md:border-4 border-slate-700 md:border-slate-400 rounded-xl md:rounded-2xl p-1.5 sm:p-2 md:p-3 shadow-xl min-h-56 sm:min-h-64 short:min-h-[220px] md:h-full md:min-h-0 flex-1 flex-grow relative">
                 {/* Desktop Top Bezel Sensor Dots (>= md) */}
                 <div className="hidden md:flex justify-center items-center gap-4 pb-1.5 shrink-0">
                     <div className="w-2.5 h-2.5 rounded-full bg-red-600 border border-red-800 shadow-sm"></div>
@@ -78,7 +78,7 @@ export const LeftScreenContainer: React.FC<PropsWithChildren<Loadable & SwipeHan
                         <div
                             className="w-3.5 h-3.5 rounded-full bg-red-600 ring-2 ring-red-400 animate-pulse border border-black/40 shadow-md"></div>
                         <span
-                            className="text-[10px] font-mono font-bold tracking-wider text-slate-700 uppercase">Signal</span>
+                            className="text-xs font-mono font-bold tracking-wider text-slate-700 uppercase">Signal</span>
                     </div>
 
                     {/* Center Speaker Slits */}
@@ -116,7 +116,7 @@ export const RightScreenContainer: React.FC<PropsWithChildren<Sizeable & Loadabl
                                                                                        }) => (
     <div
         data-testid="right-screen-container"
-        className={`min-h-[110px] sm:min-h-[130px] md:min-h-0 border-slate-600/80 dark:border-slate-700/80 border-2 md:border-4 bg-sky-700 dark:bg-slate-900/95 text-sky-50 shadow-inner rounded-xl md:rounded-2xl md:overflow-y-auto overflow-x-hidden p-1.5 sm:p-2 md:p-2.5 lg:p-3 flex-1 flex-grow flex flex-col justify-between min-h-0 w-full h-full ${size === 'small' ? "md:row-span-5" : 'md:row-span-6'}`}>
+        className={`min-h-[110px] sm:min-h-[130px] md:min-h-0 border-slate-600/80 dark:border-slate-700/80 border-2 md:border-4 bg-sky-700 dark:bg-slate-900/95 text-sky-50 shadow-inner rounded-xl md:rounded-2xl md:overflow-y-auto overflow-x-hidden p-1.5 sm:p-2 md:p-2.5 lg:p-3 flex-1 flex-grow flex flex-col justify-between w-full md:h-full ${size === 'small' ? "md:row-span-5" : 'md:row-span-6'}`}>
         {loading ? <RightScreenLoading/> : children}
     </div>
 );

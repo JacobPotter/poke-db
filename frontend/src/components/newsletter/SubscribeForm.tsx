@@ -57,7 +57,7 @@ export function SubscribeForm({email, onEmailChange, onSubmit, mutation}: Subscr
             >
                 {mutation.isPending ? "Sending…" : "Subscribe"}
             </button>
-            <p className="text-[11px] text-sky-200/70">
+            <p className="text-xs text-sky-200/70">
                 We'll email you a link to confirm. You won't get anything else until you click it.
             </p>
         </form>
