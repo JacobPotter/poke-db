@@ -158,3 +158,69 @@ body:has([data-testid=pokedex-mobile-clamshell]) [data-testid=right-screen-conta
 body:has([data-testid=pokedex-mobile-clamshell]) [data-testid=right-screen-container] :is(input, select, button[type=submit], button[aria-label=Reset], button[aria-label=Cancel]) {
     min-height: 44px !important;
 }
+
+/* ======================================================================================================
+ * Additions for "no page scroll at any size" (C18-C24). Phone rules stay scoped to
+ * body:has([data-testid=pokedex-mobile-clamshell]); desktop rules to body:has([data-testid=desktop-hinge]).
+ * Only one of the two layouts renders at a time, so the scopes never overlap.
+ * ==================================================================================================== */
+
+/* C9 (spec, not in proposed.css): Evolutions and Moves hide their dead tab row below md.
+   Stand-in for <Pokedex.TabButtons className="hidden md:flex">: the four-button tab bar has no pokemon-list. */
+body:has([data-testid=pokedex-mobile-clamshell]) [data-testid=tab-button-keypad-grid]:has(> div > button:nth-child(4)):not(:has([data-testid=pokemon-list])) {
+    display: none !important;
+}
+
+/* C23: below 360px wide the Types tabs stack the icon over the short label, so "Matchups" fits an 88px third. */
+@media (max-width: 359px) {
+    body:has([data-testid=pokedex-mobile-clamshell]) [data-testid=tab-button-mobile-touch-bar] > button {
+        flex-direction: column !important; gap: 2px !important; padding: 0 2px !important;
+    }
+    body:has([data-testid=pokedex-mobile-clamshell]) [data-testid=tab-button-mobile-touch-bar] > button > div {
+        width: 16px !important; height: 16px !important;
+    }
+}
+
+/* C24 (mock of C7's real markup): one header row [refresh][LCD flex-1][newsletter][theme] with gap-2.
+   proposed.css kept the old two groups (gap-3) plus 6px margins, which cost the LCD ~30px at 320px. */
+body:has([data-testid=pokedex-mobile-clamshell]) [data-testid=pokedex-chassis] > div:first-child { gap: 8px; }
+body:has([data-testid=pokedex-mobile-clamshell]) [data-testid=pokedex-chassis] > div:first-child > div { gap: 8px !important; }
+body:has([data-testid=pokedex-mobile-clamshell]) [data-testid=mobile-status] { margin: 0 !important; }
+body:has([data-testid=pokedex-mobile-clamshell]) [data-testid=pokedex-chassis] > div:first-child > div:first-child:not(:has(button)) { display: none !important; }
+
+/* C1 (revised, desktop half): the page is exactly one viewport tall at every size. No 580px floor, no
+   overflow-y-auto on Layout's divs: h-dvh overflow-hidden outside, h-full inside. */
+body:has([data-testid=desktop-hinge]) #root > div {
+    height: 100dvh !important; min-height: 0 !important; max-height: none !important; overflow: hidden !important;
+}
+body:has([data-testid=desktop-hinge]) #root > div > div {
+    height: 100% !important; min-height: 0 !important; max-height: none !important; overflow: visible !important;
+}
+
+/* C18: `squat` = the md layout on a viewport under 580px tall (501-579px). Nothing below applies at 580px+. */
+@media (min-width: 768px) and (min-height: 501px) and (max-height: 579px) {
+    /* C19: compact desktop header: 28px lens, 4px gap under the header (header 44 -> 28, mb 10 -> 4). */
+    body:has([data-testid=desktop-hinge]) [data-testid=pokedex-chassis] > div:first-child { margin-bottom: 4px !important; }
+    body:has([data-testid=desktop-hinge]) [data-testid=pokedex-chassis] > div:first-child > div:first-child > div:first-child {
+        width: 28px !important; height: 28px !important; padding: 2px !important;
+    }
+    /* C20: sprite-screen housing drops its top decoration row (the two red dots; SIGNAL row stays), p-3 -> p-2. */
+    body:has([data-testid=desktop-hinge]) [data-testid=left-screen-container] > div { padding: 8px !important; }
+    body:has([data-testid=desktop-hinge]) [data-testid=left-screen-container] > div > div[aria-hidden=true]:first-child { display: none !important; }
+    /* C21: D-pad 96px -> 72px (hardware controls 116 -> 92px tall). */
+    body:has([data-testid=desktop-hinge]) [data-testid=left-hardware-controls] [role=group] { width: 72px !important; height: 72px !important; }
+    /* C22: tighter vertical rhythm: chassis pt/pb 10 -> 6, panel gaps 10 -> 6, keypad and keyboard padding 8 -> 4. */
+    body:has([data-testid=desktop-hinge]) [data-testid=pokedex-chassis] { padding-top: 6px !important; padding-bottom: 6px !important; }
+    body:has([data-testid=desktop-hinge]) [data-testid=desktop-hinge] + div > div { row-gap: 6px !important; }
+    body:has([data-testid=desktop-hinge]) [data-testid=tab-button-keypad-grid] { padding: 4px !important; }
+    body:has([data-testid=desktop-hinge]) [data-testid=keyboard-button-container] { padding: 4px !important; }
+}
+
+/* C24 (narrow half): below 360px the LCD has ~96px. Header gap 8 -> 4, LCD px-2 -> px-1, tracking-normal, 11px text,
+   so 14-character readouts ("#001 BULBASAUR", "TYPE: ELECTRIC") fit; longer ones still end in an ellipsis. */
+@media (max-width: 359px) {
+    body:has([data-testid=pokedex-mobile-clamshell]) [data-testid=pokedex-chassis] > div:first-child,
+    body:has([data-testid=pokedex-mobile-clamshell]) [data-testid=pokedex-chassis] > div:first-child > div { gap: 4px !important; }
+    body:has([data-testid=pokedex-mobile-clamshell]) [data-testid=mobile-status] { padding: 0 4px !important; }
+    body:has([data-testid=pokedex-mobile-clamshell]) [data-testid=mobile-status] span { font-size: 11px !important; letter-spacing: 0 !important; }
+}
