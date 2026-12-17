@@ -60,7 +60,7 @@ describe('PokemonPage', () => {
         expect(cards.length).toBe(6);
     });
 
-    it("should paginate with 3 items per page on mobile viewports using D-Pad", async () => {
+    it("should paginate with 8 items per page on mobile viewports using D-Pad", async () => {
         await page.viewport(390, 844);
         const {getByRole, container} = render(
             <PokemonPage/>,
@@ -80,11 +80,11 @@ describe('PokemonPage', () => {
         await dpadDown.click();
 
         await vi.waitFor(() => {
-            expect(container.textContent).toContain("#004 CHARMANDER");
+            expect(container.textContent).toContain("#009 BLASTOISE");
         });
     });
 
-    it("should hide sprite selector buttons on mobile viewports and support full navigation via D-Pad at bottom below hinge", async () => {
+    it("should show sprite selector buttons on mobile viewports and support full navigation via D-Pad at bottom below hinge", async () => {
         await page.viewport(390, 844);
         const {getByRole, container} = render(
             <PokemonPage/>,
@@ -97,11 +97,10 @@ describe('PokemonPage', () => {
             expect(container.textContent).toContain("#001 BULBASAUR");
         });
 
-        // Verify TabButtonContainer is hidden on mobile
-        const tabButtonGrid = container.querySelector("[data-testid='tab-button-keypad-grid']");
-        expect(tabButtonGrid).not.toBeNull();
-        expect(tabButtonGrid?.className).toContain("hidden");
-        expect(tabButtonGrid?.className).toContain("md:flex");
+        // The thumbnail strip is shown on mobile too, as a sideways-scrolling row
+        const mobileStrip = container.querySelector("[data-testid='pokedex-mobile-clamshell'] [data-testid='pokemon-list']");
+        expect(mobileStrip).not.toBeNull();
+        expect(mobileStrip?.className).toContain("overflow-x-auto");
 
         // Verify mobile hinge placement: LeftControls is positioned in lower base below hinge
         const mobileContainer = container.querySelector("[data-testid='pokedex-mobile-clamshell']");
@@ -130,14 +129,14 @@ describe('PokemonPage', () => {
             expect(container.textContent).toContain("#001 BULBASAUR");
         });
 
-        // Test D-Pad Down to navigate to next page (Bulbasaur #1 -> Charmander #4)
+        // Test D-Pad Down to navigate to next page of 8 (Bulbasaur #1 -> Blastoise #9)
         const dpadDown = getByRole("button", {name: "D-Pad Down"});
         await dpadDown.click();
         await vi.waitFor(() => {
-            expect(container.textContent).toContain("#004 CHARMANDER");
+            expect(container.textContent).toContain("#009 BLASTOISE");
         });
 
-        // Test D-Pad Up to navigate back to previous page (Charmander #4 -> Bulbasaur #1)
+        // Test D-Pad Up to navigate back to previous page (Blastoise #9 -> Bulbasaur #1)
         const dpadUp = getByRole("button", {name: "D-Pad Up"});
         await dpadUp.click();
         await vi.waitFor(() => {
@@ -266,6 +265,112 @@ describe('PokemonPage', () => {
             expect(statsBtn.element().getAttribute("aria-checked")).toBe("true");
             expect(activeFilterBtn.element().getAttribute("aria-checked")).toBe("false");
         });
+    });
+
+    it("should list filter matches with a count and a clearable chip", async () => {
+        const {getByRole, container} = render(<PokemonPage/>, {}, loader);
+
+        await vi.waitFor(() => {
+            expect(container.textContent).toContain("#001 BULBASAUR");
+        });
+
+        await getByRole("radio", {name: "Filter"}).click();
+        await getByRole("textbox", {name: "Pokemon Name"}).fill("char");
+        await getByRole("button", {name: "Apply Filter"}).click();
+
+        // The right screen lists every match instead of jumping straight to the first one
+        const results = () => container.querySelector<HTMLElement>(".hidden.md\\:grid section[aria-label='Filter results']");
+        await vi.waitFor(() => {
+            expect(results()?.textContent).toContain("3 matches");
+        });
+        expect(results()?.textContent).toContain("Charmander");
+        expect(results()?.textContent).toContain("Charizard");
+        expect(container.querySelector("[data-testid='filter-chip']")?.textContent).toContain("Filtered: “char”");
+        expect(getByRole("radio", {name: "Filter"}).element().getAttribute("aria-checked")).toBe("true");
+
+        // Picking a match shows its stats
+        const charmeleon = Array.from(results()!.querySelectorAll("button")).find(b => b.textContent?.includes("Charmeleon"));
+        await userEvent.click(charmeleon!);
+        await vi.waitFor(() => {
+            expect(container.textContent).toContain("#005 CHARMELEON");
+            expect(container.textContent).toContain("Base Stats");
+        });
+        expect(getByRole("radio", {name: "View Base Stats"}).element().getAttribute("aria-checked")).toBe("true");
+
+        // The chip stays until the filter is cleared; the selection survives when it is still listed
+        await getByRole("button", {name: "Clear filter"}).click();
+        await vi.waitFor(() => {
+            expect(container.querySelector("[data-testid='filter-chip']")).toBeNull();
+            expect(container.querySelector(".hidden.md\\:grid button[aria-label='Bulbasaur #001']")).not.toBeNull();
+            expect(container.textContent).toContain("#005 CHARMELEON");
+        });
+    });
+
+    it("should say when nothing matches the filter", async () => {
+        const {getByRole, container} = render(<PokemonPage/>, {}, loader);
+
+        await vi.waitFor(() => {
+            expect(container.textContent).toContain("#001 BULBASAUR");
+        });
+
+        await getByRole("radio", {name: "Filter"}).click();
+        await getByRole("textbox", {name: "Pokemon Name"}).fill("mewtwo");
+        await getByRole("button", {name: "Apply Filter"}).click();
+
+        await vi.waitFor(() => {
+            expect(container.textContent).toContain("No Pokémon match");
+        });
+
+        await getByRole("button", {name: "Reset filter"}).click();
+        await vi.waitFor(() => {
+            expect(container.textContent).toContain("#001 BULBASAUR");
+            expect(container.querySelector("[data-testid='filter-chip']")).toBeNull();
+        });
+    });
+
+    it("should change pokemon when swiping the sprite screen on mobile", async () => {
+        await page.viewport(390, 844);
+        const {container} = render(<PokemonPage/>, {}, loader);
+
+        await vi.waitFor(() => {
+            expect(container.textContent).toContain("#001 BULBASAUR");
+        });
+
+        const screen = container.querySelector<HTMLElement>("[data-testid='pokedex-mobile-clamshell'] [data-testid='left-screen-container']")!;
+        const swipe = (fromX: number, toX: number) => {
+            const init = {bubbles: true, isPrimary: true, pointerType: "touch", clientY: 200};
+            screen.dispatchEvent(new PointerEvent("pointerdown", {...init, clientX: fromX}));
+            screen.dispatchEvent(new PointerEvent("pointerup", {...init, clientX: toX}));
+        };
+
+        swipe(300, 100);
+        await vi.waitFor(() => {
+            expect(container.textContent).toContain("#002 IVYSAUR");
+        });
+
+        swipe(100, 300);
+        await vi.waitFor(() => {
+            expect(container.textContent).toContain("#001 BULBASAUR");
+        });
+
+        // A short drag is a tap, not a swipe
+        swipe(200, 180);
+        expect(container.textContent).toContain("#001 BULBASAUR");
+    });
+
+    it("should give the D-Pad arrows touch-sized targets on mobile", async () => {
+        await page.viewport(375, 812);
+        const {getByRole, container} = render(<PokemonPage/>, {}, loader);
+
+        await vi.waitFor(() => {
+            expect(container.textContent).toContain("Active Pokemon");
+        });
+
+        for (const name of ["D-Pad Up", "D-Pad Down", "D-Pad Left", "D-Pad Right"]) {
+            const rect = getByRole("button", {name}).element().getBoundingClientRect();
+            expect(rect.width).toBeGreaterThanOrEqual(44);
+            expect(rect.height).toBeGreaterThanOrEqual(44);
+        }
     });
 
     it("should select base stats when clicking red pill button and not toggle away when already selected", async () => {
@@ -655,8 +760,9 @@ describe('PokemonPage', () => {
             expect(statsBtn).toBeTruthy();
         });
 
-        it("should fit Pokédex chassis within mobile viewports without vertical page scrolling across standard dimensions", async () => {
+        it("should let the page scroll on mobile instead of nesting scroll areas, with no sideways overflow", async () => {
             const mobileViewports = [
+                {width: 320, height: 568, name: "iPhone SE (1st gen)"},
                 {width: 375, height: 667, name: "iPhone SE"},
                 {width: 390, height: 844, name: "iPhone 12/13/14/15"},
                 {width: 412, height: 915, name: "Android Pixel/Galaxy"}
@@ -664,24 +770,28 @@ describe('PokemonPage', () => {
 
             for (const vp of mobileViewports) {
                 await page.viewport(vp.width, vp.height);
-                const {container} = renderPokemonPageWithLayout("/pokemon/stats");
+                const {container, unmount} = renderPokemonPageWithLayout("/pokemon/stats");
 
                 await vi.waitFor(() => {
                     expect(container.textContent).toContain("Active Pokemon");
+                    expect(container.textContent).toContain("Speed");
                 });
 
-                const chassis = container.querySelector("[data-testid='pokedex-chassis']") as HTMLElement;
-                expect(chassis).not.toBeNull();
+                const clamshell = container.querySelector<HTMLElement>("[data-testid='pokedex-mobile-clamshell']")!;
+                const rightScreen = clamshell.querySelector<HTMLElement>("[data-testid='right-screen-container']")!;
 
-                const layoutRoot = container.firstElementChild as HTMLElement;
-                expect(layoutRoot).not.toBeNull();
+                // Every stat is laid out in the screen; nothing hides behind an inner scrollbar
+                expect(rightScreen.scrollHeight).toBeLessThanOrEqual(rightScreen.clientHeight + 1);
 
-                // The chassis bounding height must fit within the viewport height
-                const chassisRect = chassis.getBoundingClientRect();
-                expect(chassisRect.height).toBeLessThanOrEqual(vp.height);
+                // The clamshell's parts stack without overlapping (the hinge and thumbnails stay off the top screen)
+                const parts = Array.from(clamshell.children).map(el => el.getBoundingClientRect()).filter(r => r.height > 0);
+                for (let i = 1; i < parts.length; i++) {
+                    expect(parts[i].top).toBeGreaterThanOrEqual(parts[i - 1].bottom - 1);
+                }
 
-                // Layout root scroll height must not exceed viewport height (no page scrollbar)
-                expect(layoutRoot.scrollHeight).toBeLessThanOrEqual(vp.height + 1);
+                // Nothing pushes the page sideways
+                expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(vp.width);
+                unmount();
             }
         });
     });

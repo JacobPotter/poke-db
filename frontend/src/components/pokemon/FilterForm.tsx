@@ -4,7 +4,14 @@ import {useMoveTypes} from "@/query/hooks/useMoveTypes.ts";
 import {Form, useSearchParams} from "react-router-dom";
 import {FunnelIcon, XMarkIcon} from "@heroicons/react/24/outline";
 
-export const FilterForm = ({onSubmit}: { onSubmit?: VoidFunction }) => {
+export interface FilterFormProps {
+    /** Called when the form closes without applying, i.e. after Reset or Cancel. */
+    onSubmit?: VoidFunction;
+    /** Called after a filter is applied; defaults to onSubmit. */
+    onApply?: VoidFunction;
+}
+
+export const FilterForm = ({onSubmit, onApply}: FilterFormProps) => {
     const [searchParams, setSearchParams] = useSearchParams();
     const moveTypes = useMoveTypes();
 
@@ -50,7 +57,7 @@ export const FilterForm = ({onSubmit}: { onSubmit?: VoidFunction }) => {
             return params;
         });
 
-        if (onSubmit) onSubmit();
+        (onApply ?? onSubmit)?.();
     };
 
     const handleReset = () => {

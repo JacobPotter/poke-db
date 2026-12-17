@@ -6,6 +6,8 @@ import {EvolutionChainSummary} from "../pokemon/EvolutionChainSummary.tsx";
 import {FC, useCallback, useEffect, useState} from "react";
 import {useLocation, useNavigate, useSearchParams} from "react-router-dom";
 import {FilterForm} from "../pokemon/FilterForm.tsx";
+import {FilterResults} from "../pokemon/FilterResults.tsx";
+import {FilterChip} from "../pokemon/FilterChip.tsx";
 import {useQueryClient} from "@tanstack/react-query";
 import {usePokemon} from "@/query/hooks/usePokemon.ts";
 import {getEvolutionChainQueryOptions} from "@/query/keyFactories.ts";
@@ -29,6 +31,8 @@ export const PokemonPage: FC = () => {
     const navigate = useNavigate();
 
     const [editForm, setEditForm] = useState<boolean>(false);
+    // After applying a filter the right screen lists the matches until one is picked.
+    const [showResults, setShowResults] = useState<boolean>(false);
 
     const {
         pokemon,
@@ -40,6 +44,7 @@ export const PokemonPage: FC = () => {
         total,
         pageSize,
         refresh,
+        resetFilters,
         isFetching: loading
     } = usePokemon();
 
@@ -76,6 +81,7 @@ export const PokemonPage: FC = () => {
 
     const handleSelectStats = useCallback(() => {
         setEditForm(false);
+        setShowResults(false);
         if (currentTab !== "stats") {
             handleTabChange("stats");
         }
@@ -83,6 +89,7 @@ export const PokemonPage: FC = () => {
 
     const handleSelectEvolutions = useCallback(() => {
         setEditForm(false);
+        setShowResults(false);
         if (currentTab !== "evolutions") {
             handleTabChange("evolutions");
         }
@@ -118,9 +125,21 @@ export const PokemonPage: FC = () => {
             ?.focus();
     }, [handleSelectStats, handleSelectEvolutions]);
 
-    const isFilterSelected = editForm;
-    const isStatsSelected = currentTab === "stats" && !editForm;
-    const isEvolutionsSelected = currentTab === "evolutions" && !editForm;
+    const handleResultSelect = useCallback((pokemonId: number) => {
+        handlePokemonSelect(pokemonId);
+        setShowResults(false);
+    }, [handlePokemonSelect]);
+
+    const handleClearFilter = useCallback(() => {
+        resetFilters();
+        setEditForm(false);
+        setShowResults(false);
+    }, [resetFilters]);
+
+    const showingResults = showResults && hasActiveFilters && !editForm;
+    const isFilterSelected = editForm || showingResults;
+    const isStatsSelected = currentTab === "stats" && !isFilterSelected;
+    const isEvolutionsSelected = currentTab === "evolutions" && !isFilterSelected;
 
     useEffect(() => {
         if (currentPokemon?.id) {
@@ -130,7 +149,7 @@ export const PokemonPage: FC = () => {
 
     return (
         <Pokedex onRefresh={refresh} refreshLabel="Refresh Pokemon Data">
-            <Pokedex.LeftScreen loading={loading}>
+            <Pokedex.LeftScreen loading={loading} onSwipeLeft={handleNextPokemon} onSwipeRight={handlePrevPokemon}>
                 <PokemonSummary pokemonSpecies={currentPokemon}/>
             </Pokedex.LeftScreen>
 
@@ -162,17 +181,37 @@ export const PokemonPage: FC = () => {
             />
 
             <Pokedex.RightScreen size={'large'} loading={loading}>
-                {!editForm ? (
-                    currentTab === 'evolutions' ? (
-                        <EvolutionChainSummary
-                            pokemonSpecies={currentPokemon}
-                            onPokemonSelect={handlePokemonSelect}
-                        />
-                    ) : (
-                        <PokemonDetails pokemon={currentPokemon}/>
-                    )
+                {!editForm && <FilterChip total={total} onClear={handleClearFilter}/>}
+                {editForm ? (
+                    <FilterForm
+                        onSubmit={() => {
+                            setEditForm(false);
+                            setShowResults(false);
+                        }}
+                        onApply={() => {
+                            setEditForm(false);
+                            setShowResults(true);
+                        }}
+                    />
+                ) : showingResults ? (
+                    <FilterResults
+                        pokemon={pokemon ?? []}
+                        total={total ?? 0}
+                        currentPage={currentPage}
+                        totalPages={totalPages}
+                        selectedId={currentPokemon?.id}
+                        onSelect={handleResultSelect}
+                        onPreviousPage={handlePrevious}
+                        onNextPage={handleNext}
+                        onReset={handleClearFilter}
+                    />
+                ) : currentTab === 'evolutions' ? (
+                    <EvolutionChainSummary
+                        pokemonSpecies={currentPokemon}
+                        onPokemonSelect={handlePokemonSelect}
+                    />
                 ) : (
-                    <FilterForm onSubmit={() => setEditForm(false)}/>
+                    <PokemonDetails pokemon={currentPokemon}/>
                 )}
             </Pokedex.RightScreen>
 
@@ -228,7 +267,7 @@ export const PokemonPage: FC = () => {
 
                         {/* Filter Pill Button */}
                         <Pokedex.PillButton
-                            color={hasActiveFilters || editForm ? "amber" : "slate"}
+                            color={hasActiveFilters || isFilterSelected ? "amber" : "slate"}
                             size="large"
                             role="radio"
                             selected={isFilterSelected}
@@ -240,8 +279,8 @@ export const PokemonPage: FC = () => {
                             className="relative"
                         >
                             <FunnelIcon
-                                className={`w-4 h-4 sm:w-5 sm:h-5 md:w-5.5 md:h-5.5 ${hasActiveFilters || editForm ? 'text-amber-950' : 'text-white'} drop-shadow-sm`}/>
-                            {hasActiveFilters && !editForm && (
+                                className={`w-4 h-4 sm:w-5 sm:h-5 md:w-5.5 md:h-5.5 ${hasActiveFilters || isFilterSelected ? 'text-amber-950' : 'text-white'} drop-shadow-sm`}/>
+                            {hasActiveFilters && !isFilterSelected && (
                                 <span
                                     className="absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full bg-red-500 ring-2 ring-slate-900 animate-pulse"/>
                             )}

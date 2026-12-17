@@ -84,7 +84,15 @@
           "cry": "/api/v1/assets/pokemon/1/cry.ogg",
           "weight": 69,
           "height": 7,
-          "is_default": false
+          "is_default": false,
+          "base_stats": {
+            "hp": 45,
+            "attack": 49,
+            "defense": 49,
+            "special_attack": 65,
+            "special_defense": 65,
+            "speed": 45
+          }
         }
       ]
     },
@@ -168,7 +176,15 @@
           "cry": "/api/v1/assets/pokemon/2/cry.ogg",
           "weight": 130,
           "height": 10,
-          "is_default": false
+          "is_default": false,
+          "base_stats": {
+            "hp": 60,
+            "attack": 62,
+            "defense": 63,
+            "special_attack": 80,
+            "special_defense": 80,
+            "speed": 60
+          }
         }
       ]
     },
@@ -252,7 +268,15 @@
           "cry": "/api/v1/assets/pokemon/3/cry.ogg",
           "weight": 1000,
           "height": 20,
-          "is_default": false
+          "is_default": false,
+          "base_stats": {
+            "hp": 80,
+            "attack": 82,
+            "defense": 83,
+            "special_attack": 100,
+            "special_defense": 100,
+            "speed": 80
+          }
         },
         {
           "id": 10033,
@@ -455,7 +479,15 @@
           "cry": "/api/v1/assets/pokemon/4/cry.ogg",
           "weight": 85,
           "height": 6,
-          "is_default": false
+          "is_default": false,
+          "base_stats": {
+            "hp": 39,
+            "attack": 52,
+            "defense": 43,
+            "special_attack": 60,
+            "special_defense": 50,
+            "speed": 65
+          }
         }
       ]
     },
@@ -512,7 +544,15 @@
           "cry": "/api/v1/assets/pokemon/5/cry.ogg",
           "weight": 190,
           "height": 11,
-          "is_default": false
+          "is_default": false,
+          "base_stats": {
+            "hp": 58,
+            "attack": 64,
+            "defense": 58,
+            "special_attack": 80,
+            "special_defense": 65,
+            "speed": 80
+          }
         }
       ]
     },
@@ -593,7 +633,15 @@
           "cry": "/api/v1/assets/pokemon/6/cry.ogg",
           "weight": 905,
           "height": 17,
-          "is_default": false
+          "is_default": false,
+          "base_stats": {
+            "hp": 78,
+            "attack": 84,
+            "defense": 78,
+            "special_attack": 109,
+            "special_defense": 85,
+            "speed": 100
+          }
         },
         {
           "id": 10034,
@@ -852,7 +900,15 @@
           "cry": "/api/v1/assets/pokemon/7/cry.ogg",
           "weight": 90,
           "height": 5,
-          "is_default": false
+          "is_default": false,
+          "base_stats": {
+            "hp": 44,
+            "attack": 48,
+            "defense": 65,
+            "special_attack": 50,
+            "special_defense": 64,
+            "speed": 43
+          }
         }
       ]
     },
@@ -904,7 +960,15 @@
           "cry": "/api/v1/assets/pokemon/8/cry.ogg",
           "weight": 225,
           "height": 10,
-          "is_default": false
+          "is_default": false,
+          "base_stats": {
+            "hp": 59,
+            "attack": 63,
+            "defense": 80,
+            "special_attack": 65,
+            "special_defense": 80,
+            "speed": 58
+          }
         }
       ]
     },
@@ -956,7 +1020,15 @@
           "cry": "/api/v1/assets/pokemon/9/cry.ogg",
           "weight": 855,
           "height": 16,
-          "is_default": false
+          "is_default": false,
+          "base_stats": {
+            "hp": 79,
+            "attack": 83,
+            "defense": 100,
+            "special_attack": 85,
+            "special_defense": 105,
+            "speed": 78
+          }
         },
         {
           "id": 10036,
@@ -1094,7 +1166,15 @@
           "cry": "/api/v1/assets/pokemon/10/cry.ogg",
           "weight": 29,
           "height": 3,
-          "is_default": false
+          "is_default": false,
+          "base_stats": {
+            "hp": 45,
+            "attack": 30,
+            "defense": 35,
+            "special_attack": 20,
+            "special_defense": 20,
+            "speed": 45
+          }
         }
       ]
     },
@@ -1150,7 +1230,15 @@
           "cry": "/api/v1/assets/pokemon/11/cry.ogg",
           "weight": 99,
           "height": 7,
-          "is_default": false
+          "is_default": false,
+          "base_stats": {
+            "hp": 50,
+            "attack": 20,
+            "defense": 55,
+            "special_attack": 25,
+            "special_defense": 25,
+            "speed": 30
+          }
         }
       ]
     },
@@ -1230,7 +1318,15 @@
           "cry": "/api/v1/assets/pokemon/12/cry.ogg",
           "weight": 320,
           "height": 11,
-          "is_default": false
+          "is_default": false,
+          "base_stats": {
+            "hp": 60,
+            "attack": 45,
+            "defense": 50,
+            "special_attack": 90,
+            "special_defense": 80,
+            "speed": 70
+          }
         },
         {
           "id": 10198,

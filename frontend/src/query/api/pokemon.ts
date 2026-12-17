@@ -3,7 +3,7 @@ import {ListPokemonResponse} from "@/models/pokemon.ts";
 
 export const DEFAULT_PAGE_SIZE = 6;
 export const DEFAULT_DESKTOP_PAGE_SIZE = 6;
-export const DEFAULT_MOBILE_PAGE_SIZE = 3;
+export const DEFAULT_MOBILE_PAGE_SIZE = 8;
 export const MIN_PAGE_SIZE = 3;
 export const MAX_PAGE_SIZE = 8;
 
