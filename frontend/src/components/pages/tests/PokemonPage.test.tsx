@@ -757,6 +757,32 @@ describe('PokemonPage', () => {
             );
         }
 
+        it("should keep each view tab's icon and label inside its button on narrow and wide desktops", async () => {
+            // 768–1150px wide used to give each tab 54–88px, and "Evolution" spilled over its neighbours
+            for (const [width, height] of [[768, 700], [900, 700], [1024, 640], [1280, 800]]) {
+                await page.viewport(width, height);
+                const {container, unmount} = renderPokemonPageWithLayout("/pokemon/stats");
+
+                await vi.waitFor(() => {
+                    expect(container.textContent).toContain("Active Pokemon");
+                });
+
+                const tabs = Array.from(container.querySelectorAll<HTMLElement>("[role='radiogroup'] [role='radio']"));
+                expect(tabs).toHaveLength(3);
+                for (const tab of tabs) {
+                    const box = tab.getBoundingClientRect();
+                    for (const part of Array.from(tab.children)) {
+                        const rect = part.getBoundingClientRect();
+                        if (rect.width === 0) continue; // the filter dot is positioned on the corner on purpose
+                        if (part.classList.contains("absolute")) continue;
+                        expect(rect.left, `${tab.getAttribute("aria-label")} at ${width}px`).toBeGreaterThanOrEqual(box.left);
+                        expect(rect.right, `${tab.getAttribute("aria-label")} at ${width}px`).toBeLessThanOrEqual(box.right);
+                    }
+                }
+                unmount();
+            }
+        });
+
         it("should maintain constant chassis and right screen height when toggling stats, evolutions, and filter at 1280x800", async () => {
             await page.viewport(1280, 800);
             const {getByRole, container} = renderPokemonPageWithLayout("/pokemon/stats");

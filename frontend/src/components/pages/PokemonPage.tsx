@@ -23,7 +23,9 @@ type RadioView = 'stats' | 'evolutions' | 'filter';
 const RADIO_VIEWS: RadioView[] = ['stats', 'evolutions', 'filter'];
 
 // Visible text next to each view icon: touch screens have no hover to explain an icon.
-const TAB_LABEL_CLASSES = "ml-1 xs:ml-1.5 text-xs xs:text-sm font-mono font-bold tracking-tight xs:tracking-normal drop-shadow-sm";
+// Narrow desktops (md up to lg) give each tab well under 100px, so labels and icons step down there.
+const TAB_LABEL_CLASSES = "ml-1 xs:ml-1.5 md:ml-1 lg:ml-1.5 text-xs xs:text-sm md:text-xs lg:text-sm font-mono font-bold tracking-tight xs:tracking-normal md:tracking-tight lg:tracking-normal drop-shadow-sm";
+const TAB_ICON_SIZE = "w-4 h-4 xs:w-5 xs:h-5 md:w-4 md:h-4 lg:w-5 lg:h-5";
 
 export const PokemonPage: FC = () => {
     const {pathname} = useLocation();
@@ -228,8 +230,8 @@ export const PokemonPage: FC = () => {
 
             <Pokedex.KeyboardButtons>
                 <div className="flex items-center justify-between gap-2 sm:gap-3 md:gap-4 w-full">
-                    {/* Left Dual Pill Vents */}
-                    <Pokedex.DualPillVents className="hidden sm:flex short:hidden flex-shrink-0"/>
+                    {/* Left Dual Pill Vents: decorative, so they make way for the tabs on narrow desktops (md up to xl) */}
+                    <Pokedex.DualPillVents className="hidden sm:flex md:hidden xl:flex short:hidden flex-shrink-0"/>
 
                     <div
                         role="radiogroup"
@@ -249,7 +251,7 @@ export const PokemonPage: FC = () => {
                             title="View Base Stats"
                         >
                             <ChartBarIcon aria-hidden="true"
-                                          className="w-4 h-4 xs:w-5 xs:h-5 shrink-0 text-white drop-shadow-sm"/>
+                                          className={`${TAB_ICON_SIZE} shrink-0 text-white drop-shadow-sm`}/>
                             <span className={TAB_LABEL_CLASSES}>Stats</span>
                         </Pokedex.PillButton>
 
@@ -266,7 +268,7 @@ export const PokemonPage: FC = () => {
                             title="View Evolution Chain"
                         >
                             <ShareIcon aria-hidden="true"
-                                       className="w-4 h-4 xs:w-5 xs:h-5 shrink-0 text-white drop-shadow-sm"/>
+                                       className={`${TAB_ICON_SIZE} shrink-0 text-white drop-shadow-sm`}/>
                             <span className={TAB_LABEL_CLASSES}>Evolution</span>
                         </Pokedex.PillButton>
 
@@ -284,7 +286,7 @@ export const PokemonPage: FC = () => {
                             className="relative"
                         >
                             <FunnelIcon aria-hidden="true"
-                                        className={`w-4 h-4 xs:w-5 xs:h-5 shrink-0 ${hasActiveFilters || isFilterSelected ? 'text-amber-950' : 'text-white'} drop-shadow-sm`}/>
+                                        className={`${TAB_ICON_SIZE} shrink-0 ${hasActiveFilters || isFilterSelected ? 'text-amber-950' : 'text-white'} drop-shadow-sm`}/>
                             <span className={`${TAB_LABEL_CLASSES} ${hasActiveFilters || isFilterSelected ? 'text-amber-950' : ''}`}>Filter</span>
                             {hasActiveFilters && !isFilterSelected && (
                                 <span
@@ -294,7 +296,7 @@ export const PokemonPage: FC = () => {
                     </div>
 
                     {/* Right Dual Pill Vents */}
-                    <Pokedex.DualPillVents className="hidden sm:flex short:hidden flex-shrink-0"/>
+                    <Pokedex.DualPillVents className="hidden sm:flex md:hidden xl:flex short:hidden flex-shrink-0"/>
                 </div>
             </Pokedex.KeyboardButtons>
         </Pokedex>
