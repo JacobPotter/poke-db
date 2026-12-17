@@ -101,13 +101,20 @@ body:has([data-testid=pokedex-mobile-clamshell]) [data-testid=tab-button-keypad-
 }
 body:has([data-testid=pokedex-mobile-clamshell]) [data-testid=tab-button-keypad-grid]:has([data-testid=pokemon-list]) > div::after { content: "\203A"; }
 
-/* C9: Types tab row: 44px tall, labelled (labels mocked from aria-label). */
-body:has([data-testid=pokedex-mobile-clamshell]) [data-testid=tab-button-mobile-touch-bar] > button {
-    height: 44px !important; gap: 4px;
+/* C9 (revised): Types tab row. Equal thirds in a grid with gaps, 44px tall, icon plus a short label
+   (labels are real spans added by proposed.js), and no scale-up on the selected tab below md. */
+body:has([data-testid=pokedex-mobile-clamshell]) [data-testid=tab-button-mobile-touch-bar]:not(:has([data-testid=pokemon-list])) {
+    display: grid !important; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px;
 }
-body:has([data-testid=pokedex-mobile-clamshell]) [data-testid=tab-button-mobile-touch-bar] > button > div { width: 20px !important; flex: none; }
-body:has([data-testid=pokedex-mobile-clamshell]) [data-testid=tab-button-mobile-touch-bar] > button::after {
-    content: attr(aria-label); font: 700 12px/1.1 "Source Code Pro", monospace; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+body:has([data-testid=pokedex-mobile-clamshell]) [data-testid=tab-button-mobile-touch-bar] > button {
+    height: 44px !important; min-width: 0 !important; gap: 6px; padding: 0 6px !important; transform: none !important;
+}
+body:has([data-testid=pokedex-mobile-clamshell]) [data-testid=tab-button-mobile-touch-bar] > button > div {
+    width: 20px !important; height: 20px !important; padding: 0 !important; flex: none;
+}
+@media (orientation: landscape) and (max-height: 500px) {
+    /* Half-width bar in landscape: tighter padding and icon gap so "Matchups" fits. */
+    body:has([data-testid=pokedex-mobile-clamshell]) [data-testid=tab-button-mobile-touch-bar] > button { gap: 4px; padding: 0 4px !important; }
 }
 
 /* C10: view strip / keyboard row: 2px padding, every button at least 44px tall. */

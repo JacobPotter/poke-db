@@ -205,13 +205,21 @@ Saves 16px. The navigator goes from 72px to 56px.
 - `PokemonListItem`: `w-14 h-14` becomes `w-11 h-11`, keeping the `md:` sizes.
 - `PokemonList`: `p-0.5 sm:p-1` becomes `p-0.5 short:p-0.5 sm:p-1`.
 
-### C9: Types tabs, and dead rows on Evolutions and Moves · `TabButton.tsx`, `EvolutionsPage.tsx`, `MovesPage.tsx` · mocked
+### C9: Types tabs, and dead rows on Evolutions and Moves · `TabButton.tsx`, `TypesPage.tsx`, `EvolutionsPage.tsx`, `MovesPage.tsx` · tabs verified
 
+The tabs were squished because each `TabButton` is a `w-full` flex item with no `min-w-0` and no gap. A nowrap
+label pushes it past a third, and the selected tab's `scale-105` spills it further. The fix is equal thirds in a grid.
+
+- `TabButtonContainer`: give the inner `tab-button-mobile-touch-bar` div a `layout` prop, or a class from the page.
+  On Types it becomes `grid grid-cols-3 gap-1.5 md:flex md:gap-0`. The Pokémon navigator (C8) keeps its flex row.
 - `TabButton`:
-  - Height: `h-7 w-full sm:h-8 md:h-8.5 lg:h-9` becomes `h-11 w-full md:h-8 lg:h-9`. `md:h-8` keeps today's real 32px desktop height, because `md:h-8.5` is dead.
-  - Icon wrapper: `w-5 h-5 md:w-full md:h-full`.
-  - Add a visible short label below md: `<span className="md:hidden ml-1 text-xs font-mono font-bold">{shortLabel}</span>`, with labels Summary, Matchups and Chart. The aria labels are too long; the mock showed them clipping.
-  - Selected pulse: `scale-105` becomes `md:scale-105`.
+  - Height: `h-7 w-full sm:h-8 md:h-8.5 lg:h-9` becomes `h-11 w-full min-w-0 md:h-8 lg:h-9`. `md:h-8` keeps today's real 32px desktop height, because `md:h-8.5` is dead.
+  - Layout: `flex items-center justify-center gap-1.5 px-1.5 short:gap-1 short:px-1 md:gap-0 md:p-1`.
+  - Icon wrapper: `w-5 h-5 shrink-0 md:w-full md:h-full`.
+  - New optional `shortLabel` prop, rendered below md as `<span className="md:hidden min-w-0 truncate font-mono font-bold text-xs">{shortLabel}</span>`. Types passes Summary, Matchups and Matrix. `aria-label` and `title` keep the long names.
+  - Selected state: `scale-105` becomes `md:scale-105`. Keep the amber ring.
+- Measured at all six sizes in light and dark: each tab is a 44px-tall third (95px wide in 667×375 landscape,
+  103px at 360×640, 126px at 430×932), inside the bar, with no truncated label.
 - `EvolutionsPage` and `MovesPage`: `<Pokedex.TabButtons className="hidden md:flex">`, and add `disabled` to the Previous/Next buttons.
 - `DualPillVents`: add `short:hidden` on Types, Evolutions, Moves and Newsletter.
 
@@ -312,7 +320,7 @@ Every UI PR includes before and after screenshots, uploaded to the `pr-screensho
 
 - C7 and C8 were mocks: the LCD was a cloned element and the arrows were pseudo-elements. Their size is
   verified, but not their markup or behaviour.
-- C9's real labels, C10's `short:` label fix, C16 and C17.
+- C10's `short:` label fix, C16 and C17.
 - Desktop safety of the real class edits. The injection never touched desktop, so this rests on the `md:`
   overrides. Diff desktop screenshots after each PR.
 - Real iOS and Android browser bars, and a real on-screen keyboard. The keyboard was simulated as 390×360.
