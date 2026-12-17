@@ -6,19 +6,24 @@ import {EvolutionChainSummary} from "../pokemon/EvolutionChainSummary.tsx";
 import {FC, useCallback, useEffect, useState} from "react";
 import {useLocation, useNavigate, useSearchParams} from "react-router-dom";
 import {FilterForm} from "../pokemon/FilterForm.tsx";
+import {FilterResults} from "../pokemon/FilterResults.tsx";
+import {FilterChip} from "../pokemon/FilterChip.tsx";
 import {useQueryClient} from "@tanstack/react-query";
 import {usePokemon} from "@/query/hooks/usePokemon.ts";
 import {getEvolutionChainQueryOptions} from "@/query/keyFactories.ts";
 import {
-    ChartPieIcon,
-    DocumentTextIcon,
-    FunnelIcon
+    ChartBarIcon,
+    FunnelIcon,
+    ShareIcon
 } from "@heroicons/react/24/outline";
 
 type TabName = "summary" | "stats" | "evolutions";
 type RadioView = 'stats' | 'evolutions' | 'filter';
 
 const RADIO_VIEWS: RadioView[] = ['stats', 'evolutions', 'filter'];
+
+// Visible text next to each view icon: touch screens have no hover to explain an icon.
+const TAB_LABEL_CLASSES = "ml-1 xs:ml-1.5 text-xs xs:text-sm font-mono font-bold tracking-tight xs:tracking-normal drop-shadow-sm";
 
 export const PokemonPage: FC = () => {
     const {pathname} = useLocation();
@@ -29,6 +34,8 @@ export const PokemonPage: FC = () => {
     const navigate = useNavigate();
 
     const [editForm, setEditForm] = useState<boolean>(false);
+    // After applying a filter the right screen lists the matches until one is picked.
+    const [showResults, setShowResults] = useState<boolean>(false);
 
     const {
         pokemon,
@@ -40,6 +47,7 @@ export const PokemonPage: FC = () => {
         total,
         pageSize,
         refresh,
+        resetFilters,
         isFetching: loading
     } = usePokemon();
 
@@ -76,6 +84,7 @@ export const PokemonPage: FC = () => {
 
     const handleSelectStats = useCallback(() => {
         setEditForm(false);
+        setShowResults(false);
         if (currentTab !== "stats") {
             handleTabChange("stats");
         }
@@ -83,6 +92,7 @@ export const PokemonPage: FC = () => {
 
     const handleSelectEvolutions = useCallback(() => {
         setEditForm(false);
+        setShowResults(false);
         if (currentTab !== "evolutions") {
             handleTabChange("evolutions");
         }
@@ -112,15 +122,27 @@ export const PokemonPage: FC = () => {
             setEditForm(true);
         }
 
-        // Focus the radio within the same group so the duplicated responsive trays don't steal focus
+        // Roving tabindex: move focus to the radio that is now checked
         e.currentTarget.closest('[role="radiogroup"]')
             ?.querySelectorAll<HTMLButtonElement>('[role="radio"]')[RADIO_VIEWS.indexOf(nextView)]
             ?.focus();
     }, [handleSelectStats, handleSelectEvolutions]);
 
-    const isFilterSelected = editForm;
-    const isStatsSelected = currentTab === "stats" && !editForm;
-    const isEvolutionsSelected = currentTab === "evolutions" && !editForm;
+    const handleResultSelect = useCallback((pokemonId: number) => {
+        handlePokemonSelect(pokemonId);
+        setShowResults(false);
+    }, [handlePokemonSelect]);
+
+    const handleClearFilter = useCallback(() => {
+        resetFilters();
+        setEditForm(false);
+        setShowResults(false);
+    }, [resetFilters]);
+
+    const showingResults = showResults && hasActiveFilters && !editForm;
+    const isFilterSelected = editForm || showingResults;
+    const isStatsSelected = currentTab === "stats" && !isFilterSelected;
+    const isEvolutionsSelected = currentTab === "evolutions" && !isFilterSelected;
 
     useEffect(() => {
         if (currentPokemon?.id) {
@@ -130,7 +152,7 @@ export const PokemonPage: FC = () => {
 
     return (
         <Pokedex onRefresh={refresh} refreshLabel="Refresh Pokemon Data">
-            <Pokedex.LeftScreen loading={loading}>
+            <Pokedex.LeftScreen loading={loading} onSwipeLeft={handleNextPokemon} onSwipeRight={handlePrevPokemon}>
                 <PokemonSummary pokemonSpecies={currentPokemon}/>
             </Pokedex.LeftScreen>
 
@@ -162,17 +184,37 @@ export const PokemonPage: FC = () => {
             />
 
             <Pokedex.RightScreen size={'large'} loading={loading}>
-                {!editForm ? (
-                    currentTab === 'evolutions' ? (
-                        <EvolutionChainSummary
-                            pokemonSpecies={currentPokemon}
-                            onPokemonSelect={handlePokemonSelect}
-                        />
-                    ) : (
-                        <PokemonDetails pokemon={currentPokemon}/>
-                    )
+                {!editForm && <FilterChip total={total} onClear={handleClearFilter}/>}
+                {editForm ? (
+                    <FilterForm
+                        onSubmit={() => {
+                            setEditForm(false);
+                            setShowResults(false);
+                        }}
+                        onApply={() => {
+                            setEditForm(false);
+                            setShowResults(true);
+                        }}
+                    />
+                ) : showingResults ? (
+                    <FilterResults
+                        pokemon={pokemon ?? []}
+                        total={total ?? 0}
+                        currentPage={currentPage}
+                        totalPages={totalPages}
+                        selectedId={currentPokemon?.id}
+                        onSelect={handleResultSelect}
+                        onPreviousPage={handlePrevious}
+                        onNextPage={handleNext}
+                        onReset={handleClearFilter}
+                    />
+                ) : currentTab === 'evolutions' ? (
+                    <EvolutionChainSummary
+                        pokemonSpecies={currentPokemon}
+                        onPokemonSelect={handlePokemonSelect}
+                    />
                 ) : (
-                    <FilterForm onSubmit={() => setEditForm(false)}/>
+                    <PokemonDetails pokemon={currentPokemon}/>
                 )}
             </Pokedex.RightScreen>
 
@@ -187,7 +229,7 @@ export const PokemonPage: FC = () => {
             <Pokedex.KeyboardButtons>
                 <div className="flex items-center justify-between gap-2 sm:gap-3 md:gap-4 w-full">
                     {/* Left Dual Pill Vents */}
-                    <Pokedex.DualPillVents className="hidden sm:flex flex-shrink-0"/>
+                    <Pokedex.DualPillVents className="hidden sm:flex short:hidden flex-shrink-0"/>
 
                     <div
                         role="radiogroup"
@@ -206,8 +248,9 @@ export const PokemonPage: FC = () => {
                             ariaLabel="View Base Stats"
                             title="View Base Stats"
                         >
-                            <DocumentTextIcon
-                                className="w-4 h-4 sm:w-5 sm:h-5 md:w-5.5 md:h-5.5 text-white drop-shadow-sm"/>
+                            <ChartBarIcon aria-hidden="true"
+                                          className="w-4 h-4 xs:w-5 xs:h-5 shrink-0 text-white drop-shadow-sm"/>
+                            <span className={TAB_LABEL_CLASSES}>Stats</span>
                         </Pokedex.PillButton>
 
                         {/* Evolution Chain View Pill */}
@@ -222,13 +265,14 @@ export const PokemonPage: FC = () => {
                             ariaLabel="View Evolution Chain"
                             title="View Evolution Chain"
                         >
-                            <ChartPieIcon
-                                className="w-4 h-4 sm:w-5 sm:h-5 md:w-5.5 md:h-5.5 text-white drop-shadow-sm"/>
+                            <ShareIcon aria-hidden="true"
+                                       className="w-4 h-4 xs:w-5 xs:h-5 shrink-0 text-white drop-shadow-sm"/>
+                            <span className={TAB_LABEL_CLASSES}>Evolution</span>
                         </Pokedex.PillButton>
 
                         {/* Filter Pill Button */}
                         <Pokedex.PillButton
-                            color={hasActiveFilters || editForm ? "amber" : "slate"}
+                            color={hasActiveFilters || isFilterSelected ? "amber" : "slate"}
                             size="large"
                             role="radio"
                             selected={isFilterSelected}
@@ -239,9 +283,10 @@ export const PokemonPage: FC = () => {
                             title="Filter Pokemon"
                             className="relative"
                         >
-                            <FunnelIcon
-                                className={`w-4 h-4 sm:w-5 sm:h-5 md:w-5.5 md:h-5.5 ${hasActiveFilters || editForm ? 'text-amber-950' : 'text-white'} drop-shadow-sm`}/>
-                            {hasActiveFilters && !editForm && (
+                            <FunnelIcon aria-hidden="true"
+                                        className={`w-4 h-4 xs:w-5 xs:h-5 shrink-0 ${hasActiveFilters || isFilterSelected ? 'text-amber-950' : 'text-white'} drop-shadow-sm`}/>
+                            <span className={`${TAB_LABEL_CLASSES} ${hasActiveFilters || isFilterSelected ? 'text-amber-950' : ''}`}>Filter</span>
+                            {hasActiveFilters && !isFilterSelected && (
                                 <span
                                     className="absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full bg-red-500 ring-2 ring-slate-900 animate-pulse"/>
                             )}
@@ -249,7 +294,7 @@ export const PokemonPage: FC = () => {
                     </div>
 
                     {/* Right Dual Pill Vents */}
-                    <Pokedex.DualPillVents className="hidden sm:flex flex-shrink-0"/>
+                    <Pokedex.DualPillVents className="hidden sm:flex short:hidden flex-shrink-0"/>
                 </div>
             </Pokedex.KeyboardButtons>
         </Pokedex>

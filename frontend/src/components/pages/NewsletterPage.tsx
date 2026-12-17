@@ -27,8 +27,8 @@ export function NewsletterPage() {
     const tokenMutation = action === "unsubscribe" ? unsubscribe : confirm;
     const [email, setEmail] = useState("");
 
-    // The Pokédex renders each screen twice (desktop and mobile), so the page
-    // owns the request: one link click, one POST, even under StrictMode.
+    // The page owns the request, not the screen: the Pokédex remounts its screens
+    // when it swaps layouts, and StrictMode runs effects twice. One click, one POST.
     const sentToken = useRef<string | null>(null);
     const {mutate: runTokenAction} = tokenMutation;
     useEffect(() => {
@@ -90,7 +90,7 @@ function About() {
                 <li>Base stats at a glance</li>
                 <li>A Pokédex entry, fun facts and a battle tip</li>
             </ul>
-            <p className="text-[11px] sm:text-xs text-sky-200/80 leading-relaxed">
+            <p className="text-xs sm:text-xs text-sky-200/80 leading-relaxed">
                 The facts and stats come straight from PokeDB. The fun facts and tips are written by an AI model from
                 that data. One email a week, and every email has an unsubscribe link.
             </p>

@@ -47,15 +47,21 @@ export const handlers = [
         const page = parseInt(url.searchParams.get("page") ?? "1", 10) || 1;
         const pageSizeParam = url.searchParams.get("pageSize");
         const pageSize = pageSizeParam ? (parseInt(pageSizeParam, 10) || 6) : 6;
+        const name = url.searchParams.get("pokemonName")?.toLowerCase();
+        const typeId = parseInt(url.searchParams.get("pokemonTypeId") ?? "", 10);
+        const matches = mockPokemonResponse.pokemon.filter(p =>
+            (!name || p.name.includes(name)) &&
+            (!typeId || p.varieties.some(v => v.primary_type_id === typeId || v.secondary_type_id === typeId))
+        );
         const start = (page - 1) * pageSize;
         const end = start + pageSize;
-        const pagedPokemon = mockPokemonResponse.pokemon.slice(start, end);
+        const pagedPokemon = matches.slice(start, end);
 
         return HttpResponse.json({
             ...mockPokemonResponse,
             page,
             pageSize,
-            total: mockPokemonResponse.pokemon.length,
+            total: matches.length,
             pokemon: pagedPokemon
         });
     }),

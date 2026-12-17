@@ -60,7 +60,7 @@ describe('PokemonPage', () => {
         expect(cards.length).toBe(6);
     });
 
-    it("should paginate with 3 items per page on mobile viewports using D-Pad", async () => {
+    it("should paginate with 8 items per page on mobile viewports using D-Pad", async () => {
         await page.viewport(390, 844);
         const {getByRole, container} = render(
             <PokemonPage/>,
@@ -80,11 +80,11 @@ describe('PokemonPage', () => {
         await dpadDown.click();
 
         await vi.waitFor(() => {
-            expect(container.textContent).toContain("#004 CHARMANDER");
+            expect(container.textContent).toContain("#009 BLASTOISE");
         });
     });
 
-    it("should hide sprite selector buttons on mobile viewports and support full navigation via D-Pad at bottom below hinge", async () => {
+    it("should show sprite selector buttons on mobile viewports and support full navigation via D-Pad at bottom below hinge", async () => {
         await page.viewport(390, 844);
         const {getByRole, container} = render(
             <PokemonPage/>,
@@ -97,11 +97,10 @@ describe('PokemonPage', () => {
             expect(container.textContent).toContain("#001 BULBASAUR");
         });
 
-        // Verify TabButtonContainer is hidden on mobile
-        const tabButtonGrid = container.querySelector("[data-testid='tab-button-keypad-grid']");
-        expect(tabButtonGrid).not.toBeNull();
-        expect(tabButtonGrid?.className).toContain("hidden");
-        expect(tabButtonGrid?.className).toContain("md:flex");
+        // The thumbnail strip is shown on mobile too, as a sideways-scrolling row
+        const mobileStrip = container.querySelector("[data-testid='pokedex-mobile-clamshell'] [data-testid='pokemon-list']");
+        expect(mobileStrip).not.toBeNull();
+        expect(mobileStrip?.className).toContain("overflow-x-auto");
 
         // Verify mobile hinge placement: LeftControls is positioned in lower base below hinge
         const mobileContainer = container.querySelector("[data-testid='pokedex-mobile-clamshell']");
@@ -109,7 +108,7 @@ describe('PokemonPage', () => {
         const hinge = mobileContainer?.querySelector("[data-testid='mobile-hinge']");
         expect(hinge).not.toBeNull();
 
-        const children = Array.from(mobileContainer?.children || []);
+        const children = Array.from(mobileContainer?.querySelectorAll(":scope > [data-testid^='clamshell-'] > *") || []);
         const leftControls = mobileContainer?.querySelector("[data-testid='left-hardware-controls']");
         expect(leftControls).not.toBeNull();
         const controlsIdx = children.indexOf(leftControls!);
@@ -130,14 +129,14 @@ describe('PokemonPage', () => {
             expect(container.textContent).toContain("#001 BULBASAUR");
         });
 
-        // Test D-Pad Down to navigate to next page (Bulbasaur #1 -> Charmander #4)
+        // Test D-Pad Down to navigate to next page of 8 (Bulbasaur #1 -> Blastoise #9)
         const dpadDown = getByRole("button", {name: "D-Pad Down"});
         await dpadDown.click();
         await vi.waitFor(() => {
-            expect(container.textContent).toContain("#004 CHARMANDER");
+            expect(container.textContent).toContain("#009 BLASTOISE");
         });
 
-        // Test D-Pad Up to navigate back to previous page (Charmander #4 -> Bulbasaur #1)
+        // Test D-Pad Up to navigate back to previous page (Blastoise #9 -> Bulbasaur #1)
         const dpadUp = getByRole("button", {name: "D-Pad Up"});
         await dpadUp.click();
         await vi.waitFor(() => {
@@ -214,11 +213,11 @@ describe('PokemonPage', () => {
         expect(filterBtn.element().getAttribute("aria-checked")).toBe("false");
         expect(filterBtn.element().getAttribute("tabindex")).toBe("-1");
 
-        // Verify DualPillVents are rendered on both sides of pill buttons in desktop and mobile layouts
+        // DualPillVents flank the pill buttons; only the active layout is rendered
         const desktopVents = container.querySelectorAll(".hidden.md\\:grid [data-testid='dual-pill-vents']");
         expect(desktopVents.length).toBe(2);
         const allVents = container.querySelectorAll("[data-testid='dual-pill-vents']");
-        expect(allVents.length).toBe(4);
+        expect(allVents.length).toBe(2);
 
         await evolutionsBtn.click();
         await vi.waitFor(() => {
@@ -266,6 +265,227 @@ describe('PokemonPage', () => {
             expect(statsBtn.element().getAttribute("aria-checked")).toBe("true");
             expect(activeFilterBtn.element().getAttribute("aria-checked")).toBe("false");
         });
+    });
+
+    it("should list filter matches with a count and a clearable chip", async () => {
+        const {getByRole, container} = render(<PokemonPage/>, {}, loader);
+
+        await vi.waitFor(() => {
+            expect(container.textContent).toContain("#001 BULBASAUR");
+        });
+
+        await getByRole("radio", {name: "Filter"}).click();
+        await getByRole("textbox", {name: "Pokemon Name"}).fill("char");
+        await getByRole("button", {name: "Apply Filter"}).click();
+
+        // The right screen lists every match instead of jumping straight to the first one
+        const results = () => container.querySelector<HTMLElement>(".hidden.md\\:grid section[aria-label='Filter results']");
+        await vi.waitFor(() => {
+            expect(results()?.textContent).toContain("3 matches");
+        });
+        expect(results()?.textContent).toContain("Charmander");
+        expect(results()?.textContent).toContain("Charizard");
+        expect(container.querySelector("[data-testid='filter-chip']")?.textContent).toContain("Filtered: “char”");
+        expect(getByRole("radio", {name: "Filter"}).element().getAttribute("aria-checked")).toBe("true");
+
+        // Picking a match shows its stats
+        const charmeleon = Array.from(results()!.querySelectorAll("button")).find(b => b.textContent?.includes("Charmeleon"));
+        await userEvent.click(charmeleon!);
+        await vi.waitFor(() => {
+            expect(container.textContent).toContain("#005 CHARMELEON");
+            expect(container.textContent).toContain("Base Stats");
+        });
+        expect(getByRole("radio", {name: "View Base Stats"}).element().getAttribute("aria-checked")).toBe("true");
+
+        // The chip stays until the filter is cleared; the selection survives when it is still listed
+        await getByRole("button", {name: "Clear filter"}).click();
+        await vi.waitFor(() => {
+            expect(container.querySelector("[data-testid='filter-chip']")).toBeNull();
+            expect(container.querySelector(".hidden.md\\:grid button[aria-label='Bulbasaur #001']")).not.toBeNull();
+            expect(container.textContent).toContain("#005 CHARMELEON");
+        });
+    });
+
+    it("should say when nothing matches the filter", async () => {
+        const {getByRole, container} = render(<PokemonPage/>, {}, loader);
+
+        await vi.waitFor(() => {
+            expect(container.textContent).toContain("#001 BULBASAUR");
+        });
+
+        await getByRole("radio", {name: "Filter"}).click();
+        await getByRole("textbox", {name: "Pokemon Name"}).fill("mewtwo");
+        await getByRole("button", {name: "Apply Filter"}).click();
+
+        await vi.waitFor(() => {
+            expect(container.textContent).toContain("No Pokémon match");
+        });
+
+        await getByRole("button", {name: "Reset filter"}).click();
+        await vi.waitFor(() => {
+            expect(container.textContent).toContain("#001 BULBASAUR");
+            expect(container.querySelector("[data-testid='filter-chip']")).toBeNull();
+        });
+    });
+
+    it("should change pokemon when swiping the sprite screen on mobile", async () => {
+        await page.viewport(390, 844);
+        const {container} = render(<PokemonPage/>, {}, loader);
+
+        await vi.waitFor(() => {
+            expect(container.textContent).toContain("#001 BULBASAUR");
+        });
+
+        const screen = container.querySelector<HTMLElement>("[data-testid='pokedex-mobile-clamshell'] [data-testid='left-screen-container']")!;
+        const swipe = (fromX: number, toX: number) => {
+            const init = {bubbles: true, isPrimary: true, pointerType: "touch", clientY: 200};
+            screen.dispatchEvent(new PointerEvent("pointerdown", {...init, clientX: fromX}));
+            screen.dispatchEvent(new PointerEvent("pointerup", {...init, clientX: toX}));
+        };
+
+        swipe(300, 100);
+        await vi.waitFor(() => {
+            expect(container.textContent).toContain("#002 IVYSAUR");
+        });
+
+        swipe(100, 300);
+        await vi.waitFor(() => {
+            expect(container.textContent).toContain("#001 BULBASAUR");
+        });
+
+        // A short drag is a tap, not a swipe
+        swipe(200, 180);
+        expect(container.textContent).toContain("#001 BULBASAUR");
+    });
+
+    it("should give the D-Pad arrows touch-sized targets on mobile", async () => {
+        await page.viewport(375, 812);
+        const {getByRole, container} = render(<PokemonPage/>, {}, loader);
+
+        await vi.waitFor(() => {
+            expect(container.textContent).toContain("Active Pokemon");
+        });
+
+        for (const name of ["D-Pad Up", "D-Pad Down", "D-Pad Left", "D-Pad Right"]) {
+            const rect = getByRole("button", {name}).element().getBoundingClientRect();
+            expect(rect.width).toBeGreaterThanOrEqual(44);
+            expect(rect.height).toBeGreaterThanOrEqual(44);
+        }
+    });
+
+    it("should give header buttons, Play Cry and view tabs touch-sized targets on mobile", async () => {
+        await page.viewport(375, 812);
+        const {getByRole, container} = render(<PokemonPage/>, {}, loader);
+
+        await vi.waitFor(() => {
+            expect(container.textContent).toContain("Active Pokemon");
+        });
+
+        const targets = [
+            getByRole("button", {name: "Refresh Pokemon Data"}),
+            getByRole("link", {name: "Pokémon of the Week newsletter"}),
+            getByRole("switch"),
+            getByRole("button", {name: "Play Cry"}),
+            getByRole("radio", {name: "View Base Stats"}),
+            getByRole("radio", {name: "View Evolution Chain"}),
+            getByRole("radio", {name: "Filter"}),
+        ];
+        for (const target of targets) {
+            const rect = target.element().getBoundingClientRect();
+            expect(rect.height).toBeGreaterThanOrEqual(44);
+            expect(rect.width).toBeGreaterThanOrEqual(44);
+        }
+    });
+
+    it("should label the view tabs with text, not only icons", async () => {
+        const {getByRole, container} = render(<PokemonPage/>, {}, loader);
+
+        await vi.waitFor(() => {
+            expect(container.textContent).toContain("Active Pokemon");
+        });
+
+        expect(getByRole("radio", {name: "View Base Stats"}).element().textContent).toBe("Stats");
+        expect(getByRole("radio", {name: "View Evolution Chain"}).element().textContent).toBe("Evolution");
+        expect(getByRole("radio", {name: "Filter"}).element().textContent).toBe("Filter");
+    });
+
+    it("should use 16px filter fields on mobile so iOS doesn't zoom in", async () => {
+        await page.viewport(375, 812);
+        const {getByRole, container} = render(<PokemonPage/>, {}, loader);
+
+        await vi.waitFor(() => {
+            expect(container.textContent).toContain("Active Pokemon");
+        });
+
+        await getByRole("radio", {name: "Filter"}).click();
+        // At this viewport only the mobile clamshell is rendered.
+        const fields = () => container.querySelectorAll("[data-testid='pokedex-mobile-clamshell'] form input, [data-testid='pokedex-mobile-clamshell'] form select");
+        await vi.waitFor(() => {
+            expect(fields().length).toBe(2);
+        });
+        for (const field of Array.from(fields())) {
+            expect(parseFloat(getComputedStyle(field).fontSize)).toBeGreaterThanOrEqual(16);
+        }
+    });
+
+    it("should render only the layout for the current viewport, so ids and controls are unique", async () => {
+        for (const [width, height, visible, absent] of [
+            [1280, 800, ".hidden.md\\:grid", "[data-testid='pokedex-mobile-clamshell']"],
+            [375, 812, "[data-testid='pokedex-mobile-clamshell']", ".hidden.md\\:grid"],
+        ] as const) {
+            await page.viewport(width, height);
+            const {getByRole, container, unmount} = render(<PokemonPage/>, {}, loader);
+
+            await vi.waitFor(() => {
+                expect(container.textContent).toContain("Active Pokemon");
+            });
+            expect(container.querySelector(visible)).not.toBeNull();
+            expect(container.querySelector(absent)).toBeNull();
+            expect(container.querySelectorAll("[role='status']").length).toBe(1);
+            expect(container.querySelectorAll("button[aria-label='Refresh Pokemon Data']").length).toBe(1);
+
+            await getByRole("radio", {name: "Filter"}).click();
+            await vi.waitFor(() => {
+                expect(container.querySelectorAll("#pokemonName").length).toBe(1);
+            });
+            unmount();
+        }
+    });
+
+    it("should use light screens in light mode and dark screens in dark mode", async () => {
+        const {container} = render(<PokemonPage/>, {}, loader);
+
+        await vi.waitFor(() => {
+            expect(container.textContent).toContain("Active Pokemon");
+        });
+
+        const screen = container.querySelector<HTMLElement>("[data-testid='right-screen-container']")!;
+        const brightness = () => {
+            const [r, g, b] = getComputedStyle(screen).backgroundColor.match(/\d+(\.\d+)?/g)!.map(Number);
+            return (r + g + b) / 3;
+        };
+
+        document.documentElement.classList.remove("dark");
+        expect(brightness()).toBeGreaterThan(200);
+
+        document.documentElement.classList.add("dark");
+        try {
+            expect(brightness()).toBeLessThan(60);
+        } finally {
+            document.documentElement.classList.remove("dark");
+        }
+    });
+
+    it("should play the cry from a real, keyboard-reachable button on the sprite", async () => {
+        const {getByRole, container} = render(<PokemonPage/>, {}, loader);
+
+        await vi.waitFor(() => {
+            expect(container.textContent).toContain("#001 BULBASAUR");
+        });
+
+        const sprite = getByRole("button", {name: "Play Bulbasaur's cry"});
+        expect(sprite.element().tagName).toBe("BUTTON");
+        expect(sprite.element().querySelector("img")).not.toBeNull();
     });
 
     it("should select base stats when clicking red pill button and not toggle away when already selected", async () => {
@@ -655,8 +875,9 @@ describe('PokemonPage', () => {
             expect(statsBtn).toBeTruthy();
         });
 
-        it("should fit Pokédex chassis within mobile viewports without vertical page scrolling across standard dimensions", async () => {
+        it("should let the page scroll on mobile instead of nesting scroll areas, with no sideways overflow", async () => {
             const mobileViewports = [
+                {width: 320, height: 568, name: "iPhone SE (1st gen)"},
                 {width: 375, height: 667, name: "iPhone SE"},
                 {width: 390, height: 844, name: "iPhone 12/13/14/15"},
                 {width: 412, height: 915, name: "Android Pixel/Galaxy"}
@@ -664,24 +885,121 @@ describe('PokemonPage', () => {
 
             for (const vp of mobileViewports) {
                 await page.viewport(vp.width, vp.height);
-                const {container} = renderPokemonPageWithLayout("/pokemon/stats");
+                const {container, unmount} = renderPokemonPageWithLayout("/pokemon/stats");
 
                 await vi.waitFor(() => {
                     expect(container.textContent).toContain("Active Pokemon");
+                    expect(container.textContent).toContain("Speed");
                 });
 
-                const chassis = container.querySelector("[data-testid='pokedex-chassis']") as HTMLElement;
-                expect(chassis).not.toBeNull();
+                const clamshell = container.querySelector<HTMLElement>("[data-testid='pokedex-mobile-clamshell']")!;
+                const rightScreen = clamshell.querySelector<HTMLElement>("[data-testid='right-screen-container']")!;
 
-                const layoutRoot = container.firstElementChild as HTMLElement;
-                expect(layoutRoot).not.toBeNull();
+                // Every stat is laid out in the screen; nothing hides behind an inner scrollbar
+                expect(rightScreen.scrollHeight).toBeLessThanOrEqual(rightScreen.clientHeight + 1);
 
-                // The chassis bounding height must fit within the viewport height
-                const chassisRect = chassis.getBoundingClientRect();
-                expect(chassisRect.height).toBeLessThanOrEqual(vp.height);
+                // Nothing pushes the page sideways
+                expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(vp.width);
+                unmount();
+            }
+        });
 
-                // Layout root scroll height must not exceed viewport height (no page scrollbar)
-                expect(layoutRoot.scrollHeight).toBeLessThanOrEqual(vp.height + 1);
+        it("should keep every evolution stage visible at 320px", async () => {
+            await page.viewport(320, 568);
+            const {container} = renderPokemonPageWithLayout("/pokemon/evolutions");
+
+            await vi.waitFor(() => {
+                expect(container.textContent).toContain("Evolution Line");
+                expect(container.querySelectorAll("[data-testid='pokedex-mobile-clamshell'] [data-testid='chain-item']").length).toBe(3);
+            });
+
+            const clamshell = container.querySelector<HTMLElement>("[data-testid='pokedex-mobile-clamshell']")!;
+            const screen = clamshell.querySelector<HTMLElement>("[data-testid='right-screen-container']")!.getBoundingClientRect();
+            for (const item of Array.from(clamshell.querySelectorAll<HTMLElement>("[data-testid='chain-item']"))) {
+                const rect = item.getBoundingClientRect();
+                expect(rect.left).toBeGreaterThanOrEqual(screen.left);
+                expect(rect.right).toBeLessThanOrEqual(screen.right);
+            }
+        });
+
+        it("should draw the sprite larger than its 96px source on a phone", async () => {
+            await page.viewport(375, 812);
+            const {container} = renderPokemonPageWithLayout("/pokemon/stats");
+
+            await vi.waitFor(() => {
+                expect(container.textContent).toContain("Active Pokemon");
+            });
+
+            const sprite = container.querySelector<HTMLElement>("[data-testid='pokedex-mobile-clamshell'] button[aria-label$=\"cry\"] img")!;
+            expect(sprite).not.toBeNull();
+            await vi.waitFor(() => {
+                // The taller upper lid (min-h-80) gives the sprite over twice its 96px source size
+                expect(sprite.getBoundingClientRect().height).toBeGreaterThanOrEqual(200);
+            });
+        });
+
+        it("should keep the right screen the same height across views on a phone", async () => {
+            await page.viewport(375, 812);
+            const {container, getByRole} = renderPokemonPageWithLayout("/pokemon/stats");
+
+            await vi.waitFor(() => {
+                expect(container.textContent).toContain("Speed");
+            });
+
+            const screenHeight = () => container
+                .querySelector<HTMLElement>("[data-testid='pokedex-mobile-clamshell'] [data-testid='right-screen-container']")!
+                .getBoundingClientRect().height;
+            const statsHeight = screenHeight();
+
+            await getByRole("radio", {name: "View Evolution Chain"}).click();
+            await vi.waitFor(() => {
+                expect(container.textContent).toContain("Evolution Line");
+            });
+            expect(screenHeight()).toBeCloseTo(statsHeight, 0);
+
+            await getByRole("radio", {name: "Filter"}).click();
+            await vi.waitFor(() => {
+                expect(container.textContent).toContain("Filter Pokemon");
+            });
+            expect(screenHeight()).toBeCloseTo(statsHeight, 0);
+        });
+
+        it("should lay a three-stage evolution out in a row inside the screen at 375px", async () => {
+            await page.viewport(375, 812);
+            const {container} = renderPokemonPageWithLayout("/pokemon/evolutions");
+
+            await vi.waitFor(() => {
+                expect(container.querySelectorAll("[data-testid='pokedex-mobile-clamshell'] [data-testid='chain-item']").length).toBe(3);
+            });
+
+            const clamshell = container.querySelector<HTMLElement>("[data-testid='pokedex-mobile-clamshell']")!;
+            const pipeline = clamshell.querySelector<HTMLElement>("[data-testid='evolution-pipeline']")!;
+            expect(getComputedStyle(pipeline).flexDirection).toBe("row");
+
+            const screen = clamshell.querySelector<HTMLElement>("[data-testid='right-screen-container']")!.getBoundingClientRect();
+            for (const item of Array.from(clamshell.querySelectorAll<HTMLElement>("[data-testid='chain-item']"))) {
+                const rect = item.getBoundingClientRect();
+                expect(rect.left).toBeGreaterThanOrEqual(screen.left);
+                expect(rect.right).toBeLessThanOrEqual(screen.right);
+            }
+        });
+
+        it("should keep the clamshell, with the D-Pad and view tabs on screen, in phone landscape", async () => {
+            await page.viewport(812, 375);
+            const {container, getByRole} = renderPokemonPageWithLayout("/pokemon/stats");
+
+            await vi.waitFor(() => {
+                expect(container.textContent).toContain("Active Pokemon");
+            });
+
+            // The desktop two-screen grid needs more height than a phone in landscape has
+            const clamshell = container.querySelector<HTMLElement>("[data-testid='pokedex-mobile-clamshell']")!;
+            expect(clamshell.offsetParent).not.toBeNull();
+
+            for (const name of ["D-Pad Down", "View Base Stats"]) {
+                const role = name.startsWith("D-Pad") ? "button" : "radio";
+                const rect = getByRole(role, {name}).element().getBoundingClientRect();
+                expect(rect.bottom).toBeLessThanOrEqual(375);
             }
         });
     });

@@ -7,6 +7,7 @@ import {PokemonSpecies} from "@/models/pokemon.ts";
 import {getPokemonQueryOptions} from "@/query/keyFactories.ts";
 import {prefetchPokemonHelper} from "@/query/helpers/prefetchPokemonHelper.ts";
 import {DEFAULT_DESKTOP_PAGE_SIZE, DEFAULT_MOBILE_PAGE_SIZE, normalizePageSize} from "@/query/api/pokemon.ts";
+import {useIsDesktop} from "@/hooks/useMediaQuery.ts";
 
 
 export const usePokemon = () => {
@@ -16,30 +17,15 @@ export const usePokemon = () => {
     const pokemonName = searchParams.get("pokemonName") ?? undefined
     const pokemonTypeId = searchParams.get("pokemonTypeId") ?? undefined
 
-    const [isMobile, setIsMobile] = useState<boolean>(() => {
-        if (typeof window !== "undefined") {
-            return window.innerWidth < 768;
-        }
-        return false;
-    });
-
-    useEffect(() => {
-        if (typeof window === "undefined" || !window.matchMedia) return;
-        const mediaQuery = window.matchMedia("(max-width: 767px)");
-        const handler = (e: MediaQueryListEvent) => {
-            setIsMobile(e.matches);
-        };
-        setIsMobile(mediaQuery.matches);
-        mediaQuery.addEventListener("change", handler);
-        return () => mediaQuery.removeEventListener("change", handler);
-    }, []);
+    const isMobile = !useIsDesktop();
 
     const rawPageSize = searchParams.get("pageSize");
     const defaultPageSize = isMobile ? DEFAULT_MOBILE_PAGE_SIZE : DEFAULT_DESKTOP_PAGE_SIZE;
     const pageSize = rawPageSize ? normalizePageSize(rawPageSize, defaultPageSize) : defaultPageSize;
     const loaderData = useLoaderData() as Awaited<
         ReturnType<ReturnType<typeof loader>>> | undefined
-    const initialData = loaderData?.pokemonData
+    // The loader can't know the viewport, so its page is only usable when the page sizes agree.
+    const initialData = loaderData?.pokemonData?.pageSize === pageSize ? loaderData.pokemonData : undefined
 
 
     const queryClient = useQueryClient()

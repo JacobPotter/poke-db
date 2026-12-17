@@ -31,7 +31,7 @@ export const DPad: FC<DPadProps> = ({
         <div
             role="group"
             aria-label={ariaLabel}
-            className={`relative grid grid-cols-3 grid-rows-3 w-16 h-16 sm:w-18 sm:h-18 md:w-24 md:h-24 bg-transparent select-none ${className}`}
+            className={`relative grid grid-cols-3 grid-rows-3 w-[132px] h-[132px] md:w-24 md:h-24 bg-transparent select-none ${className}`}
         >
             {/* Unified Solid Matte Molded Cross Background */}
             <div
@@ -48,7 +48,7 @@ export const DPad: FC<DPadProps> = ({
                 onClick={onUp}
                 className="col-start-2 row-start-1 z-10 w-full h-full flex items-center justify-center text-slate-400 hover:text-amber-300 active:text-amber-400 focus:outline-none focus:ring-1 focus:ring-amber-400 rounded-t-md active:bg-slate-950/40 transition-colors disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
             >
-                <ChevronUpIcon className="w-3.5 h-3.5 sm:w-4 sm:h-4 md:w-5 md:h-5 drop-shadow"/>
+                <ChevronUpIcon className="w-6 h-6 md:w-5 md:h-5 drop-shadow"/>
             </button>
 
             {/* Left Button */}
@@ -59,12 +59,12 @@ export const DPad: FC<DPadProps> = ({
                 onClick={onLeft}
                 className="col-start-1 row-start-2 z-10 w-full h-full flex items-center justify-center text-slate-400 hover:text-amber-300 active:text-amber-400 focus:outline-none focus:ring-1 focus:ring-amber-400 rounded-l-md active:bg-slate-950/40 transition-colors disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
             >
-                <ChevronLeftIcon className="w-3.5 h-3.5 sm:w-4 sm:h-4 md:w-5 md:h-5 drop-shadow"/>
+                <ChevronLeftIcon className="w-6 h-6 md:w-5 md:h-5 drop-shadow"/>
             </button>
 
             {/* Center Pivot Indicator */}
             <div
-                className="col-start-2 row-start-2 z-10 w-2.5 h-2.5 sm:w-3 sm:h-3 md:w-4 md:h-4 m-auto rounded-full bg-slate-900 border-2 border-slate-950 shadow-inner flex items-center justify-center pointer-events-none">
+                className="col-start-2 row-start-2 z-10 w-5 h-5 md:w-4 md:h-4 m-auto rounded-full bg-slate-900 border-2 border-slate-950 shadow-inner flex items-center justify-center pointer-events-none">
                 <div className="w-1 h-1 sm:w-1.5 sm:h-1.5 rounded-full bg-slate-700 shadow-sm"/>
             </div>
 
@@ -76,7 +76,7 @@ export const DPad: FC<DPadProps> = ({
                 onClick={onRight}
                 className="col-start-3 row-start-2 z-10 w-full h-full flex items-center justify-center text-slate-400 hover:text-amber-300 active:text-amber-400 focus:outline-none focus:ring-1 focus:ring-amber-400 rounded-r-md active:bg-slate-950/40 transition-colors disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
             >
-                <ChevronRightIcon className="w-3.5 h-3.5 sm:w-4 sm:h-4 md:w-5 md:h-5 drop-shadow"/>
+                <ChevronRightIcon className="w-6 h-6 md:w-5 md:h-5 drop-shadow"/>
             </button>
 
             {/* Down Button */}
@@ -87,7 +87,7 @@ export const DPad: FC<DPadProps> = ({
                 onClick={onDown}
                 className="col-start-2 row-start-3 z-10 w-full h-full flex items-center justify-center text-slate-400 hover:text-amber-300 active:text-amber-400 focus:outline-none focus:ring-1 focus:ring-amber-400 rounded-b-md active:bg-slate-950/40 transition-colors disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
             >
-                <ChevronDownIcon className="w-3.5 h-3.5 sm:w-4 sm:h-4 md:w-5 md:h-5 drop-shadow"/>
+                <ChevronDownIcon className="w-6 h-6 md:w-5 md:h-5 drop-shadow"/>
             </button>
         </div>
     );
@@ -108,7 +108,7 @@ export const StatusDisplay: FC<StatusDisplayProps> = ({
         <div className={`flex flex-col items-start w-full ${className}`}>
             {label && (
                 <span
-                    className="text-[9px] sm:text-[10px] md:text-xs font-mono font-extrabold tracking-wider text-emerald-300 dark:text-emerald-300 uppercase mb-0.5 sm:mb-1 drop-shadow-sm">
+                    className="text-xs md:text-xs font-mono font-extrabold tracking-wider text-emerald-800 dark:text-emerald-300 uppercase mb-0.5 sm:mb-1 drop-shadow-sm">
                     {label}
                 </span>
             )}
@@ -186,7 +186,7 @@ export const PillButton = forwardRef<HTMLButtonElement, PillButtonProps>(({
 
     let sizeStyles = "w-10 h-3 sm:w-11 sm:h-3 md:w-12 md:h-3.5";
     if (size === "large") {
-        sizeStyles = "w-full h-8 sm:h-9 md:h-9.5 lg:h-10";
+        sizeStyles = "w-full h-11 md:h-9.5 lg:h-10";
     } else if (size === "medium") {
         sizeStyles = "w-14 sm:w-16 h-6 sm:h-7";
     }
@@ -241,7 +241,7 @@ export const BlackButton: FC<BlackButtonProps> = ({
             title={accessibleLabel}
             disabled={disabled}
             onClick={onClick}
-            className={`w-7 h-7 sm:w-8 sm:h-8 md:w-10 md:h-10 rounded-full bg-gradient-to-b from-slate-700 via-slate-800 to-slate-950 border-2 border-slate-950 shadow-lg active:scale-95 active:shadow-inner hover:brightness-110 focus:outline-none focus:ring-2 focus:ring-amber-400 transition-all flex items-center justify-center text-slate-200 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer ${className}`}
+            className={`w-11 h-11 md:w-10 md:h-10 rounded-full bg-gradient-to-b from-slate-700 via-slate-800 to-slate-950 border-2 border-slate-950 shadow-lg active:scale-95 active:shadow-inner hover:brightness-110 focus:outline-none focus:ring-2 focus:ring-amber-400 transition-all flex items-center justify-center text-slate-200 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer ${className}`}
         >
             {children || <div className="w-2 h-2 sm:w-2.5 sm:h-2.5 rounded-full bg-slate-600 shadow-inner"></div>}
         </button>
@@ -306,7 +306,7 @@ export const LeftHardwareControls: FC<LeftHardwareControlsProps> = ({
     return (
         <div
             data-testid="left-hardware-controls"
-            className={`w-full shrink-0 bg-slate-800/90 md:bg-slate-800/95 dark:bg-slate-900/90 dark:md:bg-slate-950 p-1 sm:p-1.5 md:p-2 rounded-xl border-2 border-slate-700/80 dark:border-slate-800 shadow-inner flex items-center justify-between gap-1.5 sm:gap-2 md:gap-3 ${className}`}
+            className={`w-full shrink-0 bg-slate-300 dark:bg-slate-900/90 dark:md:bg-slate-950 p-1 sm:p-1.5 md:p-2 rounded-xl border-2 border-slate-400 dark:border-slate-800 shadow-inner flex items-center justify-between gap-1.5 sm:gap-2 md:gap-3 ${className}`}
         >
             {children || (
                 <>
@@ -317,7 +317,7 @@ export const LeftHardwareControls: FC<LeftHardwareControlsProps> = ({
                             ariaLabel={blackButtonLabel}
                         />
                         <span
-                            className="text-[9px] font-mono font-bold text-slate-400 dark:text-slate-400 uppercase tracking-wider">
+                            className="text-xs font-mono font-bold text-slate-700 dark:text-slate-400 uppercase tracking-wider">
                             Audio
                         </span>
                     </div>
