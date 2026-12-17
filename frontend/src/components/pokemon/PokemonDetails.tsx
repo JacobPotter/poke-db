@@ -71,7 +71,7 @@ export const PokemonDetails = ({pokemon: propPokemon}: PokemonDetailsProps) => {
                     </h1>
                 </div>
                 <div className="text-right">
-                    <span className="text-[10px] sm:text-xs uppercase text-sky-300 tracking-wider">Total</span>
+                    <span className="text-xs sm:text-xs uppercase text-sky-300 tracking-wider">Total</span>
                     <div className="text-base sm:text-lg md:text-xl font-extrabold text-amber-300">{baseStats ? totalStat : "—"}</div>
                 </div>
             </div>
@@ -79,37 +79,37 @@ export const PokemonDetails = ({pokemon: propPokemon}: PokemonDetailsProps) => {
             {/* Traits & Physical Measurements */}
             <div className="flex flex-wrap gap-1 sm:gap-1.5 mb-1.5 shrink-0">
                 <span
-                    className="text-[10px] sm:text-[11px] font-semibold px-2 py-0.5 rounded-full bg-sky-900/60 text-sky-200 border border-sky-600/40">
+                    className="text-sm font-semibold px-2.5 py-0.5 rounded-full bg-sky-900/60 text-sky-200 border border-sky-600/40">
                     Weight: {((variety?.weight ?? 0) / 10).toFixed(1)} kg
                 </span>
                 <span
-                    className="text-[10px] sm:text-[11px] font-semibold px-2 py-0.5 rounded-full bg-sky-900/60 text-sky-200 border border-sky-600/40">
+                    className="text-sm font-semibold px-2.5 py-0.5 rounded-full bg-sky-900/60 text-sky-200 border border-sky-600/40">
                     Height: {((variety?.height ?? 0) / 10).toFixed(1)} m
                 </span>
                 {pokemonSpecies.is_legendary && (
                     <span
-                        className="text-[10px] sm:text-[11px] font-bold px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-400/40">
+                        className="text-sm font-bold px-2.5 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-400/40">
                         Legendary
                     </span>
                 )}
                 {pokemonSpecies.is_mythical && (
                     <span
-                        className="text-[10px] sm:text-[11px] font-bold px-2 py-0.5 rounded-full bg-purple-500/20 text-purple-300 border border-purple-400/40">
+                        className="text-sm font-bold px-2.5 py-0.5 rounded-full bg-purple-500/20 text-purple-300 border border-purple-400/40">
                         Mythical
                     </span>
                 )}
                 {pokemonSpecies.is_baby && (
                     <span
-                        className="text-[10px] sm:text-[11px] font-bold px-2 py-0.5 rounded-full bg-pink-500/20 text-pink-300 border border-pink-400/40">
+                        className="text-sm font-bold px-2.5 py-0.5 rounded-full bg-pink-500/20 text-pink-300 border border-pink-400/40">
                         Baby
                     </span>
                 )}
                 <span
-                    className="text-[10px] sm:text-[11px] px-2 py-0.5 rounded-full bg-sky-900/60 text-sky-200 border border-sky-600/40">
+                    className="text-sm px-2.5 py-0.5 rounded-full bg-sky-900/60 text-sky-200 border border-sky-600/40">
                     Hatch Cycles: {pokemonSpecies.hatch_counter ?? 20}
                 </span>
                 <span
-                    className="text-[10px] sm:text-[11px] px-2 py-0.5 rounded-full bg-sky-900/60 text-sky-200 border border-sky-600/40">
+                    className="text-sm px-2.5 py-0.5 rounded-full bg-sky-900/60 text-sky-200 border border-sky-600/40">
                     Gender Diff: {pokemonSpecies.has_gender_differences ? "Yes" : "No"}
                 </span>
             </div>
@@ -132,7 +132,7 @@ export const PokemonDetails = ({pokemon: propPokemon}: PokemonDetailsProps) => {
                                 </div>
                                 <div className="font-mono font-bold">
                                     <span className="text-white">{stat.value}</span>
-                                    <span className="text-sky-300/60 text-[10px] ml-1">/{stat.max}</span>
+                                    <span className="text-sky-300/60 text-xs ml-1">/{stat.max}</span>
                                 </div>
                             </div>
                             <div

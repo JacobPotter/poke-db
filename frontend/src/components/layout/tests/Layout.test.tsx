@@ -84,8 +84,9 @@ describe("Layout", () => {
 
         const outerWrapper = container.firstChild as HTMLElement;
         expect(outerWrapper.className).toContain("w-full");
-        expect(outerWrapper.className).toContain("h-full");
         expect(outerWrapper.className).toContain("min-h-screen");
+        // Below md the page scrolls instead of locking the Pokédex to one screen
+        expect(outerWrapper.className).not.toMatch(/(^| )overflow-hidden/);
         expect(outerWrapper.className).toContain("md:h-screen");
         expect(outerWrapper.className).toContain("md:max-h-screen");
 

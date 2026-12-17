@@ -45,7 +45,7 @@ export const PokedexRoot: React.FC<PokedexProps> = ({children, onRefresh, refres
 
     return (
         <div
-            className="relative w-full h-full max-w-full flex flex-col justify-center items-center mx-auto px-0.5 sm:px-1 min-h-0 md:max-h-full">
+            className="relative w-full md:h-full max-w-full flex flex-col justify-center items-center mx-auto px-0.5 sm:px-1 md:min-h-0 md:max-h-full">
             {/* Mobile Johto Top Antenna / Carabiner Loop Handle (< md) */}
             <div className="md:hidden flex justify-center -mb-2 sm:-mb-2.5 z-30 relative shrink-0">
                 <div
@@ -58,7 +58,7 @@ export const PokedexRoot: React.FC<PokedexProps> = ({children, onRefresh, refres
             {/* Main Pokédex Chassis Body */}
             <div
                 data-testid="pokedex-chassis"
-                className="relative bg-gradient-to-b from-red-600 via-red-600 to-red-700 dark:from-red-900 dark:via-red-950 dark:to-red-950 border-2 sm:border-4 border-red-800 dark:border-red-950 px-2 sm:px-3 md:px-5 lg:px-6 rounded-2xl md:rounded-3xl pt-1.5 sm:pt-2 md:pt-2.5 lg:pt-3 pb-1.5 sm:pb-2 md:pb-2.5 lg:pb-3 shadow-2xl dark:shadow-black/80 transition-colors flex flex-col justify-between w-full h-full flex-grow min-h-0 max-h-full overflow-hidden">
+                className="relative bg-gradient-to-b from-red-600 via-red-600 to-red-700 dark:from-red-900 dark:via-red-950 dark:to-red-950 border-2 sm:border-4 border-red-800 dark:border-red-950 px-2 sm:px-3 md:px-5 lg:px-6 rounded-2xl md:rounded-3xl pt-1.5 sm:pt-2 md:pt-2.5 lg:pt-3 pb-1.5 sm:pb-2 md:pb-2.5 lg:pb-3 shadow-2xl dark:shadow-black/80 transition-colors flex flex-col justify-between w-full md:h-full flex-grow md:min-h-0 md:max-h-full overflow-hidden">
 
                 {/* Desktop Top Stepped Chassis Header & Sensor Array (>= md) */}
                 <div className="hidden md:flex items-center justify-between w-full mb-2 md:mb-2.5 px-1 shrink-0">
@@ -184,34 +184,43 @@ export const PokedexRoot: React.FC<PokedexProps> = ({children, onRefresh, refres
                             </div>
                         </div>
 
-                        {/* Mobile Clamshell Flow (< md) */}
+                        {/* Mobile Clamshell Flow (< md). In portrait the two halves stack around the hinge;
+                            in phone landscape (`short`) they sit side by side, with the D-pad and view
+                            tabs at the top of the right half so they stay on screen. */}
                         <div data-testid="pokedex-mobile-clamshell"
-                             className="md:hidden flex flex-col gap-1 sm:gap-1.5 w-full flex-1 min-h-0 justify-between">
-                            {leftScreen}
+                             className="md:hidden flex flex-col short:flex-row short:items-start gap-1 sm:gap-1.5 short:gap-3 w-full flex-1 justify-between">
+                            <div data-testid="clamshell-upper"
+                                 className="contents short:flex short:flex-col short:gap-1.5 short:w-1/2 short:min-w-0">
+                                {leftScreen}
 
-                            {/* Mobile Johto Central Horizontal Cylindrical Hinge Bar (< md) */}
-                            <div
-                                data-testid="mobile-hinge"
-                                className="my-0.5 sm:my-1 -mx-2 sm:-mx-3 w-[calc(100%+1rem)] sm:w-[calc(100%+1.5rem)] flex items-center justify-center shrink-0">
+                                {/* Mobile Johto Central Horizontal Cylindrical Hinge Bar (< md) */}
                                 <div
-                                    className="relative w-full h-4 sm:h-5 rounded-none bg-gradient-to-b from-slate-700 via-slate-900 to-slate-800 border-y-2 border-slate-950 shadow-inner flex items-center justify-between px-2 sm:px-3">
+                                    data-testid="mobile-hinge"
+                                    className="short:hidden my-0.5 sm:my-1 -mx-2 sm:-mx-3 w-[calc(100%+1rem)] sm:w-[calc(100%+1.5rem)] flex items-center justify-center shrink-0">
                                     <div
-                                        className="w-5 h-2.5 sm:w-6 sm:h-3 rounded-sm bg-gradient-to-r from-slate-600 via-slate-400 to-slate-600 border border-slate-900 shadow"></div>
-                                    <div className="flex gap-1.5 sm:gap-2">
-                                        <div className="w-1.5 h-1.5 rounded-full bg-slate-400 shadow-inner"></div>
-                                        <div className="w-1.5 h-1.5 rounded-full bg-slate-400 shadow-inner"></div>
-                                        <div className="w-1.5 h-1.5 rounded-full bg-slate-400 shadow-inner"></div>
+                                        className="relative w-full h-4 sm:h-5 rounded-none bg-gradient-to-b from-slate-700 via-slate-900 to-slate-800 border-y-2 border-slate-950 shadow-inner flex items-center justify-between px-2 sm:px-3">
+                                        <div
+                                            className="w-5 h-2.5 sm:w-6 sm:h-3 rounded-sm bg-gradient-to-r from-slate-600 via-slate-400 to-slate-600 border border-slate-900 shadow"></div>
+                                        <div className="flex gap-1.5 sm:gap-2">
+                                            <div className="w-1.5 h-1.5 rounded-full bg-slate-400 shadow-inner"></div>
+                                            <div className="w-1.5 h-1.5 rounded-full bg-slate-400 shadow-inner"></div>
+                                            <div className="w-1.5 h-1.5 rounded-full bg-slate-400 shadow-inner"></div>
+                                        </div>
+                                        <div
+                                            className="w-5 h-2.5 sm:w-6 sm:h-3 rounded-sm bg-gradient-to-r from-slate-600 via-slate-400 to-slate-600 border border-slate-900 shadow"></div>
                                     </div>
-                                    <div
-                                        className="w-5 h-2.5 sm:w-6 sm:h-3 rounded-sm bg-gradient-to-r from-slate-600 via-slate-400 to-slate-600 border border-slate-900 shadow"></div>
                                 </div>
+
+                                {tabButtons}
                             </div>
 
-                            {tabButtons}
-                            {rightScreen}
-                            {keyboardButtons}
-                            {leftControls}
-                            {otherChildren}
+                            <div data-testid="clamshell-lower"
+                                 className="contents short:flex short:flex-col-reverse short:justify-end short:gap-1.5 short:w-1/2 short:min-w-0">
+                                {rightScreen}
+                                {keyboardButtons}
+                                {leftControls}
+                                {otherChildren}
+                            </div>
                         </div>
                     </>
                 ) : (
