@@ -110,16 +110,18 @@ export const PokedexRoot: React.FC<PokedexProps> = ({children, onRefresh, refres
 
                 {/* Mobile Johto Header (< md) */}
                 <div className="md:hidden flex items-center justify-between px-1 mb-1">
-                    <div className="flex items-center gap-1.5">
-                        <div
-                            className="w-3.5 h-3.5 rounded-full bg-gradient-to-br from-emerald-300 to-emerald-500 border border-emerald-700 shadow-sm animate-pulse"></div>
-                        <div className="w-2.5 h-2.5 rounded-full bg-red-500 border border-red-700 shadow-sm"></div>
-                        <div className="w-2.5 h-2.5 rounded-full bg-amber-400 border border-amber-700 shadow-sm"></div>
-                    </div>
-                    <div className="flex items-center gap-1.5">
+                    <div className="flex items-center gap-3">
+                        <div className="flex items-center gap-1.5">
+                            <div
+                                className="w-3.5 h-3.5 rounded-full bg-gradient-to-br from-emerald-300 to-emerald-500 border border-emerald-700 shadow-sm animate-pulse"></div>
+                            <div className="w-2.5 h-2.5 rounded-full bg-red-500 border border-red-700 shadow-sm"></div>
+                            <div className="w-2.5 h-2.5 rounded-full bg-amber-400 border border-amber-700 shadow-sm"></div>
+                        </div>
                         {onRefresh && (
                             <RefreshButton onClick={onRefresh} ariaLabel={refreshLabel} title={refreshLabel}/>
                         )}
+                    </div>
+                    <div className="flex items-center gap-3">
                         <PokedexNavButton/>
                         <DarkModeButton/>
                     </div>

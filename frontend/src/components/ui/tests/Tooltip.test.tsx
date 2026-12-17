@@ -100,4 +100,12 @@ describe("Tooltip", () => {
         expect(getByText("Hello").element()).toBeVisible()
 
     })
+
+    it("should only reveal on hover for devices that can hover", () => {
+        const {getByText} = render(<Tooltip body={<div>Hello</div>}/>, {wrapper: ToolTipWrapper})
+
+        const popup = getByText("Hello").element().closest(".absolute")
+        expect(popup?.className).toContain("can-hover:group-hover:block")
+        expect(popup?.className).not.toMatch(/(^| )group-hover:block/)
+    })
 })

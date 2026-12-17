@@ -109,7 +109,7 @@ export const FilterForm = ({onSubmit, onApply}: FilterFormProps) => {
                             placeholder="e.g. pikachu, charizard..."
                             value={pokemonName}
                             onChange={(e) => setPokemonName(e.target.value)}
-                            className="w-full bg-sky-900/80 border border-sky-600/60 focus:border-amber-400 focus:ring-2 focus:ring-amber-400/40 text-white placeholder-sky-400/50 p-1.5 sm:p-2 rounded-xl text-xs sm:text-sm font-mono shadow-inner outline-none transition-all"
+                            className="w-full bg-sky-900/80 border border-sky-600/60 focus:border-amber-400 focus:ring-2 focus:ring-amber-400/40 text-white placeholder-sky-400/50 p-1.5 sm:p-2 rounded-xl text-base sm:text-sm font-mono shadow-inner outline-none transition-all"
                         />
                         {pokemonName && (
                             <button
@@ -134,7 +134,7 @@ export const FilterForm = ({onSubmit, onApply}: FilterFormProps) => {
                         name="pokemonType"
                         value={pokemonType}
                         onChange={(e) => setPokemonType(e.target.value)}
-                        className="w-full bg-sky-900/80 border border-sky-600/60 focus:border-amber-400 focus:ring-2 focus:ring-amber-400/40 text-white p-1.5 sm:p-2 rounded-xl text-xs sm:text-sm font-mono shadow-inner outline-none transition-all"
+                        className="w-full bg-sky-900/80 border border-sky-600/60 focus:border-amber-400 focus:ring-2 focus:ring-amber-400/40 text-white p-1.5 sm:p-2 rounded-xl text-base sm:text-sm font-mono shadow-inner outline-none transition-all"
                     >
                         <option value="-">All Types</option>
                         {moveTypes.map((moveType) => (
