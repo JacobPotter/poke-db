@@ -43,11 +43,13 @@ api/
 │   ├── item.go
 │   ├── location.go
 │   ├── move.go
+│   ├── account.go         # User, Session and account request/response types
 │   ├── newsletter.go      # Subscriber and newsletter request/response types
 │   ├── paginate.go
 │   ├── pokemon.go
 │   ├── setup.go
 │   └── type.go
+├── accounts/              # Email/password accounts, sessions and account emails (templates/)
 ├── newsletter/            # Subscriptions, weekly issue picking/writing/rendering and sending
 │   └── templates/         # Email templates (embedded): one .html/.txt pair per email; the layout.html.tmpl shell is in mail/templates
 ├── refresh/               # PokeAPI data ingestion logic and tests
@@ -58,6 +60,7 @@ api/
 │   ├── refresh-evolutions.go # Evolution detail conversion helpers
 │   └── sync.go             # Per-entity idempotent sync and asset task discovery
 ├── routes/                # Gin router setup & route registration
+│   ├── accountroutes/
 │   ├── assetroutes/
 │   ├── evolutionroutes/
 │   ├── newsletterroutes/

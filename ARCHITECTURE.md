@@ -254,6 +254,27 @@ with the facts and the model's write-up as JSON, so a retry reuses the same Pok√
 from it with the subscriber's own unsubscribe link, and a `NewsletterDelivery` row (primary key issue + subscriber)
 is written once the mail server accepts it, so re-runs send only to subscribers still missing the issue.
 
+### Accounts
+
+Accounts (`api/accounts`, `/api/v1/account/...`) use email and password. `POST /account/register` inserts a `User`
+without a password if none exists and emails `NEWSLETTER_BASE_URL/account?password=<token>`; an address that already
+has an account gets a reset link instead, and the response is the same `202` either way. `POST /account/password-reset`
+emails a reset link only to existing accounts. Each link's token is stored as a SHA-256, works once, and expires (24
+hours for sign-up, 1 hour for reset); an address is mailed at most once per 10 minutes. `POST /account/password` sets
+the password from the link: that is what verifies the address, so nobody can pre-register someone else's address with
+a password they know. Setting a password signs out every other session.
+
+Passwords are hashed with argon2id (19 MiB, 2 passes, 1 thread) in PHC format. Sign-in compares against a dummy hash
+when there is no account, so timing doesn't reveal who is registered, and is rate limited per client IP and per
+address. A session is a `Session` row holding the SHA-256 of a random token, valid for 30 days, sent as the
+`pokedb_session` cookie: `HttpOnly`, `SameSite=Lax`, path `/api/`, and `Secure` when the site is https. Account writes
+must send `Content-Type: application/json`, which a cross-site form can't.
+
+An account owns the `Subscriber` row with its address, so signing up with a subscribed address adopts the
+subscription. `PUT /account/newsletter` subscribes without a confirmation email, since the address is verified.
+`DELETE /account` asks for the password again, then deletes the account, its sessions, its subscriber row and that
+row's delivery records in one transaction.
+
 ---
 
 ## 4. Ingestion Subsystem (`api/refresh`)

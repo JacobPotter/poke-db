@@ -1,0 +1,36 @@
+import {Link} from "react-router-dom";
+import {UseMutationResult} from "@tanstack/react-query";
+import {apiErrorMessage} from "@/query/api/errors.ts";
+import {Account, LoginRequest} from "@/models/account.ts";
+import {Field, FORM, FormError, LINK, PRIMARY_BUTTON} from "./Field.tsx";
+import {SubmitHandler} from "./types.ts";
+
+export interface SignInFormProps {
+    email: string;
+    password: string;
+    onEmailChange: (email: string) => void;
+    onPasswordChange: (password: string) => void;
+    onSubmit: SubmitHandler;
+    mutation: UseMutationResult<Account, Error, LoginRequest>;
+}
+
+/** SignInForm signs in with an email and password. */
+export function SignInForm({email, password, onEmailChange, onPasswordChange, onSubmit, mutation}: SignInFormProps) {
+    return (
+        <form onSubmit={onSubmit} className={FORM}>
+            <h2 className="text-base sm:text-lg font-bold">Sign in</h2>
+            <Field label="Email address" type="email" name="email" autoComplete="email" value={email}
+                   onChange={onEmailChange} invalid={mutation.isError} placeholder="trainer@example.com"/>
+            <Field label="Password" type="password" name="password" autoComplete="current-password"
+                   value={password} onChange={onPasswordChange} invalid={mutation.isError}/>
+            {mutation.isError && <FormError message={apiErrorMessage(mutation.error)}/>}
+            <button type="submit" disabled={mutation.isPending} className={PRIMARY_BUTTON}>
+                {mutation.isPending ? "Signing in…" : "Sign in"}
+            </button>
+            <p className="text-[11px] sm:text-xs text-sky-200/80 flex flex-wrap gap-x-3 gap-y-1">
+                <Link to="/account?mode=register" className={LINK}>Create an account</Link>
+                <Link to="/account?mode=forgot" className={LINK}>Forgot your password?</Link>
+            </p>
+        </form>
+    );
+}

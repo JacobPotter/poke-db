@@ -1,4 +1,5 @@
 import {FormEvent, useId} from "react";
+import {Link} from "react-router-dom";
 import {ExclamationTriangleIcon} from "@heroicons/react/24/outline";
 import {newsletterErrorMessage} from "@/query/api/newsletter.ts";
 import {Result} from "./Result.tsx";
@@ -59,6 +60,12 @@ export function SubscribeForm({email, onEmailChange, onSubmit, mutation}: Subscr
             </button>
             <p className="text-[11px] text-sky-200/70">
                 We'll email you a link to confirm. You won't get anything else until you click it.
+            </p>
+            <p className="text-[11px] text-sky-200/70">
+                Rather manage it from an account?{" "}
+                <Link to="/account?mode=register" className="underline text-amber-300 hover:text-amber-200">
+                    Create one
+                </Link>
             </p>
         </form>
     );
