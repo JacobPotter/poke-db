@@ -284,7 +284,8 @@ describe("LeftHardwareControls", () => {
 
             const tray = getByTestId("left-hardware-controls").element();
             expect(tray).not.toBeNull();
-            expect(tray.className).toContain("bg-slate-800/90");
+            // Light grey hardware in light mode, near-black in dark mode
+            expect(tray.className).toContain("bg-slate-300");
             expect(tray.className).toContain("dark:bg-slate-900");
             expect(getByText("#004 CHARMANDER")).not.toBeNull();
             expect(getByText("Active")).not.toBeNull();

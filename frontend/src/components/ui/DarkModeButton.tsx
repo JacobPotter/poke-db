@@ -18,7 +18,7 @@ export function DarkModeButton({className = ""}: DarkModeButtonProps) {
             aria-checked={dark}
             aria-label={dark ? "Switch to light mode" : "Switch to dark mode"}
             title={dark ? "Switch to light mode" : "Switch to dark mode"}
-            className={`group relative inline-flex items-center h-6 w-11 sm:h-7 sm:w-14 rounded-full p-0.5 sm:p-1 cursor-pointer transition-colors duration-300 focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 focus-visible:ring-offset-1 shadow-inner select-none ${
+            className={`group relative inline-flex items-center h-11 w-[4.5rem] md:h-7 md:w-14 rounded-full p-1 cursor-pointer transition-colors duration-300 focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 focus-visible:ring-offset-1 shadow-inner select-none ${
                 dark
                     ? "bg-slate-950/90 border border-slate-700/80"
                     : "bg-red-950/90 border border-red-900/80"
@@ -27,16 +27,16 @@ export function DarkModeButton({className = ""}: DarkModeButtonProps) {
         >
             {/* Sliding rocker knob */}
             <span
-                className={`inline-flex items-center justify-center h-5 w-5 rounded-full transform transition-transform duration-300 shadow-md ${
+                className={`inline-flex items-center justify-center h-9 w-9 md:h-5 md:w-5 rounded-full transform transition-transform duration-300 shadow-md ${
                     dark
-                        ? "translate-x-5 sm:translate-x-7 bg-gradient-to-b from-amber-300 to-amber-500 text-slate-950"
+                        ? "translate-x-7 bg-gradient-to-b from-amber-300 to-amber-500 text-slate-950"
                         : "translate-x-0 bg-gradient-to-b from-slate-200 to-slate-400 text-slate-800"
                 }`}
             >
                 {dark ? (
                     <svg
                         id="theme-toggle-light-icon"
-                        className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-slate-950"
+                        className="w-5 h-5 md:w-3.5 md:h-3.5 text-slate-950"
                         fill="currentColor"
                         viewBox="0 0 20 20"
                         xmlns="http://www.w3.org/2000/svg"
@@ -50,7 +50,7 @@ export function DarkModeButton({className = ""}: DarkModeButtonProps) {
                 ) : (
                     <svg
                         id="theme-toggle-dark-icon"
-                        className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-slate-900"
+                        className="w-5 h-5 md:w-3.5 md:h-3.5 text-slate-900"
                         fill="currentColor"
                         viewBox="0 0 20 20"
                         xmlns="http://www.w3.org/2000/svg"

@@ -191,8 +191,11 @@ are retried by the worker. The worker flushes `poke:*` response cache keys when 
   - `moveTypes/` — Type charts and effectiveness summaries.
   - `ui/` — Base UI primitives, Pokédex frame, buttons, skeletons.
 - Storybook 8 is configured in `package.json`, but no stories exist yet. Tests live in `tests/` folders next to components.
-- The Pokédex frame renders each screen twice (desktop grid and mobile clamshell, hidden by CSS). Keep side effects
-  such as mutations in the page, not in screen content, and scope test queries to one copy (e.g. `.hidden.md\:grid`).
+- The Pokédex frame renders one layout, picked by `useIsDesktop()` (`src/hooks/useMediaQuery.ts`): the two-screen
+  desktop grid when the `md` screen matches (at least 768px wide and 501px tall), otherwise the mobile clamshell,
+  which lays its halves side by side in phone landscape (`short`). Screens remount when the layout swaps, so keep
+  state and side effects such as mutations in the page, not in screen content. Tests pick the layout with
+  `page.viewport(...)`.
 
 ### Frontend Coding Standards
 - Strict TypeScript: do not use `any`; use shared models from `src/models/`.

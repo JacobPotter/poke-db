@@ -14,7 +14,7 @@ export interface SubscribeFormProps {
 
 /**
  * SubscribeForm takes an email address for the newsletter. The page owns the
- * email and the mutation, so both copies of the screen stay in step.
+ * email and the mutation, so they survive the Pokédex swapping layouts on resize.
  */
 export function SubscribeForm({email, onEmailChange, onSubmit, mutation}: SubscribeFormProps) {
     // Each copy of the screen needs its own input id.
@@ -58,7 +58,7 @@ export function SubscribeForm({email, onEmailChange, onSubmit, mutation}: Subscr
             >
                 {mutation.isPending ? "Sending…" : "Subscribe"}
             </button>
-            <p className="text-[11px] text-sky-200/70">
+            <p className="text-xs text-sky-200/70">
                 We'll email you a link to confirm. You won't get anything else until you click it.
             </p>
             <p className="text-[11px] text-sky-200/70">

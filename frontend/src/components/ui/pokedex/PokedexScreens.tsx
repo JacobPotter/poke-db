@@ -2,6 +2,7 @@ import React, {PropsWithChildren} from "react";
 import {Sizeable} from "@/models/general.ts";
 import {Loadable} from "@/models/interfaces.ts";
 import {SkeletonIcon, SkeletonText} from "../Skeletons.tsx";
+import {SwipeHandlers, useSwipe} from "@/hooks/useSwipe.ts";
 
 const LeftScreenLoading: React.FC = () => {
     return <div
@@ -25,7 +26,7 @@ const RightScreenLoading: React.FC = () => {
             <div className="contents md:hidden">
                 {Array.from({length: 3}).map((_, i) => (
                     <div key={`mob-${i}`}
-                         className="aspect-square w-full rounded-xl bg-sky-800/80 dark:bg-slate-800/80 p-1 sm:p-1.5 flex items-center justify-center shadow-inner min-w-0 min-h-0">
+                         className="aspect-square w-full rounded-xl bg-sky-100 dark:bg-slate-800/80 p-1 sm:p-1.5 flex items-center justify-center shadow-inner min-w-0 min-h-0">
                         <SkeletonIcon className="w-8 h-8 sm:w-10 sm:h-10 rounded-full opacity-60"/>
                     </div>
                 ))}
@@ -34,7 +35,7 @@ const RightScreenLoading: React.FC = () => {
             <div className="contents hidden md:contents">
                 {Array.from({length: 6}).map((_, i) => (
                     <div key={`desk-${i}`}
-                         className="aspect-square w-full rounded-xl bg-sky-800/80 dark:bg-slate-800/80 p-1.5 md:p-2 flex items-center justify-center shadow-inner min-w-0 min-h-0">
+                         className="aspect-square w-full rounded-xl bg-sky-100 dark:bg-slate-800/80 p-1.5 md:p-2 flex items-center justify-center shadow-inner min-w-0 min-h-0">
                         <SkeletonIcon className="w-10 h-10 md:w-12 md:h-12 lg:w-14 lg:h-14 rounded-full opacity-60"/>
                     </div>
                 ))}
@@ -43,33 +44,41 @@ const RightScreenLoading: React.FC = () => {
     );
 };
 
-export const LeftScreenContainer: React.FC<PropsWithChildren<Loadable>> = ({children, loading}) => {
+export const LeftScreenContainer: React.FC<PropsWithChildren<Loadable & SwipeHandlers>> = ({
+                                                                                              children,
+                                                                                              loading,
+                                                                                              onSwipeLeft,
+                                                                                              onSwipeRight
+                                                                                          }) => {
+    const swipeHandlers = useSwipe({onSwipeLeft, onSwipeRight});
+    const swipeable = Boolean(onSwipeLeft || onSwipeRight);
     return (
         <div data-testid="left-screen-container"
-             className="flex flex-col justify-between w-full h-full min-h-0 flex-1 flex-grow">
+             {...(swipeable ? swipeHandlers : {})}
+             className={`flex flex-col justify-between w-full h-full min-h-0 flex-1 flex-grow ${swipeable ? "touch-pan-y" : ""}`}>
             {/* Unified Screen Housing: Johto Upper Lid on mobile (< md), Kanto White Beveled Housing on desktop (>= md) */}
             <div
-                className="flex flex-col justify-between bg-slate-800/90 md:bg-slate-200 dark:bg-slate-800/90 dark:md:bg-slate-300 border-2 md:border-4 border-slate-700 md:border-slate-400 rounded-xl md:rounded-2xl p-1.5 sm:p-2 md:p-3 shadow-xl min-h-[140px] sm:min-h-[160px] md:min-h-0 max-h-[280px] sm:max-h-[320px] md:max-h-none flex-1 flex-grow relative h-full">
+                className="flex flex-col justify-between bg-slate-200 dark:bg-slate-800/90 dark:md:bg-slate-300 border-2 md:border-4 border-slate-400 dark:border-slate-700 dark:md:border-slate-400 rounded-xl md:rounded-2xl p-1.5 sm:p-2 md:p-3 shadow-xl min-h-80 sm:min-h-96 short:min-h-[220px] md:h-full md:min-h-0 flex-1 flex-grow relative">
                 {/* Desktop Top Bezel Sensor Dots (>= md) */}
-                <div className="hidden md:flex justify-center items-center gap-4 pb-1.5 shrink-0">
+                <div aria-hidden="true" className="hidden md:flex justify-center items-center gap-4 pb-1.5 shrink-0">
                     <div className="w-2.5 h-2.5 rounded-full bg-red-600 border border-red-800 shadow-sm"></div>
                     <div className="w-2.5 h-2.5 rounded-full bg-red-600 border border-red-800 shadow-sm"></div>
                 </div>
 
                 {/* Inner Screen Viewport */}
                 <div
-                    className="flex-grow flex-1 flex flex-col justify-between md:border-2 md:border-sky-800/80 dark:md:border-slate-700/80 bg-sky-700 dark:bg-slate-900/95 text-sky-50 md:shadow-inner md:rounded-xl p-1.5 sm:p-2 md:p-2.5 overflow-y-auto overflow-x-hidden min-h-0">
+                    className="flex-grow flex-1 flex flex-col justify-between md:border-2 md:border-sky-400 dark:md:border-slate-700/80 bg-sky-200 dark:bg-slate-900/95 text-slate-900 dark:text-sky-50 md:shadow-inner md:rounded-xl p-1.5 sm:p-2 md:p-2.5 overflow-y-auto overflow-x-hidden min-h-0">
                     {loading ? <LeftScreenLoading/> : children}
                 </div>
 
                 {/* Desktop Bottom Bezel Controls (>= md) */}
-                <div className="hidden md:flex justify-between items-center pt-1.5 px-1 shrink-0">
+                <div aria-hidden="true" className="hidden md:flex justify-between items-center pt-1.5 px-1 shrink-0">
                     {/* Lower-left pulsing red LED indicator */}
                     <div className="flex items-center gap-1.5">
                         <div
-                            className="w-3.5 h-3.5 rounded-full bg-red-600 ring-2 ring-red-400 animate-pulse border border-black/40 shadow-md"></div>
+                            className="w-3.5 h-3.5 rounded-full bg-red-600 ring-2 ring-red-400 border border-black/40 shadow-md"></div>
                         <span
-                            className="text-[10px] font-mono font-bold tracking-wider text-slate-700 uppercase">Signal</span>
+                            className="text-xs font-mono font-bold tracking-wider text-slate-700 uppercase">Signal</span>
                     </div>
 
                     {/* Center Speaker Slits */}
@@ -90,7 +99,8 @@ export const LeftScreenContainer: React.FC<PropsWithChildren<Loadable>> = ({chil
 
                 {/* Mobile Screen Status Dots (< md) */}
                 <div
-                    className="md:hidden flex justify-center items-center gap-2 pt-1 border-t border-sky-700/50 dark:border-slate-800/80 mt-1">
+                    aria-hidden="true"
+                    className="md:hidden flex justify-center items-center gap-2 pt-1 border-t border-sky-200 dark:border-slate-800/80 mt-1">
                     <div className="w-1.5 h-1.5 rounded-full bg-emerald-400 border border-emerald-600 shadow-sm"></div>
                     <div className="w-1.5 h-1.5 rounded-full bg-amber-400 border border-amber-600 shadow-sm"></div>
                     <div className="w-1.5 h-1.5 rounded-full bg-rose-500 border border-rose-700 shadow-sm"></div>
@@ -107,7 +117,7 @@ export const RightScreenContainer: React.FC<PropsWithChildren<Sizeable & Loadabl
                                                                                        }) => (
     <div
         data-testid="right-screen-container"
-        className={`min-h-[110px] sm:min-h-[130px] md:min-h-0 max-h-[280px] md:max-h-none border-slate-600/80 dark:border-slate-700/80 border-2 md:border-4 bg-sky-700 dark:bg-slate-900/95 text-sky-50 shadow-inner rounded-xl md:rounded-2xl overflow-y-auto overflow-x-hidden p-1.5 sm:p-2 md:p-2.5 lg:p-3 flex-1 flex-grow flex flex-col justify-between min-h-0 w-full h-full ${size === 'small' ? "md:row-span-5" : 'md:row-span-6'}`}>
+        className={`min-h-[22rem] short:min-h-0 md:min-h-0 border-slate-400 dark:border-slate-700/80 border-2 md:border-4 bg-sky-200 dark:bg-slate-900/95 text-slate-900 dark:text-sky-50 shadow-inner rounded-xl md:rounded-2xl md:overflow-y-auto overflow-x-hidden p-1.5 sm:p-2 md:p-2.5 lg:p-3 flex-1 flex-grow flex flex-col justify-between w-full md:h-full ${size === 'small' ? "md:row-span-5" : 'md:row-span-6'}`}>
         {loading ? <RightScreenLoading/> : children}
     </div>
 );
