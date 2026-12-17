@@ -815,8 +815,9 @@ describe('PokemonPage', () => {
             expect(statsBtn).toBeTruthy();
         });
 
-        it("should fit Pokédex chassis within mobile viewports without vertical page scrolling across standard dimensions", async () => {
+        it("should let the page scroll on mobile instead of nesting scroll areas, with no sideways overflow", async () => {
             const mobileViewports = [
+                {width: 320, height: 568, name: "iPhone SE (1st gen)"},
                 {width: 375, height: 667, name: "iPhone SE"},
                 {width: 390, height: 844, name: "iPhone 12/13/14/15"},
                 {width: 412, height: 915, name: "Android Pixel/Galaxy"}
@@ -824,24 +825,28 @@ describe('PokemonPage', () => {
 
             for (const vp of mobileViewports) {
                 await page.viewport(vp.width, vp.height);
-                const {container} = renderPokemonPageWithLayout("/pokemon/stats");
+                const {container, unmount} = renderPokemonPageWithLayout("/pokemon/stats");
 
                 await vi.waitFor(() => {
                     expect(container.textContent).toContain("Active Pokemon");
+                    expect(container.textContent).toContain("Speed");
                 });
 
-                const chassis = container.querySelector("[data-testid='pokedex-chassis']") as HTMLElement;
-                expect(chassis).not.toBeNull();
+                const clamshell = container.querySelector<HTMLElement>("[data-testid='pokedex-mobile-clamshell']")!;
+                const rightScreen = clamshell.querySelector<HTMLElement>("[data-testid='right-screen-container']")!;
 
-                const layoutRoot = container.firstElementChild as HTMLElement;
-                expect(layoutRoot).not.toBeNull();
+                // Every stat is laid out in the screen; nothing hides behind an inner scrollbar
+                expect(rightScreen.scrollHeight).toBeLessThanOrEqual(rightScreen.clientHeight + 1);
 
-                // The chassis bounding height must fit within the viewport height
-                const chassisRect = chassis.getBoundingClientRect();
-                expect(chassisRect.height).toBeLessThanOrEqual(vp.height);
+                // The clamshell's parts stack without overlapping (the hinge and thumbnails stay off the top screen)
+                const parts = Array.from(clamshell.children).map(el => el.getBoundingClientRect()).filter(r => r.height > 0);
+                for (let i = 1; i < parts.length; i++) {
+                    expect(parts[i].top).toBeGreaterThanOrEqual(parts[i - 1].bottom - 1);
+                }
 
-                // Layout root scroll height must not exceed viewport height (no page scrollbar)
-                expect(layoutRoot.scrollHeight).toBeLessThanOrEqual(vp.height + 1);
+                // Nothing pushes the page sideways
+                expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(vp.width);
+                unmount();
             }
         });
     });

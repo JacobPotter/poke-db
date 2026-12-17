@@ -45,7 +45,7 @@ export const PokedexRoot: React.FC<PokedexProps> = ({children, onRefresh, refres
 
     return (
         <div
-            className="relative w-full h-full max-w-full flex flex-col justify-center items-center mx-auto px-0.5 sm:px-1 min-h-0 md:max-h-full">
+            className="relative w-full md:h-full max-w-full flex flex-col justify-center items-center mx-auto px-0.5 sm:px-1 md:min-h-0 md:max-h-full">
             {/* Mobile Johto Top Antenna / Carabiner Loop Handle (< md) */}
             <div className="md:hidden flex justify-center -mb-2 sm:-mb-2.5 z-30 relative shrink-0">
                 <div
@@ -58,7 +58,7 @@ export const PokedexRoot: React.FC<PokedexProps> = ({children, onRefresh, refres
             {/* Main Pokédex Chassis Body */}
             <div
                 data-testid="pokedex-chassis"
-                className="relative bg-gradient-to-b from-red-600 via-red-600 to-red-700 dark:from-red-900 dark:via-red-950 dark:to-red-950 border-2 sm:border-4 border-red-800 dark:border-red-950 px-2 sm:px-3 md:px-5 lg:px-6 rounded-2xl md:rounded-3xl pt-1.5 sm:pt-2 md:pt-2.5 lg:pt-3 pb-1.5 sm:pb-2 md:pb-2.5 lg:pb-3 shadow-2xl dark:shadow-black/80 transition-colors flex flex-col justify-between w-full h-full flex-grow min-h-0 max-h-full overflow-hidden">
+                className="relative bg-gradient-to-b from-red-600 via-red-600 to-red-700 dark:from-red-900 dark:via-red-950 dark:to-red-950 border-2 sm:border-4 border-red-800 dark:border-red-950 px-2 sm:px-3 md:px-5 lg:px-6 rounded-2xl md:rounded-3xl pt-1.5 sm:pt-2 md:pt-2.5 lg:pt-3 pb-1.5 sm:pb-2 md:pb-2.5 lg:pb-3 shadow-2xl dark:shadow-black/80 transition-colors flex flex-col justify-between w-full md:h-full flex-grow md:min-h-0 md:max-h-full overflow-hidden">
 
                 {/* Desktop Top Stepped Chassis Header & Sensor Array (>= md) */}
                 <div className="hidden md:flex items-center justify-between w-full mb-2 md:mb-2.5 px-1 shrink-0">
@@ -186,7 +186,7 @@ export const PokedexRoot: React.FC<PokedexProps> = ({children, onRefresh, refres
 
                         {/* Mobile Clamshell Flow (< md) */}
                         <div data-testid="pokedex-mobile-clamshell"
-                             className="md:hidden flex flex-col gap-1 sm:gap-1.5 w-full flex-1 min-h-0 justify-between">
+                             className="md:hidden flex flex-col gap-1 sm:gap-1.5 w-full flex-1 justify-between">
                             {leftScreen}
 
                             {/* Mobile Johto Central Horizontal Cylindrical Hinge Bar (< md) */}
