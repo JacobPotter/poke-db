@@ -51,11 +51,11 @@ export function NewsletterPage() {
 
     return (
         <Pokedex>
-            <Pokedex.LeftScreen>
+            <Pokedex.LeftScreen label="About the newsletter">
                 <About/>
             </Pokedex.LeftScreen>
             <Pokedex.LeftControls statusText="MAIL" statusLabel="Mode"/>
-            <Pokedex.RightScreen size={"large"}>
+            <Pokedex.RightScreen label="Newsletter sign-up" size={"large"}>
                 {screen}
             </Pokedex.RightScreen>
             <Pokedex.KeyboardButtons size={"small"}>

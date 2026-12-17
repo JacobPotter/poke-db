@@ -65,7 +65,7 @@ export const TypeListItem = ({
         <button
             onClick={handleClick}
             aria-label={`Select ${typeName} type`}
-            className={`flex items-center justify-between p-2 sm:px-3 sm:py-2.5 rounded-xl font-mono transition-colors text-left w-full ${
+            className={`flex items-center justify-between min-h-11 md:min-h-[auto] p-2 sm:px-3 sm:py-2.5 rounded-xl font-mono transition-colors text-left w-full ${
                 active
                     ? "bg-sky-600 ring-2 ring-amber-400 shadow-[0_0_12px_rgba(251,191,36,0.6)] text-white font-bold"
                     : "bg-sky-700/80 hover:bg-sky-600/90 border border-sky-500/30 text-sky-100 hover:text-white"

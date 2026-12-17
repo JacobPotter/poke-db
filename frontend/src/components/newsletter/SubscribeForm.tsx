@@ -41,7 +41,7 @@ export function SubscribeForm({email, onEmailChange, onSubmit, mutation}: Subscr
                     value={email}
                     onChange={(e) => onEmailChange(e.target.value)}
                     aria-invalid={mutation.isError}
-                    className="w-full bg-sky-900/80 border border-sky-600/60 focus:border-amber-400 focus:ring-2 focus:ring-amber-400/40 text-white placeholder-sky-400/50 p-1.5 sm:p-2 rounded-xl text-xs sm:text-sm font-mono shadow-inner outline-none transition-all"
+                    className="w-full bg-sky-900/80 border border-sky-600/60 focus:border-amber-400 focus:ring-2 focus:ring-amber-400/40 text-white placeholder-sky-400/50 p-1.5 sm:p-2 min-h-11 md:min-h-[auto] rounded-xl text-xs sm:text-sm font-mono shadow-inner outline-none transition-all"
                 />
             </div>
             {mutation.isError && (
@@ -53,7 +53,7 @@ export function SubscribeForm({email, onEmailChange, onSubmit, mutation}: Subscr
             <button
                 type="submit"
                 disabled={mutation.isPending}
-                className="py-2 px-3 bg-amber-400 hover:bg-amber-300 active:scale-98 disabled:opacity-60 disabled:cursor-wait text-slate-950 font-bold uppercase tracking-wider rounded-xl shadow-md transition-all text-xs sm:text-sm"
+                className="min-h-11 md:min-h-[auto] py-2 px-3 bg-amber-400 hover:bg-amber-300 active:scale-98 disabled:opacity-60 disabled:cursor-wait text-slate-950 font-bold uppercase tracking-wider rounded-xl shadow-md transition-all text-xs sm:text-sm"
             >
                 {mutation.isPending ? "Sending…" : "Subscribe"}
             </button>

@@ -43,7 +43,7 @@ export function TypesPage() {
 
     return (
         <Pokedex onRefresh={handleRefresh} refreshLabel="Refresh Move Types">
-            <Pokedex.LeftScreen>
+            <Pokedex.LeftScreen label="Selected type">
                 {tabIndex === 0 ? (
                     <TypesSummary moveType={selectedType}/>
                 ) : tabIndex === 1 ? (
@@ -80,7 +80,7 @@ export function TypesPage() {
                 cyanPillLabel="Type Matchups"
             />
 
-            <Pokedex.RightScreen size={'large'}>
+            <Pokedex.RightScreen label="Type list" size={'large'}>
                 <TypeList onTypeSelect={handleTypeSelect} moveTypes={moveTypes} listIndex={listIndex}/>
             </Pokedex.RightScreen>
 
@@ -115,7 +115,7 @@ export function TypesPage() {
                         onClick={handlePrev}
                         ariaLabel="Previous Type"
                         variant="silver"
-                        className="flex-1 max-w-[120px]"
+                        className="flex-1 max-w-[120px] [&>button]:min-h-11 md:[&>button]:min-h-[auto]"
                     >
                         <ArrowLeftIcon className={'w-4 h-4 sm:w-5 sm:h-5'}/>
                     </Pokedex.KeyboardButton>
@@ -132,7 +132,7 @@ export function TypesPage() {
                         onClick={handleNext}
                         ariaLabel="Next Type"
                         variant="silver"
-                        className="flex-1 max-w-[120px]"
+                        className="flex-1 max-w-[120px] [&>button]:min-h-11 md:[&>button]:min-h-[auto]"
                     >
                         <ArrowRightIcon className={'w-4 h-4 sm:w-5 sm:h-5'}/>
                     </Pokedex.KeyboardButton>

@@ -1,0 +1,151 @@
+import {afterEach, beforeEach, describe, expect, it, vi} from "vitest";
+import {page} from "@vitest/browser/context";
+import {createMemoryRouter, RouterProvider} from "react-router-dom";
+import {QueryClientProvider} from "@tanstack/react-query";
+import {render} from "vitest-browser-react";
+import Layout from "@/components/layout/Layout.tsx";
+import {DarkModeProvider} from "@/context/DarkModeContext.tsx";
+import {PokemonPage} from "@/components/pages/PokemonPage.tsx";
+import {TypesPage} from "@/components/pages/TypesPage.tsx";
+import {NewsletterPage} from "@/components/pages/NewsletterPage.tsx";
+import {EvolutionsPage} from "@/components/pages/EvolutionsPage.tsx";
+import {PokemonDetails} from "@/components/pokemon/PokemonDetails.tsx";
+import {loader} from "@/loaders/pokemon.ts";
+import {generateQueryClient} from "@/test/utils/client.tsx";
+import {DESKTOP_MEDIA_QUERY} from "@/constants/layout.ts";
+
+// Every target size from docs/ui/small-screen-fit.md: phones in portrait and landscape, then desktops and tablets.
+const SIZES: ReadonlyArray<readonly [number, number]> = [
+    [320, 568], [360, 640], [375, 667], [390, 844], [430, 932],
+    [667, 375], [844, 390],
+    [768, 501], [800, 560], [1024, 600], [1280, 720], [1280, 800], [1440, 900], [1920, 1080],
+];
+
+interface PageCase {
+    name: string;
+    path: string;
+    /** True once the page's data has rendered in whichever layout is showing. */
+    ready: (container: HTMLElement) => boolean;
+}
+
+const PAGES: PageCase[] = [
+    {
+        name: "PokemonPage",
+        path: "/pokemon/stats",
+        ready: (c) => c.querySelector("button[aria-label=\"Play Bulbasaur's cry\"]") !== null
+            && c.querySelector("[data-testid='stat-shape']") !== null,
+    },
+    {
+        name: "TypesPage",
+        path: "/types",
+        ready: (c) => (c.querySelector("[data-testid='right-screen-container']")?.textContent ?? "").includes("Fire"),
+    },
+    {
+        name: "NewsletterPage",
+        path: "/newsletter",
+        ready: (c) => c.querySelector("input[type=email]") !== null,
+    },
+    {
+        name: "EvolutionsPage",
+        path: "/evolutions",
+        ready: (c) => (c.textContent ?? "").includes("Coming Soon"),
+    },
+];
+
+// The app's routes for these pages, inside Layout, as main.tsx builds them.
+function renderInLayout(initialPath: string) {
+    const queryClient = generateQueryClient();
+    const router = createMemoryRouter([
+        {
+            path: "/",
+            element: <Layout/>,
+            children: [
+                {
+                    path: "pokemon",
+                    element: <PokemonPage/>,
+                    loader: loader(queryClient),
+                    children: [{path: "stats", element: <PokemonDetails/>}],
+                },
+                {path: "types", element: <TypesPage/>},
+                {path: "newsletter", element: <NewsletterPage/>},
+                {path: "evolutions", element: <EvolutionsPage/>},
+            ],
+        },
+    ], {initialEntries: [initialPath]});
+
+    return render(
+        <DarkModeProvider>
+            <QueryClientProvider client={queryClient}>
+                <RouterProvider router={router}/>
+            </QueryClientProvider>
+        </DarkModeProvider>
+    );
+}
+
+const nextFrame = () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+
+describe("No page overflow at any target size", () => {
+    let originalWidth = 1280;
+    let originalHeight = 800;
+
+    beforeEach(() => {
+        originalWidth = window.innerWidth;
+        originalHeight = window.innerHeight;
+    });
+
+    afterEach(async () => {
+        await page.viewport(originalWidth, originalHeight);
+    });
+
+    it.each(PAGES)("$name fits in one viewport, and only the Pokédex screens scroll", async ({name, path, ready}) => {
+        await page.viewport(SIZES[0][0], SIZES[0][1]);
+        const {container} = renderInLayout(path);
+        const failures: string[] = [];
+
+        for (const [width, height] of SIZES) {
+            await page.viewport(width, height);
+            const desktop = window.matchMedia(DESKTOP_MEDIA_QUERY).matches;
+
+            // The Pokédex swaps layouts (and remounts its screens) at md, so wait for the right one and its data
+            await vi.waitFor(() => {
+                expect(window.innerWidth).toBe(width);
+                expect(window.innerHeight).toBe(height);
+                const layout = desktop ? ".hidden.md\\:grid" : "[data-testid='pokedex-mobile-clamshell']";
+                expect(container.querySelector(layout)).not.toBeNull();
+                expect(ready(container)).toBe(true);
+            });
+            await Promise.all(Array.from(container.querySelectorAll("img"))
+                .map((img) => img.decode().catch(() => undefined)));
+            await nextFrame();
+            await nextFrame();
+
+            const size = `${width}x${height}`;
+            const root = document.scrollingElement!;
+            if (root.scrollHeight > window.innerHeight) {
+                failures.push(`${size}: page scrollHeight ${root.scrollHeight} > innerHeight ${window.innerHeight}`);
+            }
+            if (root.scrollWidth > window.innerWidth) {
+                failures.push(`${size}: page scrollWidth ${root.scrollWidth} > innerWidth ${window.innerWidth}`);
+            }
+
+            // Layout clips at one viewport, so also check that the Pokédex isn't cut off instead of scrolling
+            const chassis = container.querySelector("[data-testid='pokedex-chassis']")!.getBoundingClientRect();
+            if (chassis.bottom > window.innerHeight || chassis.right > window.innerWidth) {
+                failures.push(`${size}: chassis ends at ${chassis.right}x${chassis.bottom}, outside the viewport`);
+            }
+
+            if (desktop) {
+                // Layout's outer and inner divs must not become scrollers of their own
+                const inner = container.querySelector("main")!.parentElement!;
+                const outer = inner.parentElement!;
+                for (const [name, div] of [["outer", outer], ["inner", inner]] as const) {
+                    if (div.scrollHeight > div.clientHeight) {
+                        failures.push(`${size}: Layout ${name} div scrollHeight ${div.scrollHeight} > clientHeight ${div.clientHeight}`);
+                    }
+                }
+            }
+        }
+
+        expect(failures, `${name} overflows`).toEqual([]);
+    });
+});
