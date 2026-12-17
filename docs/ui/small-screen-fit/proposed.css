@@ -1,0 +1,153 @@
+/*
+ * Proposed small-screen layout, as CSS overrides for verification only (the real change is in
+ * Tailwind classes, see the C-list in the report). Every rule is scoped to pages that render the
+ * mobile clamshell, so the desktop `md` layout is untouched. Comments name the change ID.
+ */
+
+/* C1: the page is exactly one dynamic viewport tall and never scrolls. */
+body:has([data-testid=pokedex-mobile-clamshell]) #root > div {
+    height: 100dvh !important; min-height: 0 !important; overflow: hidden !important;
+}
+body:has([data-testid=pokedex-mobile-clamshell]) #root > div > div {
+    height: 100% !important; min-height: 0 !important;
+}
+body:has([data-testid=pokedex-mobile-clamshell]) main {
+    min-height: 0 !important; align-items: stretch !important;
+}
+
+/* C2: Pokédex root and chassis fill the main area as a flex column. */
+body:has([data-testid=pokedex-mobile-clamshell]) main > div {
+    height: 100% !important; min-height: 0 !important; justify-content: flex-start !important;
+}
+body:has([data-testid=pokedex-mobile-clamshell]) [data-testid=pokedex-chassis] {
+    flex: 1 1 0% !important; min-height: 0 !important;
+}
+
+/* C3: the clamshell takes what the header leaves; lids split it 2:3 in portrait. */
+body:has([data-testid=pokedex-mobile-clamshell]) [data-testid=pokedex-mobile-clamshell] {
+    flex: 1 1 0% !important; min-height: 0 !important; gap: 4px !important;
+    justify-content: flex-start !important; align-items: stretch !important;
+}
+body:has([data-testid=pokedex-mobile-clamshell]) [data-testid=clamshell-upper],
+body:has([data-testid=pokedex-mobile-clamshell]) [data-testid=clamshell-lower] {
+    display: flex !important; flex-direction: column !important; gap: 4px !important;
+    min-height: 0 !important; min-width: 0 !important; justify-content: flex-start !important;
+}
+body:has([data-testid=pokedex-mobile-clamshell]) [data-testid=clamshell-upper] { flex: 2 1 0% !important; }
+body:has([data-testid=pokedex-mobile-clamshell]) [data-testid=clamshell-lower] { flex: 3 1 0% !important; }
+@media (orientation: landscape) and (max-height: 500px) {
+    /* C11: landscape halves are equal and full height; the info screen sits above its view strip. */
+    body:has([data-testid=pokedex-mobile-clamshell]) [data-testid=clamshell-upper],
+    body:has([data-testid=pokedex-mobile-clamshell]) [data-testid=clamshell-lower] { flex: 1 1 0% !important; }
+    body:has([data-testid=pokedex-mobile-clamshell]) [data-testid=pokedex-mobile-clamshell] { gap: 8px !important; }
+}
+
+/* C4: screens drop their fixed min-heights and flex; only their insides scroll. */
+body:has([data-testid=pokedex-mobile-clamshell]) [data-testid=left-screen-container] {
+    flex: 1 1 0% !important; min-height: 0 !important; height: auto !important;
+}
+body:has([data-testid=pokedex-mobile-clamshell]) [data-testid=left-screen-container] > div {
+    min-height: 0 !important; padding: 4px !important;
+}
+body:has([data-testid=pokedex-mobile-clamshell]) [data-testid=right-screen-container] {
+    flex: 1 1 0% !important; min-height: 0 !important; overflow-y: auto !important;
+}
+
+/* C5: decoration that only costs height. */
+/*   mobile status dots under the sprite screen */
+body:has([data-testid=pokedex-mobile-clamshell]) [data-testid=left-screen-container] > div > div:last-child[aria-hidden=true] {
+    display: none !important;
+}
+/*   chin Pokéball: only on tall phones */
+body:has([data-testid=pokedex-mobile-clamshell]) [data-testid=pokedex-chassis] > div:last-child[aria-hidden=true] {
+    display: none !important;
+}
+@media (min-height: 800px) {
+    body:has([data-testid=pokedex-mobile-clamshell]) [data-testid=pokedex-chassis] > div:last-child[aria-hidden=true] {
+        display: flex !important; margin-top: 2px !important; padding-top: 2px !important; padding-bottom: 0 !important;
+    }
+}
+/*   hinge: a 10px bar with no margins */
+body:has([data-testid=pokedex-mobile-clamshell]) [data-testid=mobile-hinge] { margin-top: 0 !important; margin-bottom: 0 !important; }
+body:has([data-testid=pokedex-mobile-clamshell]) [data-testid=mobile-hinge] > div { height: 10px !important; }
+body:has([data-testid=pokedex-mobile-clamshell]) [data-testid=mobile-hinge] > div > div:not(:nth-child(2)) { height: 6px !important; }
+/*   header LED trio makes way for the status readout (C7) */
+body:has([data-testid=pokedex-mobile-clamshell]) [data-testid=pokedex-chassis] > div:first-child > div:first-child > div[aria-hidden=true] {
+    display: none !important;
+}
+
+/* C6: the hardware controls (D-pad, Audio, LCD, mini pills) leave the phone layout. */
+body:has([data-testid=pokedex-mobile-clamshell]) [data-testid=left-hardware-controls] { display: none !important; }
+
+/* C7: status readout in the header row (moved there by proposed.js; zero height cost). */
+body:has([data-testid=pokedex-mobile-clamshell]) [data-testid=mobile-status] {
+    flex: 1 1 0%; min-width: 0; max-width: 11rem; height: 28px; padding: 0 8px; margin: 0 6px;
+    display: flex; align-items: center; justify-content: center;
+}
+
+/* C8: Pokémon navigator: 44px thumbnails between prev/next arrows (arrows mocked with pseudo-elements). */
+body:has([data-testid=pokedex-mobile-clamshell]) [data-testid=tab-button-keypad-grid] { padding: 2px !important; }
+body:has([data-testid=pokedex-mobile-clamshell]) [data-testid=pokemon-list] > button {
+    width: 44px !important; height: 44px !important;
+}
+body:has([data-testid=pokedex-mobile-clamshell]) [data-testid=tab-button-keypad-grid]:has([data-testid=pokemon-list]) > div {
+    gap: 4px;
+}
+body:has([data-testid=pokedex-mobile-clamshell]) [data-testid=tab-button-keypad-grid]:has([data-testid=pokemon-list]) > div::before,
+body:has([data-testid=pokedex-mobile-clamshell]) [data-testid=tab-button-keypad-grid]:has([data-testid=pokemon-list]) > div::after {
+    content: "\2039"; flex: 0 0 44px; height: 44px; border-radius: 10px; display: flex; align-items: center; justify-content: center;
+    font: 700 28px/1 ui-monospace, monospace; color: #f1f5f9; background: linear-gradient(#475569, #1e293b);
+    border: 1px solid #0f172a; box-shadow: inset 0 1px 0 rgba(255,255,255,.25);
+}
+body:has([data-testid=pokedex-mobile-clamshell]) [data-testid=tab-button-keypad-grid]:has([data-testid=pokemon-list]) > div::after { content: "\203A"; }
+
+/* C9: Types tab row: 44px tall, labelled (labels mocked from aria-label). */
+body:has([data-testid=pokedex-mobile-clamshell]) [data-testid=tab-button-mobile-touch-bar] > button {
+    height: 44px !important; gap: 4px;
+}
+body:has([data-testid=pokedex-mobile-clamshell]) [data-testid=tab-button-mobile-touch-bar] > button > div { width: 20px !important; flex: none; }
+body:has([data-testid=pokedex-mobile-clamshell]) [data-testid=tab-button-mobile-touch-bar] > button::after {
+    content: attr(aria-label); font: 700 12px/1.1 "Source Code Pro", monospace; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+
+/* C10: view strip / keyboard row: 2px padding, every button at least 44px tall. */
+body:has([data-testid=pokedex-mobile-clamshell]) [data-testid=keyboard-button-container] { padding: 2px !important; }
+body:has([data-testid=pokedex-mobile-clamshell]) [data-testid=keyboard-button-container] button { min-height: 44px !important; }
+
+/* C12: light-mode text on the newsletter and type screens (written for a dark screen). */
+body:has([data-testid=pokedex-mobile-clamshell]) #root > div:not(.dark) :is([data-testid=left-screen-container], [data-testid=right-screen-container]) :is(.text-sky-50, .text-white, .text-sky-100, .text-sky-200):not([class*="bg-"]) {
+    color: rgb(15 23 42) !important;
+}
+body:has([data-testid=pokedex-mobile-clamshell]) #root > div:not(.dark) :is([data-testid=left-screen-container], [data-testid=right-screen-container]) :is(.text-sky-300, [class*="text-sky-200\/"]):not([class*="bg-"]) {
+    color: rgb(7 89 133) !important;
+}
+
+/* C13: compact sprite-screen header: name and type badges on one line, so the sprite gets the height. */
+body:has([data-testid=pokedex-mobile-clamshell]) [data-testid=left-screen-container] section > div:first-child {
+    padding-bottom: 4px !important; margin-bottom: 2px !important;
+}
+body:has([data-testid=pokedex-mobile-clamshell]) [data-testid=left-screen-container] section > div:first-child > div {
+    flex-wrap: nowrap !important; gap: 6px !important; min-width: 0;
+}
+body:has([data-testid=pokedex-mobile-clamshell]) [data-testid=left-screen-container] section > div:first-child h1 {
+    font-size: 18px !important; line-height: 24px !important; white-space: nowrap;
+}
+body:has([data-testid=pokedex-mobile-clamshell]) [data-testid=left-screen-container] section > div:first-child h1 > span + span { font-size: 14px !important; }
+body:has([data-testid=pokedex-mobile-clamshell]) [data-testid=pokemon-summary-types] img { height: 20px !important; }
+/*   variety arrows: 44px targets */
+body:has([data-testid=pokedex-mobile-clamshell]) button[aria-label$="variety"] {
+    width: 44px !important; height: 44px !important; padding: 0 !important; display: flex; align-items: center; justify-content: center;
+}
+
+/* C14: base-stat facts on one sideways-scrolling row. */
+body:has([data-testid=pokedex-mobile-clamshell]) [data-testid=right-screen-container] section > div.flex-wrap {
+    flex-wrap: nowrap !important; overflow-x: auto !important; scrollbar-width: none;
+}
+body:has([data-testid=pokedex-mobile-clamshell]) [data-testid=right-screen-container] section > div.flex-wrap > span {
+    white-space: nowrap; flex: none; font-size: 12px !important;
+}
+
+/* C15: filter form, newsletter form and keyboard buttons: 44px controls. */
+body:has([data-testid=pokedex-mobile-clamshell]) [data-testid=right-screen-container] :is(input, select, button[type=submit], button[aria-label=Reset], button[aria-label=Cancel]) {
+    min-height: 44px !important;
+}
