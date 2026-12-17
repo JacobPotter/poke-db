@@ -104,7 +104,7 @@ describe("Pokedex", () => {
         // RightScreen: grows with its content on mobile, scrolls inside the frame from md up
         const rightScreenContainer = container.querySelector("[data-testid='right-screen-container']");
         expect(rightScreenContainer).not.toBeNull();
-        expect(rightScreenContainer?.className).toContain("min-h-[22rem]");
+        expect(rightScreenContainer?.className).toContain("min-h-[27rem]");
         expect(rightScreenContainer?.className).toContain("md:min-h-0");
         expect(rightScreenContainer?.className).not.toContain("max-h-[280px]");
         expect(rightScreenContainer?.className).toContain("md:overflow-y-auto");

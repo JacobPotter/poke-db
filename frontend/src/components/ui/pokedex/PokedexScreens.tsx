@@ -117,7 +117,7 @@ export const RightScreenContainer: React.FC<PropsWithChildren<Sizeable & Loadabl
                                                                                        }) => (
     <div
         data-testid="right-screen-container"
-        className={`min-h-[22rem] short:min-h-0 md:min-h-0 border-slate-400 dark:border-slate-700/80 border-2 md:border-4 bg-sky-200 dark:bg-slate-900/95 text-slate-900 dark:text-sky-50 shadow-inner rounded-xl md:rounded-2xl md:overflow-y-auto overflow-x-hidden p-1.5 sm:p-2 md:p-2.5 lg:p-3 flex-1 flex-grow flex flex-col justify-between w-full md:h-full ${size === 'small' ? "md:row-span-5" : 'md:row-span-6'}`}>
+        className={`min-h-[27rem] short:min-h-0 md:min-h-0 border-slate-400 dark:border-slate-700/80 border-2 md:border-4 bg-sky-200 dark:bg-slate-900/95 text-slate-900 dark:text-sky-50 shadow-inner rounded-xl md:rounded-2xl md:overflow-y-auto overflow-x-hidden p-1.5 sm:p-2 md:p-2.5 lg:p-3 flex-1 flex-grow flex flex-col justify-between w-full md:h-full ${size === 'small' ? "md:row-span-5" : 'md:row-span-6'}`}>
         {loading ? <RightScreenLoading/> : children}
     </div>
 );
