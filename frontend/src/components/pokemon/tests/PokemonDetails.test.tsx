@@ -5,6 +5,7 @@ import {loader} from "@/loaders/pokemon.ts";
 import Pokedex from "@/components/ui/pokedex/Pokedex.tsx";
 import {PokemonSpecies} from "@/models/pokemon.ts";
 import {render} from "@/test/utils";
+import {CENTER_X, CENTER_Y, RADIUS} from "../statHexagonGeometry.ts";
 
 describe("PokemonDetails", () => {
     it("should render base stats and traits for selected pokemon", () => {
@@ -48,7 +49,7 @@ describe("PokemonDetails", () => {
         expect(getByText("65", {exact: true}).elements()).toHaveLength(2);
     });
 
-    it("should scale stat bars to 180 while labelling them out of 255", async () => {
+    it("should chart the stats as a hexagon scaled to 180, with no /255", async () => {
         const species = pokemon_page_1.pokemon[0] as PokemonSpecies;
         const variety = species.varieties[0];
         const mockSpecies: PokemonSpecies = {
@@ -56,7 +57,7 @@ describe("PokemonDetails", () => {
             varieties: [{...variety, base_stats: {...variety.base_stats!, attack: 200}}],
         };
 
-        const {container, getByText} = render(
+        const {container, getByRole, getByText} = render(
             <PokemonDetails pokemon={mockSpecies}/>,
             {wrapper: Pokedex.RightScreen},
             loader,
@@ -64,14 +65,17 @@ describe("PokemonDetails", () => {
             {pokemonSpecies: mockSpecies}
         );
 
-        await expect.element(getByText("200", {exact: true})).toBeInTheDocument();
-        const bars = Array.from(container.querySelectorAll<HTMLElement>("div[style*='width']"));
-        expect(bars).toHaveLength(6);
-        // HP 45 of 180
-        expect(bars[0].style.width).toBe("25%");
-        // Attack 200 is past the 180 cap, so the bar is full
-        expect(bars[1].style.width).toBe("100%");
-        expect(getByText("/255", {exact: true}).elements()).toHaveLength(6);
+        await expect.element(getByRole("img", {name: /^Base stats: HP 45, Attack 200, Defense 49, Speed 45/}))
+            .toBeInTheDocument();
+        expect(getByText("200", {exact: true}).elements()).toHaveLength(1);
+
+        const points = container.querySelector("[data-testid='stat-shape']")!.getAttribute("points")!
+            .trim().split(/\s+/).map(pair => pair.split(",").map(Number));
+        const [x, y] = points[1];
+        // Attack 200 is past the 180 cap, so its corner touches the edge.
+        expect(Math.hypot(x - CENTER_X, y - CENTER_Y)).toBeCloseTo(RADIUS, 1);
+        expect(container.querySelector("div[style*='width']")).toBeNull();
+        expect(container.textContent).not.toContain("/255");
     });
 
     it("should say stats are unavailable when the API has none", async () => {

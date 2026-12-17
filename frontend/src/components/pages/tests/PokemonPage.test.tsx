@@ -875,6 +875,32 @@ describe('PokemonPage', () => {
             expect(statsBtn).toBeTruthy();
         });
 
+        it("should keep the stat chart inside its panel, below the chips, with 12–20px labels on desktops", async () => {
+            for (const [width, height] of [[1024, 640], [1280, 720], [1920, 1080]]) {
+                await page.viewport(width, height);
+                const {container, unmount} = renderPokemonPageWithLayout("/pokemon/stats");
+
+                await vi.waitFor(() => {
+                    expect(container.querySelector("[data-testid='stat-shape']")).not.toBeNull();
+                });
+
+                const svg = container.querySelector<SVGSVGElement>("[data-testid='stat-hexagon']")!;
+                const chart = svg.getBoundingClientRect();
+                const panel = svg.parentElement!.getBoundingClientRect();
+                const chips = svg.closest("section")!.children[1].getBoundingClientRect();
+                expect(chart.top).toBeGreaterThanOrEqual(panel.top);
+                expect(chart.bottom).toBeLessThanOrEqual(panel.bottom);
+                expect(chart.top).toBeGreaterThanOrEqual(chips.bottom);
+
+                // Labels are 14 viewBox units; the chart's scale sets their drawn size.
+                const [, , viewWidth, viewHeight] = svg.getAttribute("viewBox")!.split(" ").map(Number);
+                const labelPx = 14 * Math.min(chart.width / viewWidth, chart.height / viewHeight);
+                expect(labelPx).toBeGreaterThanOrEqual(12);
+                expect(labelPx).toBeLessThanOrEqual(20);
+                unmount();
+            }
+        });
+
         it("should let the page scroll on mobile instead of nesting scroll areas, with no sideways overflow", async () => {
             const mobileViewports = [
                 {width: 320, height: 568, name: "iPhone SE (1st gen)"},
