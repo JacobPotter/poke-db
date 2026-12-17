@@ -108,7 +108,7 @@ export const StatusDisplay: FC<StatusDisplayProps> = ({
         <div className={`flex flex-col items-start w-full ${className}`}>
             {label && (
                 <span
-                    className="text-xs md:text-xs font-mono font-extrabold tracking-wider text-emerald-300 dark:text-emerald-300 uppercase mb-0.5 sm:mb-1 drop-shadow-sm">
+                    className="text-xs md:text-xs font-mono font-extrabold tracking-wider text-emerald-800 dark:text-emerald-300 uppercase mb-0.5 sm:mb-1 drop-shadow-sm">
                     {label}
                 </span>
             )}
@@ -306,7 +306,7 @@ export const LeftHardwareControls: FC<LeftHardwareControlsProps> = ({
     return (
         <div
             data-testid="left-hardware-controls"
-            className={`w-full shrink-0 bg-slate-800/90 md:bg-slate-800/95 dark:bg-slate-900/90 dark:md:bg-slate-950 p-1 sm:p-1.5 md:p-2 rounded-xl border-2 border-slate-700/80 dark:border-slate-800 shadow-inner flex items-center justify-between gap-1.5 sm:gap-2 md:gap-3 ${className}`}
+            className={`w-full shrink-0 bg-slate-300 dark:bg-slate-900/90 dark:md:bg-slate-950 p-1 sm:p-1.5 md:p-2 rounded-xl border-2 border-slate-400 dark:border-slate-800 shadow-inner flex items-center justify-between gap-1.5 sm:gap-2 md:gap-3 ${className}`}
         >
             {children || (
                 <>
@@ -317,7 +317,7 @@ export const LeftHardwareControls: FC<LeftHardwareControlsProps> = ({
                             ariaLabel={blackButtonLabel}
                         />
                         <span
-                            className="text-xs font-mono font-bold text-slate-400 dark:text-slate-400 uppercase tracking-wider">
+                            className="text-xs font-mono font-bold text-slate-700 dark:text-slate-400 uppercase tracking-wider">
                             Audio
                         </span>
                     </div>

@@ -23,7 +23,7 @@ export const EvolutionChainSummary = ({
         if (!pokemon || !evolutionChain || evolutionChain.length === 0) {
             return (
                 <div className="flex flex-col items-center justify-center h-full text-center p-4">
-                    <p className="text-sky-200 font-mono text-xs">No evolution data available</p>
+                    <p className="text-sky-800 dark:text-sky-200 font-mono text-xs">No evolution data available</p>
                 </div>
             );
         }
@@ -48,7 +48,7 @@ export const EvolutionChainSummary = ({
                         data-testid="evolution-stage"
                         className="flex flex-col items-center justify-center w-full"
                     >
-                        <span className="text-xs font-mono font-bold text-amber-300 uppercase tracking-wider mb-1">
+                        <span className="text-xs font-mono font-bold text-amber-700 dark:text-amber-300 uppercase tracking-wider mb-1">
                             Base Stage
                         </span>
                         <EvolutionChainItem
@@ -66,8 +66,8 @@ export const EvolutionChainSummary = ({
                     </div>
 
                     {/* Downward Branching Chevrons Indicator */}
-                    <div className="flex items-center justify-center gap-1 text-sky-400/80 my-0.5">
-                        <span className="text-xs font-mono font-bold tracking-widest uppercase text-sky-300">
+                    <div className="flex items-center justify-center gap-1 text-sky-600 dark:text-sky-400/80 my-0.5">
+                        <span className="text-xs font-mono font-bold tracking-widest uppercase text-sky-700 dark:text-sky-300">
                             ▼ 8 Evolution Branches ▼
                         </span>
                     </div>
@@ -103,11 +103,11 @@ export const EvolutionChainSummary = ({
                         >
                             {/* Horizontal Neon Stage Connector Chevrons */}
                             {stageIndex > 0 && (
-                                <div className="flex flex-col items-center justify-center px-0.5 text-sky-300">
+                                <div className="flex flex-col items-center justify-center px-0.5 text-sky-700 dark:text-sky-300">
                                     <svg
                                         aria-hidden="true"
                                         role="presentation"
-                                        className="w-5 h-5 sm:w-6 sm:h-6 rotate-90 xs:rotate-0 animate-pulse text-amber-400 drop-shadow-[0_0_6px_rgba(251,191,36,0.6)]"
+                                        className="w-5 h-5 sm:w-6 sm:h-6 rotate-90 xs:rotate-0 animate-pulse text-amber-600 dark:text-amber-400 drop-shadow-[0_0_6px_rgba(251,191,36,0.6)]"
                                         viewBox="0 0 24 24"
                                         fill="none"
                                         stroke="currentColor"
@@ -130,7 +130,7 @@ export const EvolutionChainSummary = ({
                                 }`}
                             >
                                 <span
-                                    className="text-xs font-mono font-bold text-sky-300/80 uppercase tracking-wider mb-1 text-center">
+                                    className="text-xs font-mono font-bold text-sky-700/80 dark:text-sky-300/80 uppercase tracking-wider mb-1 text-center">
                                     Stage {stageIndex + 1}
                                 </span>
                                 <div
@@ -168,19 +168,19 @@ export const EvolutionChainSummary = ({
 
     return (
         <section
-            className="flex flex-col justify-between h-full w-full font-mono text-sky-50 p-1 sm:p-2 min-h-0 evolution-container">
+            className="flex flex-col justify-between h-full w-full font-mono text-slate-900 dark:text-sky-50 p-1 sm:p-2 min-h-0 evolution-container">
             {/* Screen Header */}
-            <div className="border-b border-sky-600/50 pb-1.5 mb-1.5 flex items-center justify-between shrink-0">
+            <div className="border-b border-sky-300 dark:border-sky-600/50 pb-1.5 mb-1.5 flex items-center justify-between shrink-0">
                 <div className="flex items-center gap-2">
                     <div
                         className="w-2.5 h-2.5 rounded-full bg-cyan-400 border border-cyan-200 shadow-[0_0_8px_rgba(34,211,238,0.8)] animate-pulse"></div>
-                    <h1 className="text-sm sm:text-base font-extrabold uppercase tracking-wider text-white">
+                    <h1 className="text-sm sm:text-base font-extrabold uppercase tracking-wider text-slate-900 dark:text-white">
                         Evolution Line
                     </h1>
                 </div>
                 {evolutionChain && evolutionChain.length > 0 && (
                     <span
-                        className="text-xs font-mono text-sky-300 font-semibold px-2 py-0.5 rounded-full bg-sky-900/60 border border-sky-700/50">
+                        className="text-xs font-mono text-sky-700 dark:text-sky-300 font-semibold px-2 py-0.5 rounded-full bg-sky-100 dark:bg-sky-900/60 border border-sky-200 dark:border-sky-700/50">
                         {evolutionChain.reduce((sum, stage) => sum + stage.length, 0)} Species
                     </span>
                 )}

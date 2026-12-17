@@ -115,14 +115,14 @@ export const EvolutionChainItem: FC<EvolutionChainItemProps> = ({
                 onSelect ? "cursor-pointer" : ""
             } ${
                 isActive
-                    ? "ring-2 ring-amber-400 bg-gradient-to-b from-sky-600 to-sky-800 dark:from-slate-800 dark:to-slate-900 border-amber-400 shadow-[0_0_12px_rgba(251,191,36,0.6)] scale-105 z-20"
-                    : "bg-sky-800/80 dark:bg-slate-900/90 border-sky-600/60 dark:border-slate-700/80 hover:border-amber-400/80 hover:bg-sky-700/90 dark:hover:bg-slate-800 shadow-md hover:scale-102 z-10"
+                    ? "ring-2 ring-amber-400 bg-gradient-to-b from-sky-100 to-sky-200 dark:from-slate-800 dark:to-slate-900 border-amber-400 shadow-[0_0_12px_rgba(251,191,36,0.6)] scale-105 z-20"
+                    : "bg-sky-100 dark:bg-slate-900/90 border-sky-300 dark:border-slate-700/80 hover:border-amber-400/80 hover:bg-sky-100 dark:hover:bg-slate-800 shadow-md hover:scale-102 z-10"
             } ${className}`}
         >
             {/* National ID Pill Badge */}
             {speciesId && (
                 <span
-                    className="text-xs font-mono font-bold tracking-wider text-sky-200 dark:text-sky-300 px-1.5 py-0.2 rounded-full bg-sky-950/80 dark:bg-slate-950/80 border border-sky-700/50 mb-0.5">
+                    className="text-xs font-mono font-bold tracking-wider text-sky-800 dark:text-sky-300 px-1.5 py-0.2 rounded-full bg-sky-100 dark:bg-slate-950/80 border border-sky-200 dark:border-sky-700/50 mb-0.5">
                     #{String(speciesId).padStart(3, "0")}
                 </span>
             )}
@@ -148,14 +148,14 @@ export const EvolutionChainItem: FC<EvolutionChainItemProps> = ({
 
             {/* Species Name */}
             <span
-                className="text-xs font-mono font-bold tracking-tight text-white break-words max-w-[96px] text-center mt-0.5">
+                className="text-xs font-mono font-bold tracking-tight text-slate-900 dark:text-white break-words max-w-[96px] text-center mt-0.5">
                 {speciesName}
             </span>
 
             {/* Inline Evolution Trigger Chip */}
             {showTriggerBadge && triggerBadge && (
                 <span
-                    className="mt-1 text-xs font-mono font-bold text-amber-300 bg-amber-950/80 border border-amber-500/50 rounded-full px-1.5 py-0.2 max-w-[110px] text-center shadow-sm">
+                    className="mt-1 text-xs font-mono font-bold text-amber-700 dark:text-amber-300 bg-amber-100 dark:bg-amber-950/80 border border-amber-400 dark:border-amber-500/50 rounded-full px-1.5 py-0.2 max-w-[110px] text-center shadow-sm">
                     {triggerBadge}
                 </span>
             )}

@@ -83,11 +83,11 @@ export const FilterForm = ({onSubmit, onApply}: FilterFormProps) => {
 
     return (
         <Form onSubmit={handleSubmit}
-              className="flex flex-col justify-between h-full w-full font-mono text-sky-50 p-1 sm:p-2 min-h-0">
+              className="flex flex-col justify-between h-full w-full font-mono text-slate-900 dark:text-sky-50 p-1 sm:p-2 min-h-0">
             <div className="flex flex-col gap-2 sm:gap-2.5 shrink-0">
-                <div className="flex items-center justify-between border-b border-sky-600/50 pb-1.5">
+                <div className="flex items-center justify-between border-b border-sky-300 dark:border-sky-600/50 pb-1.5">
                     <h1 className="text-lg sm:text-xl font-bold flex items-center gap-2">
-                        <FunnelIcon className="w-4 h-4 sm:w-5 sm:h-5 text-amber-400"/>
+                        <FunnelIcon className="w-4 h-4 sm:w-5 sm:h-5 text-amber-600 dark:text-amber-400"/>
                         <span>Filter Pokemon</span>
                     </h1>
                     {hasActiveFilters && (
@@ -100,7 +100,7 @@ export const FilterForm = ({onSubmit, onApply}: FilterFormProps) => {
 
                 {/* Name Filter */}
                 <div className="flex flex-col gap-0.5 sm:gap-1">
-                    <label htmlFor="pokemonName" className="text-xs sm:text-sm font-semibold text-sky-200">
+                    <label htmlFor="pokemonName" className="text-xs sm:text-sm font-semibold text-sky-800 dark:text-sky-200">
                         Pokemon Name
                     </label>
                     <div className="relative flex items-center">
@@ -111,14 +111,14 @@ export const FilterForm = ({onSubmit, onApply}: FilterFormProps) => {
                             placeholder="e.g. pikachu, charizard..."
                             value={pokemonName}
                             onChange={(e) => setPokemonName(e.target.value)}
-                            className="w-full bg-sky-900/80 border border-sky-600/60 focus:border-amber-400 focus:ring-2 focus:ring-amber-400/40 text-white placeholder-sky-400/50 p-1.5 sm:p-2 rounded-xl text-base sm:text-sm font-mono shadow-inner outline-none transition-all"
+                            className="w-full bg-sky-100 dark:bg-sky-900/80 border border-sky-300 dark:border-sky-600/60 focus:border-amber-400 focus:ring-2 focus:ring-amber-400/40 text-slate-900 dark:text-white placeholder-sky-700/50 dark:placeholder-sky-400/50 p-1.5 sm:p-2 rounded-xl text-base sm:text-sm font-mono shadow-inner outline-none transition-all"
                         />
                         {pokemonName && (
                             <button
                                 type="button"
                                 aria-label="Clear name"
                                 onClick={() => setPokemonName("")}
-                                className="absolute right-2 text-sky-300 hover:text-white p-1"
+                                className="absolute right-2 text-sky-700 dark:text-sky-300 hover:text-slate-900 dark:hover:text-white p-1"
                             >
                                 <XMarkIcon className="w-4 h-4"/>
                             </button>
@@ -128,7 +128,7 @@ export const FilterForm = ({onSubmit, onApply}: FilterFormProps) => {
 
                 {/* Type Filter */}
                 <div className="flex flex-col gap-0.5 sm:gap-1">
-                    <label htmlFor="pokemonType" className="text-xs sm:text-sm font-semibold text-sky-200">
+                    <label htmlFor="pokemonType" className="text-xs sm:text-sm font-semibold text-sky-800 dark:text-sky-200">
                         Element Type
                     </label>
                     <select
@@ -136,7 +136,7 @@ export const FilterForm = ({onSubmit, onApply}: FilterFormProps) => {
                         name="pokemonType"
                         value={pokemonType}
                         onChange={(e) => setPokemonType(e.target.value)}
-                        className="w-full bg-sky-900/80 border border-sky-600/60 focus:border-amber-400 focus:ring-2 focus:ring-amber-400/40 text-white p-1.5 sm:p-2 rounded-xl text-base sm:text-sm font-mono shadow-inner outline-none transition-all"
+                        className="w-full bg-sky-100 dark:bg-sky-900/80 border border-sky-300 dark:border-sky-600/60 focus:border-amber-400 focus:ring-2 focus:ring-amber-400/40 text-slate-900 dark:text-white p-1.5 sm:p-2 rounded-xl text-base sm:text-sm font-mono shadow-inner outline-none transition-all"
                     >
                         <option value="-">All Types</option>
                         {mainTypes.map((moveType) => (
@@ -158,7 +158,7 @@ export const FilterForm = ({onSubmit, onApply}: FilterFormProps) => {
             </div>
 
             {/* Action Buttons */}
-            <div className="grid grid-cols-2 gap-1.5 sm:gap-2 pt-2 border-t border-sky-600/40 mt-2 shrink-0">
+            <div className="grid grid-cols-2 gap-1.5 sm:gap-2 pt-2 border-t border-sky-300 dark:border-sky-600/40 mt-2 shrink-0">
                 <button
                     type="submit"
                     aria-label="Apply Filter"
@@ -170,7 +170,7 @@ export const FilterForm = ({onSubmit, onApply}: FilterFormProps) => {
                     type="button"
                     aria-label="Reset"
                     onClick={handleReset}
-                    className="py-1.5 px-2 bg-sky-900/80 hover:bg-sky-800 text-sky-200 font-semibold uppercase tracking-wider rounded-xl border border-sky-600/50 transition-all text-xs"
+                    className="py-1.5 px-2 bg-sky-100 dark:bg-sky-900/80 hover:bg-sky-200 dark:hover:bg-sky-800 text-sky-800 dark:text-sky-200 font-semibold uppercase tracking-wider rounded-xl border border-sky-300 dark:border-sky-600/50 transition-all text-xs"
                 >
                     Reset
                 </button>

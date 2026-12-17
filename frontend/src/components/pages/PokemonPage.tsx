@@ -122,7 +122,7 @@ export const PokemonPage: FC = () => {
             setEditForm(true);
         }
 
-        // Focus the radio within the same group so the duplicated responsive trays don't steal focus
+        // Roving tabindex: move focus to the radio that is now checked
         e.currentTarget.closest('[role="radiogroup"]')
             ?.querySelectorAll<HTMLButtonElement>('[role="radio"]')[RADIO_VIEWS.indexOf(nextView)]
             ?.focus();

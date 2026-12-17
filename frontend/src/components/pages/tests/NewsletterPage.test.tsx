@@ -8,8 +8,7 @@ import {DarkModeProvider} from "@/context/DarkModeContext.tsx";
 
 function renderPage(urlParams?: Record<string, string>) {
     const screen = render(<DarkModeProvider><NewsletterPage/></DarkModeProvider>, {}, undefined, urlParams);
-    // The Pokédex renders every screen twice (desktop grid and mobile clamshell);
-    // at this viewport the desktop copy is the visible one.
+    // The Pokédex renders the layout for the viewport: at this size, the desktop grid.
     const desktop = () => screen.container.querySelector<HTMLElement>(".hidden.md\\:grid")!;
     const text = () => desktop().textContent ?? "";
     const subscribeWith = async (email: string) => {

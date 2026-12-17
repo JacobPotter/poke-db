@@ -43,8 +43,8 @@ export const PokemonListItem = ({
             title={titleAndAria}
             className={`group relative aspect-square w-14 h-14 shrink-0 snap-start md:w-full md:h-full md:shrink p-0.5 sm:p-1 md:p-1.5 rounded-lg md:rounded-xl transition-colors duration-150 flex items-center justify-center cursor-pointer min-w-0 min-h-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-300 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-900 overflow-hidden ${
                 active
-                    ? "ring-2 ring-amber-400 bg-sky-700/80 shadow-[0_0_12px_rgba(251,191,36,0.6)] text-white"
-                    : "bg-sky-800/60 hover:bg-sky-700/70 border border-sky-500/30 text-sky-100 hover:shadow-md hover:border-sky-400/50"
+                    ? "ring-2 ring-amber-400 bg-sky-200 dark:bg-sky-700/80 shadow-[0_0_12px_rgba(251,191,36,0.6)] text-slate-900 dark:text-white"
+                    : "bg-white/70 dark:bg-sky-800/60 hover:bg-sky-100 dark:hover:bg-sky-700/70 border border-sky-300 dark:border-sky-500/30 text-slate-800 dark:text-sky-100 hover:shadow-md hover:border-sky-400/50"
             }`}
         >
             <div className="relative w-full h-full flex items-center justify-center">
@@ -56,10 +56,10 @@ export const PokemonListItem = ({
                 {(!pokemon?.sprite_url || imageError) ? (
                     <div
                         data-testid="pokemon-fallback-icon"
-                        className="flex items-center justify-center w-full h-full text-sky-300/80 p-1 select-none"
+                        className="flex items-center justify-center w-full h-full text-sky-700/80 dark:text-sky-300/80 p-1 select-none"
                     >
                         <svg
-                            className="w-7 h-7 sm:w-8 sm:h-8 drop-shadow text-sky-300/70"
+                            className="w-7 h-7 sm:w-8 sm:h-8 drop-shadow text-sky-700/70 dark:text-sky-300/70"
                             viewBox="0 0 24 24"
                             fill="none"
                             stroke="currentColor"

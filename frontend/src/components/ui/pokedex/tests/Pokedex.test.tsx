@@ -310,7 +310,10 @@ describe("Pokedex", () => {
         expect(rightScreenIdx).toBeGreaterThan(tabButtonsIdx);
     });
 
-    it("should render full-height desktop hinge on >= md and full-width edge-to-edge mobile hinge on < md", () => {
+    it("should render full-height desktop hinge on >= md and full-width edge-to-edge mobile hinge on < md", async () => {
+        const originalWidth = window.innerWidth;
+        const originalHeight = window.innerHeight;
+        await page.viewport(1280, 800);
         const {container} = render(
             <DarkModeProvider>
                 <Pokedex>
@@ -355,6 +358,16 @@ describe("Pokedex", () => {
         expect(bottomBracket?.className).toContain("border-t");
         expect(grooves?.querySelectorAll(".bg-slate-950").length).toBeGreaterThanOrEqual(4);
 
+        // Only one layout is rendered: no mobile hinge on desktop
+        expect(container.querySelector("[data-testid='mobile-hinge']")).toBeNull();
+
+        // Switching to a phone viewport swaps in the clamshell and its hinge
+        await page.viewport(375, 812);
+        await vi.waitFor(() => {
+            expect(container.querySelector("[data-testid='mobile-hinge']")).not.toBeNull();
+        });
+        expect(container.querySelector("[data-testid='desktop-hinge']")).toBeNull();
+
         // Verify Mobile full-width edge-to-edge horizontal hinge (< md)
         const mobileHinge = container.querySelector("[data-testid='mobile-hinge']");
         expect(mobileHinge).not.toBeNull();
@@ -368,5 +381,6 @@ describe("Pokedex", () => {
         expect(innerMobileBar?.className).toContain("rounded-none");
         expect(innerMobileBar?.className).toContain("border-y-2");
         expect(innerMobileBar?.className).toContain("border-slate-950");
+        await page.viewport(originalWidth, originalHeight);
     });
 });

@@ -13,7 +13,7 @@ export interface SubscribeFormProps {
 
 /**
  * SubscribeForm takes an email address for the newsletter. The page owns the
- * email and the mutation, so both copies of the screen stay in step.
+ * email and the mutation, so they survive the Pokédex swapping layouts on resize.
  */
 export function SubscribeForm({email, onEmailChange, onSubmit, mutation}: SubscribeFormProps) {
     // Each copy of the screen needs its own input id.
