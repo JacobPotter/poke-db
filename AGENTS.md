@@ -11,7 +11,7 @@ maintained in the dedicated [`cluster-gitops`](https://github.com/JacobPotter/cl
 root-level build tool; commands are run from `api/`, `frontend/`, or the repository root.
 
 - **Backend (`/api`)**:
-  - **Runtime & Language**: Go 1.23+ (`go.mod` specifies Go 1.23, module `github.com/JacobPotter/poke-db/api`).
+  - **Runtime & Language**: Go 1.26 (`go.mod` specifies Go 1.26, module `github.com/JacobPotter/poke-db/api`).
   - **Frameworks & Libraries**: Gin Web Framework (`github.com/gin-gonic/gin`), GORM (`gorm.io/gorm`, `gorm.io/driver/postgres`), Swaggo (`github.com/swaggo/gin-swagger`), Testify (`github.com/stretchr/testify`).
   - **Database**: PostgreSQL 15+ with GORM auto-migrations and seed dump support.
   - **Object Storage**: MinIO (`github.com/minio/minio-go/v7`) bucket `poke-assets` for sprites, artwork, cries, type
@@ -146,7 +146,7 @@ Workers enqueue asset tasks for Pokémon sprites/artwork/cries, type icons and i
 and database URLs are rewritten to `/api/v1/assets/<key>`; missing upstream assets clear the URL, while other failures
 are retried by the worker. The worker flushes `poke:*` response cache keys when a job phase's final task completes.
 
-### Go Coding Standards (Go 1.23)
+### Go Coding Standards (Go 1.26)
 - Use `any` instead of `interface{}`.
 - Use `errors.Is(err, target)` instead of `err == target`.
 - Prefer stdlib slice/map packages: `slices.Contains`, `slices.IndexFunc`, `slices.Max`, `slices.Min`, `maps.Clone`, `maps.Keys`.

@@ -1,6 +1,6 @@
 # PokeDB
 
-**PokeDB** is a full-stack online Pokédex web application. It features a modern, responsive Single Page Application frontend built with React 18, TypeScript, and Tailwind CSS, backed by a RESTful API written in Go 1.23 with Gin, GORM, and PostgreSQL 15+. Data is sourced and synchronized from [PokeAPI](https://pokeapi.co/) via scheduled batch ingestion jobs.
+**PokeDB** is a full-stack online Pokédex web application. It features a modern, responsive Single Page Application frontend built with React 18, TypeScript, and Tailwind CSS, backed by a RESTful API written in Go 1.26 with Gin, GORM, and PostgreSQL 15+. Data is sourced and synchronized from [PokeAPI](https://pokeapi.co/) via scheduled batch ingestion jobs.
 
 ![PokeDB Kanto Pokédex - Desktop Light Mode](docs/screenshots/desktop-light.png)
 
@@ -22,7 +22,7 @@ PokeDB is divided into several focused subsystems with dedicated technical docum
 | Subsystem                      | Description                                                                                                                                   | Guide Link                                                                 |
 |--------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------|
 | **System Architecture**        | High-level topology, Mermaid diagrams, database split migrations, and request flow                                                            | [ARCHITECTURE.md](ARCHITECTURE.md)                                         |
-| **Backend API**                | Go 1.23 REST API (Gin + GORM + PostgreSQL), endpoints, testing & seeding                                                                      | [api/README.md](api/README.md)                                             |
+| **Backend API**                | Go 1.26 REST API (Gin + GORM + PostgreSQL), endpoints, testing & seeding                                                                      | [api/README.md](api/README.md)                                             |
 | **Frontend Client**            | React 18 SPA (TypeScript + Tailwind CSS + TanStack Query + Storybook)                                                                         | [frontend/README.md](frontend/README.md)                                   |
 | **Kubernetes & GitOps**        | Kustomize overlays, ArgoCD deployments, preview environments, notifications                                                                   | [cluster-gitops repository](https://github.com/JacobPotter/cluster-gitops) |
 | **Contributing**               | Branching workflow, Conventional Commits, and pre-PR validation checklist                                                                     | [CONTRIBUTING.md](CONTRIBUTING.md)                                         |
@@ -33,7 +33,7 @@ PokeDB is divided into several focused subsystems with dedicated technical docum
 ## Prerequisites
 
 Ensure you have the following installed locally:
-- **[Go](https://go.dev/)** (v1.23 or later)
+- **[Go](https://go.dev/)** (v1.26 or later)
 - **[Node.js](https://nodejs.org/)** (v18 or later) & `npm`
 - **[PostgreSQL](https://www.postgresql.org/)** (v15+ running locally or in a container)
 - **[Docker](https://www.docker.com/)** (optional, for Docker Compose and local containers)

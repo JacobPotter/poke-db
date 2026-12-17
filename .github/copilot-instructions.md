@@ -10,7 +10,7 @@ For complete architectural patterns, database migration rules, testing strategie
 
 ## 1. Core Tech Stack & Structure
 
-- **Backend (`/api`)**: Go 1.23+, Gin Web Framework, GORM ORM, PostgreSQL 15+, Swaggo.
+- **Backend (`/api`)**: Go 1.26, Gin Web Framework, GORM ORM, PostgreSQL 15+, Swaggo.
 - **Frontend (`/frontend`)**: React 18, TypeScript 5.5, Vite 5, Tailwind CSS 3.4, TanStack Query v5 (`@tanstack/react-query`), Storybook 8, Vitest (Playwright Chromium browser mode), MSW.
 - **Infrastructure**: Maintained in the
   separate [JacobPotter/cluster-gitops](https://github.com/JacobPotter/cluster-gitops) repository (Kustomize base &
@@ -21,7 +21,7 @@ For complete architectural patterns, database migration rules, testing strategie
 ## 2. Key Development Guidelines
 
 ### Go Backend (`/api`)
-- **Go 1.23 Idioms**: Use `any` instead of `interface{}`, `errors.Is(err, target)` instead of `err == target`, stdlib `slices`/`maps` packages, integer range loops (`for i := range n`), and `context.WithCancelCause` / `WithTimeoutCause`.
+- **Go 1.26 Idioms**: Use `any` instead of `interface{}`, `errors.Is(err, target)` instead of `err == target`, stdlib `slices`/`maps` packages, integer range loops (`for i := range n`), and `context.WithCancelCause` / `WithTimeoutCause`.
 - **Database Migrations (Split Migration)**:
   - `models.ConnectDatabase()` auto-migrates only `coreModels()` (Species, Pokemon, Types, Items, Moves, Locations, EvolutionTriggers).
   - Evolution tables (`EvolutionChain`, `EvolutionChainLink`, `EvolutionDetails`) are migrated exclusively via `models.MigrateAll()` during ingestion or test suites.
