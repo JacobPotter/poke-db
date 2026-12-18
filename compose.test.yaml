@@ -5,7 +5,7 @@
 # anonymous pull limit, which made CI fail with "429 Too Many Requests" from auth.docker.io.
 services:
   postgres:
-    image: mirror.gcr.io/library/postgres:17
+    image: mirror.gcr.io/library/postgres:18
     environment:
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: postgres
