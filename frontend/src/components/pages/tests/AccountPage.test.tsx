@@ -1,3 +1,4 @@
+import {StrictMode} from "react";
 import {afterEach, beforeEach, describe, expect, it, vi} from "vitest";
 import {page, userEvent} from "@vitest/browser/context";
 import {http, HttpResponse} from "msw";
@@ -10,7 +11,7 @@ import {Account} from "@/models/account.ts";
 import {DarkModeProvider} from "@/context/DarkModeContext.tsx";
 
 function renderPage(urlParams?: Record<string, string>) {
-    const screen = render(<DarkModeProvider><AccountPage/></DarkModeProvider>, {}, undefined, urlParams);
+    const screen = render(<StrictMode><DarkModeProvider><AccountPage/></DarkModeProvider></StrictMode>, {}, undefined, urlParams);
     // These tests run at a desktop size, where the Pokédex renders its desktop grid.
     const desktop = () => screen.container.querySelector<HTMLElement>(".hidden.md\\:grid")!;
     const text = () => desktop().textContent ?? "";
@@ -279,6 +280,14 @@ describe("AccountPage", () => {
         expect(screen.labelled("Link GitHub").getAttribute("href")).toBe("/api/v1/account/oauth/github/start?link=1");
         await userEvent.click(screen.labelled("Unlink Google"));
         await vi.waitFor(() => expect(screen.labelled("Link Google")).toBeTruthy());
+    });
+
+    it("names its tabs on desktop too", async () => {
+        signedIn();
+        const screen = renderPage();
+        await vi.waitFor(() => expect(screen.labelled("Settings")).toBeTruthy());
+        const name = [...screen.labelled("Settings").querySelectorAll("span")].find((s) => s.textContent === "Settings")!;
+        expect(name.getBoundingClientRect().width).toBeGreaterThan(0);
     });
 
     it("offers the data as a download", async () => {

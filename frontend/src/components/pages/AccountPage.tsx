@@ -1,4 +1,4 @@
-import {FormEvent, useEffect, useRef, useState} from "react";
+import {FormEvent, useState} from "react";
 import {Link, useNavigate, useSearchParams} from "react-router-dom";
 import {ArrowLeftIcon, UserCircleIcon} from "@heroicons/react/24/outline";
 import Pokedex from "../ui/pokedex/Pokedex.tsx";
@@ -23,6 +23,7 @@ import {DataPanel} from "../account/DataPanel.tsx";
 import {useAccountPanels} from "../account/useAccountPanels.ts";
 import {ProviderButtons} from "../account/ProviderButtons.tsx";
 import {oauthErrorMessage} from "../account/providers.ts";
+import {useTokenAction} from "@/hooks/useTokenAction.ts";
 import {AccountMode, AccountTab} from "../account/types.ts";
 
 function parseMode(raw: string | null): AccountMode {
@@ -68,14 +69,7 @@ export function AccountPage() {
     const [confirm, setConfirm] = useState("");
     const [mismatch, setMismatch] = useState(false);
 
-    // StrictMode runs effects twice, and the link works once.
-    const sentEmailToken = useRef<string | null>(null);
-    const {mutate: runConfirmEmail} = confirmEmail;
-    useEffect(() => {
-        if (!emailToken || sentEmailToken.current === emailToken) return;
-        sentEmailToken.current = emailToken;
-        runConfirmEmail(emailToken);
-    }, [emailToken, runConfirmEmail]);
+    useTokenAction(emailToken, confirmEmail.mutate);
 
     const submit = (fn: () => void) => (e: FormEvent<HTMLFormElement>) => {
         e.preventDefault();
@@ -170,11 +164,11 @@ export function AccountPage() {
             </Pokedex.RightScreen>
             {showTabs && (
                 <Pokedex.TabButtons layout="thirds">
-                    <Pokedex.TabButton type="info" label="Profile" shortLabel="Profile" pulse={tab === "profile"}
+                    <Pokedex.TabButton labelOnDesktop type="profile" label="Profile" shortLabel="Profile" pulse={tab === "profile"}
                                        onClick={() => showTab("profile")}/>
-                    <Pokedex.TabButton type="details" label="Settings" shortLabel="Settings" pulse={tab === "settings"}
+                    <Pokedex.TabButton labelOnDesktop type="settings" label="Settings" shortLabel="Settings" pulse={tab === "settings"}
                                        onClick={() => showTab("settings")}/>
-                    <Pokedex.TabButton type="other" label="Your data" shortLabel="Data" pulse={tab === "data"}
+                    <Pokedex.TabButton labelOnDesktop type="data" label="Your data" shortLabel="Data" pulse={tab === "data"}
                                        onClick={() => showTab("data")}/>
                 </Pokedex.TabButtons>
             )}
