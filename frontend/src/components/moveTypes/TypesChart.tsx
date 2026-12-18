@@ -15,10 +15,10 @@ export const TypesChart: FC = () => {
         if (!attacker) return {label: "1", bg: "bg-sky-950/40 text-sky-100 dark:text-sky-300/60"};
 
         if (attacker.double_damage_to?.includes(defenderId)) {
-            return {label: "2x", bg: "bg-emerald-600 text-white font-bold"};
+            return {label: "2x", bg: "bg-emerald-700 text-white font-bold"};
         }
         if (attacker.half_damage_to?.includes(defenderId)) {
-            return {label: "½", bg: "bg-amber-600 text-white font-bold"};
+            return {label: "½", bg: "bg-amber-700 text-white font-bold"};
         }
         if (attacker.no_damage_to?.includes(defenderId)) {
             return {label: "0", bg: "bg-slate-950 text-slate-400 font-bold"};
@@ -42,8 +42,8 @@ export const TypesChart: FC = () => {
 
             {/* Legend */}
             <div className="flex items-center gap-2 mb-2 text-[11px] font-bold">
-                <span className="px-1.5 py-0.5 rounded bg-emerald-600 text-white">2x Super Effective</span>
-                <span className="px-1.5 py-0.5 rounded bg-amber-600 text-white">½x Resisted</span>
+                <span className="px-1.5 py-0.5 rounded bg-emerald-700 text-white">2x Super Effective</span>
+                <span className="px-1.5 py-0.5 rounded bg-amber-700 text-white">½x Resisted</span>
                 <span className="px-1.5 py-0.5 rounded bg-slate-950 text-slate-400">0x Immune</span>
             </div>
 

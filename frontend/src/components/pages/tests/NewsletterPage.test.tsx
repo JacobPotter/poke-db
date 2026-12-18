@@ -5,6 +5,7 @@ import {render} from "@/test/utils";
 import {worker} from "@/test/mocks/worker.ts";
 import {NewsletterPage} from "@/components/pages/NewsletterPage.tsx";
 import {DarkModeProvider} from "@/context/DarkModeContext.tsx";
+import {contrastOn, effectiveBackground} from "@/test/utils/contrast.ts";
 
 function renderPage(urlParams?: Record<string, string>) {
     const screen = render(<DarkModeProvider><NewsletterPage/></DarkModeProvider>, {}, undefined, urlParams);
@@ -32,36 +33,31 @@ describe("NewsletterPage", () => {
         await page.viewport(originalWidth, originalHeight);
     });
 
-    it("gives the email field a light background and readable placeholder in light mode, and keeps it dark in dark mode", async () => {
+    it("gives the email field readable text and placeholder in light and dark mode", async () => {
         // DarkModeProvider applies the stored theme in an effect, so start in light mode
         localStorage.setItem("theme", "light");
         const screen = renderPage();
         await vi.waitFor(() => expect(document.documentElement.classList.contains("dark")).toBe(false));
         const input = screen.desktop().querySelector<HTMLInputElement>("input[type=email]")!;
-        const rgb = (color: string) => color.match(/\d+(\.\d+)?/g)!.slice(0, 3).map(Number);
-        const luminance = (color: string) => {
-            const [r, g, b] = rgb(color).map((v) => {
-                const c = v / 255;
-                return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
-            });
-            return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+        const brightness = () => {
+            const [r, g, b] = effectiveBackground(input);
+            return (r + g + b) / 3;
         };
-        const contrast = (a: string, b: string) => {
-            const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
-            return (hi + 0.05) / (lo + 0.05);
+        const readable = () => {
+            expect(contrastOn(getComputedStyle(input, "::placeholder").color, input)).toBeGreaterThanOrEqual(4.5);
+            expect(contrastOn(getComputedStyle(input).color, input)).toBeGreaterThanOrEqual(4.5);
         };
-        const brightness = () => rgb(getComputedStyle(input).backgroundColor).reduce((a, b) => a + b) / 3;
 
-        document.documentElement.classList.remove("dark");
-        const background = getComputedStyle(input).backgroundColor;
         expect(brightness()).toBeGreaterThan(200);
-        expect(contrast(getComputedStyle(input, "::placeholder").color, background)).toBeGreaterThanOrEqual(4.5);
-        expect(contrast(getComputedStyle(input).color, background)).toBeGreaterThanOrEqual(4.5);
+        readable();
 
         document.documentElement.classList.add("dark");
         try {
-            // The field has transition-all, so its colour animates into the dark value
-            await vi.waitFor(() => expect(brightness()).toBeLessThan(70));
+            // The field has transition-all, so its colours animate into the dark values
+            await vi.waitFor(() => {
+                expect(brightness()).toBeLessThan(80);
+                readable();
+            });
         } finally {
             document.documentElement.classList.remove("dark");
         }

@@ -42,7 +42,7 @@ const DamageGroup: FC<DamageGroupProps> = ({
                     ))}
                 </div>
             ) : (
-                <span className="text-xs text-white/90 dark:text-white/60 italic font-mono">None (0 types)</span>
+                <span className="text-xs text-white dark:text-white/80 italic font-mono">None (0 types)</span>
             )}
         </div>
     );
@@ -87,7 +87,7 @@ export const TypesSummary = ({moveType}: { moveType?: MoveType }) => {
                         typeIds={moveType.double_damage_to}
                         allTypes={allMoveTypes}
                         bgColor="bg-emerald-800/80"
-                        badgeBg="bg-emerald-600"
+                        badgeBg="bg-emerald-700"
                     />
                     <DamageGroup
                         title="Half Damage To"
@@ -95,7 +95,7 @@ export const TypesSummary = ({moveType}: { moveType?: MoveType }) => {
                         typeIds={moveType.half_damage_to}
                         allTypes={allMoveTypes}
                         bgColor="bg-amber-800/80"
-                        badgeBg="bg-amber-600"
+                        badgeBg="bg-amber-700"
                     />
                     <DamageGroup
                         title="No Effect To"
