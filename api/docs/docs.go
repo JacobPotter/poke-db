@@ -312,6 +312,12 @@ const docTemplate = `{
                         "schema": {
                             "$ref": "#/definitions/models.MessageResponse"
                         }
+                    },
+                    "429": {
+                        "description": "Too Many Requests",
+                        "schema": {
+                            "$ref": "#/definitions/models.MessageResponse"
+                        }
                     }
                 }
             }

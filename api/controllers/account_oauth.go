@@ -69,6 +69,12 @@ func (h *AccountHandler) Providers(c *gin.Context) {
 //
 // @Router /account/oauth/{provider}/start [get]
 func (h *AccountHandler) StartOAuth(c *gin.Context) {
+	// Providers return to the public site, which wouldn't get a cookie set under
+	// another name, such as the LAN host. Start again over there.
+	if !h.svc.IsPublicHost(c.Request.Host) {
+		h.redirectToAccount(c, "")
+		return
+	}
 	flow, providerURL, err := h.svc.StartOAuth(c.Param("provider"))
 	if err != nil {
 		h.oauthError(c, err)
@@ -155,7 +161,7 @@ func (h *AccountHandler) setOAuthCookie(c *gin.Context, value string, ttl time.D
 		Path:     oauthCookiePath,
 		MaxAge:   maxAge,
 		HttpOnly: true,
-		Secure:   h.svc.SecureCookies(),
+		Secure:   h.svc.SecureCookies(c.Request.Host),
 		SameSite: http.SameSiteLaxMode,
 	})
 }

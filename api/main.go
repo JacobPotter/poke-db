@@ -74,8 +74,9 @@ func main() {
 	slog.Info("trusted proxies", "cidrs", trustedProxies)
 
 	sender := connectMail()
+	accountService := connectAccounts(sender)
 	router := routes.SetupRouter(models.DB, connectAssetStore(), connectCache(),
-		routes.WithNewsletter(connectNewsletter(sender)), routes.WithAccounts(connectAccounts(sender)),
+		routes.WithNewsletter(connectNewsletter(sender)), routes.WithAccounts(accountService),
 		routes.WithTrustedProxies(trustedProxies))
 
 	router.GET("/swagger/*any", ginSwagger.WrapHandler(swaggerfiles.Handler))
@@ -112,6 +113,16 @@ func main() {
 	defer cancel()
 	if err := srv.Shutdown(shutdownCtx); err != nil {
 		slog.Warn("requests were still in progress at shutdown", "error", err)
+	}
+	if accountService != nil {
+		// Sign-up and reset emails are sent after their request is answered.
+		sent := make(chan struct{})
+		go func() { accountService.Wait(); close(sent) }()
+		select {
+		case <-sent:
+		case <-shutdownCtx.Done():
+			slog.Warn("account emails were still being sent at shutdown")
+		}
 	}
 	telemetry.Shutdown(shutdownCtx, shutdownTelemetry)
 }
@@ -199,7 +210,7 @@ func connectNewsletter(sender mail.Sender) *newsletter.Service {
 
 // connectAccounts builds the account service. Its emails link to
 // NEWSLETTER_BASE_URL, the public site address, which also decides whether
-// session cookies are Secure. Google and GitHub sign-in turn on when their
+// its cookies are Secure. Google and GitHub sign-in turn on when their
 // OAUTH_* client ID and secret are set. It returns nil when sender is nil or the URL is
 // invalid.
 func connectAccounts(sender mail.Sender) *accounts.Service {

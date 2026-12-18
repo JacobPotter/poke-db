@@ -33,11 +33,17 @@ type AccountHandler struct {
 	svc *accounts.Service
 	// emails limits requests that send email (sign-up and reset) per client IP.
 	emails *keyedLimiter
-	// logins limits password checks per client IP, and loginsPerEmail per
-	// address, so one attacker can't guess quickly and a botnet can't focus
-	// on one account.
+	// logins limits sign-ins per client IP, and loginsPerPair per address and
+	// IP, so one client can't guess quickly. loginsPerEmail is the looser limit
+	// on an address from everywhere: it slows a botnet down, but one client
+	// can't use it up and lock the owner out.
 	logins         *keyedLimiter
+	loginsPerPair  *keyedLimiter
 	loginsPerEmail *keyedLimiter
+	// links limits uses of password links per client IP.
+	links *keyedLimiter
+	// passwordChecks limits password checks by a signed-in account.
+	passwordChecks *keyedLimiter
 }
 
 // NewAccountHandler returns a handler. svc may be nil when email isn't
@@ -49,8 +55,14 @@ func NewAccountHandler(svc *accounts.Service) *AccountHandler {
 		emails: newKeyedLimiter(12*time.Minute, 5, 2*time.Second, 30),
 		// 10 tries, then one every 30s per IP; 20 a second overall.
 		logins: newKeyedLimiter(30*time.Second, 10, 50*time.Millisecond, 100),
-		// 10 tries, then one a minute per address.
-		loginsPerEmail: newKeyedLimiter(time.Minute, 10, time.Millisecond, 10_000),
+		// 10 tries, then one a minute per address and IP.
+		loginsPerPair: newKeyedLimiter(time.Minute, 10, time.Millisecond, 10_000),
+		// 100 tries, then 10 a minute per address.
+		loginsPerEmail: newKeyedLimiter(6*time.Second, 100, time.Millisecond, 10_000),
+		// 10 tries, then one every 30s per IP; 20 a second overall.
+		links: newKeyedLimiter(30*time.Second, 10, 50*time.Millisecond, 100),
+		// 10 tries, then one a minute per account.
+		passwordChecks: newKeyedLimiter(time.Minute, 10, time.Millisecond, 10_000),
 	}
 }
 
@@ -168,7 +180,7 @@ func (h *AccountHandler) sendLink(c *gin.Context, send func(context.Context, str
 		respond(c, http.StatusBadRequest, "Enter one valid email address.")
 	case err != nil:
 		slog.ErrorContext(c.Request.Context(), "account email failed", "error", err)
-		respond(c, http.StatusServiceUnavailable, "We couldn't send the email. Try again later.")
+		respond(c, http.StatusInternalServerError, "Something went wrong. Try again later.")
 	default:
 		respond(c, http.StatusAccepted, ok)
 	}
@@ -195,10 +207,16 @@ func (h *AccountHandler) sendLink(c *gin.Context, send func(context.Context, str
 //
 // @Failure 410 {object} models.MessageResponse "The link expired"
 //
+// @Failure 429 {object} models.MessageResponse
+//
 // @Router /account/password [post]
 func (h *AccountHandler) SetPassword(c *gin.Context) {
 	var req models.SetPasswordRequest
 	if !decodeJSON(c, &req) {
+		return
+	}
+	if !h.links.Allow(c.ClientIP()) {
+		respond(c, http.StatusTooManyRequests, "Too many attempts. Try again in a minute.")
 		return
 	}
 	token, user, err := h.svc.SetPassword(c.Request.Context(), req.Token, req.Password)
@@ -247,7 +265,9 @@ func (h *AccountHandler) Login(c *gin.Context) {
 	if !decodeJSON(c, &req) {
 		return
 	}
-	if !h.logins.Allow(c.ClientIP()) || !h.loginsPerEmail.Allow(normalizedKey(req.Email)) {
+	email := normalizedKey(req.Email)
+	if !h.logins.Allow(c.ClientIP()) || !h.loginsPerPair.Allow(email+" "+c.ClientIP()) ||
+		!h.loginsPerEmail.Allow(email) {
 		respond(c, http.StatusTooManyRequests, "Too many sign-in attempts. Try again in a minute.")
 		return
 	}
@@ -369,7 +389,7 @@ func (h *AccountHandler) Delete(c *gin.Context) {
 		return
 	}
 	user := currentUser(c)
-	if !h.loginsPerEmail.Allow(user.Email) {
+	if !h.passwordChecks.Allow(strconv.FormatUint(uint64(user.ID), 10)) {
 		respond(c, http.StatusTooManyRequests, "Too many attempts. Try again in a minute.")
 		return
 	}
@@ -409,7 +429,7 @@ func (h *AccountHandler) setCookie(c *gin.Context, token string) {
 		Path:     sessionCookiePath,
 		MaxAge:   int(accounts.SessionTTL.Seconds()),
 		HttpOnly: true,
-		Secure:   h.svc.SecureCookies(),
+		Secure:   h.svc.SecureCookies(c.Request.Host),
 		SameSite: http.SameSiteLaxMode,
 	})
 }
@@ -420,7 +440,7 @@ func (h *AccountHandler) clearCookie(c *gin.Context) {
 		Path:     sessionCookiePath,
 		MaxAge:   -1,
 		HttpOnly: true,
-		Secure:   h.svc.SecureCookies(),
+		Secure:   h.svc.SecureCookies(c.Request.Host),
 		SameSite: http.SameSiteLaxMode,
 	})
 }

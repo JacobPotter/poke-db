@@ -9,6 +9,7 @@ import {
     setPassword
 } from "@/query/api/account.ts";
 import {ACCOUNT_PROVIDERS_QUERY_OPTIONS, ACCOUNT_QUERY_OPTIONS} from "@/query/keyFactories.ts";
+import {isAxiosError} from "axios";
 import {Account} from "@/models/account.ts";
 
 /** useAccount is the signed-in account, or null when nobody is signed in. */
@@ -21,6 +22,19 @@ export const useProviders = () => useQuery(ACCOUNT_PROVIDERS_QUERY_OPTIONS);
 function useSetsAccount() {
     const client = useQueryClient();
     return (account: Account | null) => client.setQueryData(ACCOUNT_QUERY_OPTIONS.queryKey, account);
+}
+
+/**
+ * Mutations that need a session check it again after a 401: it may have ended
+ * in another tab, and then the page has to show the sign-in form.
+ */
+function useChecksSession() {
+    const client = useQueryClient();
+    return (error: Error) => {
+        if (isAxiosError(error) && error.response?.status === 401) {
+            void client.invalidateQueries({queryKey: ACCOUNT_QUERY_OPTIONS.queryKey});
+        }
+    };
 }
 
 export const useRegister = () => useMutation({mutationFn: register});
@@ -44,10 +58,12 @@ export const useLogout = () => {
 
 export const useSetNewsletter = () => {
     const setAccount = useSetsAccount();
-    return useMutation({mutationFn: setNewsletter, onSuccess: setAccount});
+    const onError = useChecksSession();
+    return useMutation({mutationFn: setNewsletter, onSuccess: setAccount, onError});
 };
 
 export const useDeleteAccount = () => {
     const setAccount = useSetsAccount();
-    return useMutation({mutationFn: deleteAccount, onSuccess: () => setAccount(null)});
+    const onError = useChecksSession();
+    return useMutation({mutationFn: deleteAccount, onSuccess: () => setAccount(null), onError});
 };

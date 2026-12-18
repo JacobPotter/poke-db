@@ -17,8 +17,11 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"log/slog"
+	"net"
 	"net/url"
 	"strings"
+	"sync"
 	"time"
 
 	pokemail "github.com/JacobPotter/poke-db/api/mail"
@@ -40,6 +43,11 @@ const (
 	EmailCooldown = 10 * time.Minute
 	// SessionTTL is how long a sign-in lasts.
 	SessionTTL = 30 * 24 * time.Hour
+	// abandonedSignupTTL is how long an unfinished sign-up is kept after its
+	// link expires. Until then the person can still ask for a new link.
+	abandonedSignupTTL = 7 * 24 * time.Hour
+	// sendTimeout bounds one background email, including its queries.
+	sendTimeout = time.Minute
 )
 
 var (
@@ -66,6 +74,8 @@ type Service struct {
 	baseURL   *url.URL
 	providers []Provider
 	now       func() time.Time
+	// sending counts emails still being sent in the background.
+	sending sync.WaitGroup
 }
 
 // Option configures optional features of the Service.
@@ -94,34 +104,68 @@ func NewService(db *gorm.DB, sender pokemail.Sender, baseURL string, opts ...Opt
 	return s, nil
 }
 
-// SecureCookies reports whether session cookies need HTTPS.
-func (s *Service) SecureCookies() bool { return s.baseURL.Scheme == "https" }
+// SecureCookies reports whether cookies for a request to host need HTTPS. The
+// site can also be served over plain HTTP under another name, such as a LAN
+// host, where browsers refuse Secure cookies. Only the public host gets them.
+func (s *Service) SecureCookies(host string) bool {
+	return s.baseURL.Scheme == "https" && s.IsPublicHost(host)
+}
+
+// IsPublicHost reports whether host is the one in the public site address,
+// ignoring the port.
+func (s *Service) IsPublicHost(host string) bool {
+	if name, _, err := net.SplitHostPort(host); err == nil {
+		host = name
+	}
+	return strings.EqualFold(host, s.baseURL.Hostname())
+}
+
+// Wait blocks until emails being sent in the background are done.
+func (s *Service) Wait() { s.sending.Wait() }
 
 // --- Logic: sign-up and password reset links ---
 
 // Register starts sign-up: it emails a link that sets the password. If the
-// address already has an account it emails a reset link instead. The result is
-// the same either way, so callers can't tell who has an account.
+// address already has an account it emails a reset link instead. Only an
+// invalid address is an error; see sendInBackground.
 func (s *Service) Register(ctx context.Context, rawEmail string) error {
-	return s.sendPasswordLink(ctx, rawEmail, true)
+	return s.sendInBackground(ctx, rawEmail, true)
 }
 
 // RequestPasswordReset emails a reset link if the address has an account.
-// The result is the same whether or not it does.
+// Only an invalid address is an error; see sendInBackground.
 func (s *Service) RequestPasswordReset(ctx context.Context, rawEmail string) error {
-	return s.sendPasswordLink(ctx, rawEmail, false)
+	return s.sendInBackground(ctx, rawEmail, false)
 }
 
-func (s *Service) sendPasswordLink(ctx context.Context, rawEmail string, create bool) error {
+// sendInBackground looks up the address and emails it after the caller has
+// answered. Neither the time taken nor a mail failure then reveals who has an
+// account.
+func (s *Service) sendInBackground(ctx context.Context, rawEmail string, create bool) error {
 	email, err := newsletter.NormalizeEmail(rawEmail)
 	if err != nil {
 		return err
 	}
+	ctx, cancel := context.WithTimeoutCause(context.WithoutCancel(ctx), sendTimeout,
+		errors.New("accounts: timed out sending email"))
+	s.sending.Go(func() {
+		defer cancel()
+		if err := s.sendPasswordLink(ctx, email, create); err != nil {
+			slog.ErrorContext(ctx, "account email failed", "error", err)
+		}
+	})
+	return nil
+}
+
+func (s *Service) sendPasswordLink(ctx context.Context, email string, create bool) error {
 	token, err := newToken()
 	if err != nil {
 		return err
 	}
 	now := s.now().UTC()
+	if err := deleteExpired(s.db.WithContext(ctx), now); err != nil {
+		return err
+	}
 
 	var user models.User
 	var kind linkKind
@@ -184,6 +228,11 @@ func (s *Service) SetPassword(ctx context.Context, token, password string) (stri
 	if err := checkPassword(password); err != nil {
 		return "", user, err
 	}
+	now := s.now().UTC()
+	// Hashing is expensive on purpose, so only do it for a working link.
+	if _, err := linkOwner(s.db.WithContext(ctx), token, now); err != nil {
+		return "", user, err
+	}
 	hash, err := hashPassword(password)
 	if err != nil {
 		return "", user, err
@@ -192,18 +241,11 @@ func (s *Service) SetPassword(ctx context.Context, token, password string) (stri
 	if err != nil {
 		return "", user, err
 	}
-	now := s.now().UTC()
 	err = s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).
-			Where("password_token_hash = ?", hashToken(token)).Take(&user).Error
-		if errors.Is(err, gorm.ErrRecordNotFound) {
-			return ErrInvalidToken
-		}
-		if err != nil {
-			return fmt.Errorf("accounts: load user: %w", err)
-		}
-		if user.PasswordTokenExpiresAt == nil || now.After(*user.PasswordTokenExpiresAt) {
-			return ErrTokenExpired
+		// Check again under a lock, so the link works once.
+		var err error
+		if user, err = linkOwner(tx.Clauses(clause.Locking{Strength: "UPDATE"}), token, now); err != nil {
+			return err
 		}
 		verifiedAt := now
 		if user.EmailVerifiedAt != nil {
@@ -213,6 +255,7 @@ func (s *Service) SetPassword(ctx context.Context, token, password string) (stri
 			"password_hash":             hash,
 			"email_verified_at":         verifiedAt,
 			"password_token_hash":       "",
+			"password_token_sent_at":    nil, // The link is used, so the next one needn't wait.
 			"password_token_expires_at": nil,
 		}).Error; err != nil {
 			return fmt.Errorf("accounts: set password: %w", err)
@@ -227,6 +270,22 @@ func (s *Service) SetPassword(ctx context.Context, token, password string) (stri
 		return "", user, err
 	}
 	return sessionToken, user, nil
+}
+
+// linkOwner returns the account a working password link belongs to.
+func linkOwner(db *gorm.DB, token string, now time.Time) (models.User, error) {
+	var user models.User
+	err := db.Where("password_token_hash = ?", hashToken(token)).Take(&user).Error
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return user, ErrInvalidToken
+	}
+	if err != nil {
+		return user, fmt.Errorf("accounts: load user: %w", err)
+	}
+	if user.PasswordTokenExpiresAt == nil || now.After(*user.PasswordTokenExpiresAt) {
+		return user, ErrTokenExpired
+	}
+	return user, nil
 }
 
 // --- Logic: sessions ---
@@ -260,14 +319,45 @@ func (s *Service) Login(ctx context.Context, rawEmail, password string) (string,
 	}
 	now := s.now().UTC()
 	db := s.db.WithContext(ctx)
-	if err := s.createSession(db, user.ID, token, now); err != nil {
+	err = db.Transaction(func(tx *gorm.DB) error {
+		return s.createPasswordSession(tx, user, token, now)
+	})
+	if err != nil {
+		return "", models.User{}, err
+	}
+	if err := deleteExpired(db, now); err != nil {
 		return "", user, err
 	}
-	// Housekeeping: expired sessions are dead weight.
-	if err := db.Where("expires_at < ?", now).Delete(&models.Session{}).Error; err != nil {
-		return "", user, fmt.Errorf("accounts: delete expired sessions: %w", err)
-	}
 	return token, user, nil
+}
+
+// createPasswordSession creates a session for a user whose password was just
+// checked, unless the password has changed since then. The lock makes a
+// concurrent reset wait, so it ends this session too.
+func (s *Service) createPasswordSession(tx *gorm.DB, checked models.User, token string, now time.Time) error {
+	var current models.User
+	err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).
+		Where("id = ? AND password_hash = ?", checked.ID, checked.PasswordHash).Take(&current).Error
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return ErrInvalidCredentials
+	}
+	if err != nil {
+		return fmt.Errorf("accounts: lock user: %w", err)
+	}
+	return s.createSession(tx, checked.ID, token, now)
+}
+
+// deleteExpired is housekeeping: it removes expired sessions, and the
+// addresses of people who never finished signing up.
+func deleteExpired(db *gorm.DB, now time.Time) error {
+	if err := db.Where("expires_at < ?", now).Delete(&models.Session{}).Error; err != nil {
+		return fmt.Errorf("accounts: delete expired sessions: %w", err)
+	}
+	if err := db.Where("email_verified_at IS NULL AND password_token_expires_at < ?", now.Add(-abandonedSignupTTL)).
+		Delete(&models.User{}).Error; err != nil {
+		return fmt.Errorf("accounts: delete abandoned sign-ups: %w", err)
+	}
+	return nil
 }
 
 func (s *Service) createSession(db *gorm.DB, userID uint, token string, now time.Time) error {
