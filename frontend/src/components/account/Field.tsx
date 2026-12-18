@@ -11,10 +11,7 @@ export interface FieldProps {
     placeholder?: string;
 }
 
-/**
- * Field is a labelled input on the Pokédex screen. Each copy of the screen
- * gets its own id, so the label stays tied to its own input.
- */
+/** Field is a labelled input on the Pokédex screen. */
 export function Field({label, type, name, value, onChange, autoComplete, invalid, placeholder}: FieldProps) {
     const id = useId();
     return (

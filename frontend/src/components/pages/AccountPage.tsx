@@ -33,8 +33,8 @@ function parseMode(raw: string | null): AccountMode {
  * if it failed. Links from account emails land here with ?password=,
  * so mail scanners that only fetch URLs can't use them.
  *
- * The Pokédex renders each screen twice (desktop and mobile), so the page
- * owns every field and mutation and the two copies stay in step.
+ * The Pokédex remounts its screens when it swaps between the desktop and
+ * mobile layouts, so the page owns every field and mutation.
  */
 export function AccountPage() {
     const [searchParams] = useSearchParams();
