@@ -36,7 +36,7 @@ export function AccountDetails(props: AccountDetailsProps) {
     const subscribed = account.newsletter === "subscribed";
     const since = new Date(account.createdAt).toLocaleDateString(undefined, {dateStyle: "long"});
     return (
-        <div className="flex flex-col gap-3 h-full w-full font-mono text-slate-900 dark:text-sky-50 p-1 sm:p-2 overflow-y-auto">
+        <div className="flex flex-col gap-3 min-h-full shrink-0 w-full font-mono text-slate-900 dark:text-sky-50 p-1 sm:p-2">
             <section className="flex flex-col gap-0.5">
                 <h2 className="text-base sm:text-lg font-bold">Your account</h2>
                 <p className="text-xs sm:text-sm break-all">{account.email}</p>
