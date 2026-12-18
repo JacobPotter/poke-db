@@ -35,6 +35,12 @@ export default {
                 'squat': {raw: '(min-width: 768px) and (min-height: 501px) and (max-height: 579px)'},
                 // Phones tall enough to spare room for decoration (the clamshell's chin Pokéball).
                 'tall': {raw: '(min-height: 800px)'},
+                // Phones under 360px wide: the Types tabs stack icon over label and the header LCD tightens.
+                // A raw screen, because max-* variants aren't generated alongside the raw md screen.
+                'narrow': {raw: '(max-width: 359px)'},
+                // Narrow desktops (768–839px wide), where the full-size D-pad's right arm is clipped by the left panel.
+                // Nothing styled with it applies from 840px wide, so the desktop look there is unchanged.
+                'slim': {raw: '(min-width: 768px) and (max-width: 839px)'},
             },
             fontSize: {
                 'xxs': ['0.6rem', '0.8rem'],

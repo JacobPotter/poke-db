@@ -12,10 +12,12 @@ interface TabButtonProps {
     type?: "info" | "details" | "other" | "refresh";
     pulse?: boolean;
     label?: string;
+    /** Visible text under md, next to the icon; the full `label` stays the accessible name. */
+    shortLabel?: string;
     className?: string;
 }
 
-export const TabButton: FC<TabButtonProps> = ({onClick, type, pulse, label, className = ""}) => {
+export const TabButton: FC<TabButtonProps> = ({onClick, type, pulse, label, shortLabel, className = ""}) => {
     let content: ReactElement | undefined;
     let buttonLabel = label;
 
@@ -50,27 +52,47 @@ export const TabButton: FC<TabButtonProps> = ({onClick, type, pulse, label, clas
             type="button"
             aria-label={buttonLabel}
             title={buttonLabel}
-            className={`${baseColor} rounded-md md:rounded-lg p-1 h-7 w-full sm:h-8 md:h-8.5 lg:h-9 transition-all duration-100 flex items-center justify-center focus:outline-none focus:ring-2 focus:ring-amber-300 shadow-md ${
+            className={`${baseColor} rounded-md md:rounded-lg h-11 w-full min-w-0 md:h-8 lg:h-9 transition-all duration-100 flex items-center justify-center gap-1.5 px-1.5 short:gap-1 short:px-1 narrow:flex-col narrow:gap-0.5 narrow:px-0.5 md:gap-0 md:p-1 focus:outline-none focus:ring-2 focus:ring-amber-300 shadow-md ${
                 pulse
-                    ? "ring-2 ring-amber-400 bg-sky-500 shadow-[0_0_12px_rgba(251,191,36,0.8)] scale-105 brightness-110"
+                    ? "ring-2 ring-amber-400 bg-sky-500 shadow-[0_0_12px_rgba(251,191,36,0.8)] md:scale-105 brightness-110"
                     : "opacity-90 hover:opacity-100 hover:brightness-105 active:border-b-1 active:translate-y-0.5 active:shadow-inner"
             } ${className}`}
             onClick={onClick}
         >
-            <div className={`w-full h-full p-0.5 flex items-center justify-center ${pulse ? "animate-pulse" : ""}`}>
+            <div
+                className={`w-5 h-5 shrink-0 narrow:w-4 narrow:h-4 md:w-full md:h-full md:p-0.5 flex items-center justify-center ${pulse ? "animate-pulse" : ""}`}>
                 {content}
             </div>
+            {shortLabel && (
+                <span className="md:hidden min-w-0 truncate font-mono font-bold text-xs">{shortLabel}</span>
+            )}
         </button>
     );
 };
 
-export const TabButtonContainer: FC<PropsWithChildren<{ className?: string }>> = ({children, className = ""}) => {
+/**
+ * How the bar lays out its children below md: `row` is a flex row (the Pokémon navigator, `[‹][thumbnails][›]`),
+ * `thirds` gives three tabs equal thirds of the width. From md up both are the desktop flex row.
+ */
+export type TabButtonLayout = "row" | "thirds";
+
+const BAR_LAYOUT_CLASSES: Record<TabButtonLayout, string> = {
+    row: "flex gap-1 md:gap-0 min-w-0",
+    thirds: "grid grid-cols-3 gap-1.5 md:flex md:gap-0",
+};
+
+export const TabButtonContainer: FC<PropsWithChildren<{ className?: string, layout?: TabButtonLayout }>> = ({
+                                                                                                             children,
+                                                                                                             className = "",
+                                                                                                             layout = "row"
+                                                                                                         }) => {
     return (
         <div
             data-testid="tab-button-keypad-grid"
-            className={`flex w-full shrink-0 bg-slate-300 dark:bg-slate-950 p-1 sm:p-1.5 md:p-2 squat:p-1 rounded-xl border-2 border-slate-400 dark:border-slate-800 shadow-inner justify-center items-center ${className}`}
+            className={`flex w-full shrink-0 bg-slate-300 dark:bg-slate-950 p-0.5 short:p-0.5 sm:p-1.5 md:p-2 squat:p-1 rounded-xl border-2 border-slate-400 dark:border-slate-800 shadow-inner justify-center items-center ${className}`}
         >
-            <div data-testid="tab-button-mobile-touch-bar" className="w-full flex items-center justify-center">
+            <div data-testid="tab-button-mobile-touch-bar"
+                 className={`w-full items-center justify-center ${BAR_LAYOUT_CLASSES[layout]}`}>
                 {children}
             </div>
         </div>

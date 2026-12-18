@@ -57,40 +57,41 @@ export const PokemonDetails = ({pokemon: propPokemon}: PokemonDetailsProps) => {
                 </div>
             </div>
 
-            {/* Traits & Physical Measurements */}
-            <div className="flex flex-wrap md:flex-nowrap gap-1 sm:gap-1.5 mb-1.5 shrink-0">
+            {/* Traits & Physical Measurements: one sideways-scrolling row below md; from md up the chips share the
+                row and wrap their text */}
+            <div className="flex flex-nowrap overflow-x-auto [scrollbar-width:none] md:overflow-x-visible gap-1 sm:gap-1.5 mb-1.5 shrink-0">
                 <span
-                    className="text-sm md:text-xs font-semibold px-2.5 py-0.5 rounded-full bg-sky-100 dark:bg-sky-900/60 text-sky-800 dark:text-sky-200 border border-sky-300 dark:border-sky-600/40">
+                    className="text-xs whitespace-nowrap shrink-0 md:whitespace-normal md:shrink font-semibold px-2.5 py-0.5 rounded-full bg-sky-100 dark:bg-sky-900/60 text-sky-800 dark:text-sky-200 border border-sky-300 dark:border-sky-600/40">
                     Weight: {((variety?.weight ?? 0) / 10).toFixed(1)} kg
                 </span>
                 <span
-                    className="text-sm md:text-xs font-semibold px-2.5 py-0.5 rounded-full bg-sky-100 dark:bg-sky-900/60 text-sky-800 dark:text-sky-200 border border-sky-300 dark:border-sky-600/40">
+                    className="text-xs whitespace-nowrap shrink-0 md:whitespace-normal md:shrink font-semibold px-2.5 py-0.5 rounded-full bg-sky-100 dark:bg-sky-900/60 text-sky-800 dark:text-sky-200 border border-sky-300 dark:border-sky-600/40">
                     Height: {((variety?.height ?? 0) / 10).toFixed(1)} m
                 </span>
                 {pokemonSpecies.is_legendary && (
                     <span
-                        className="text-sm md:text-xs font-bold px-2.5 py-0.5 rounded-full bg-amber-500/20 text-amber-800 dark:text-amber-300 border border-amber-400/40">
+                        className="text-xs whitespace-nowrap shrink-0 md:whitespace-normal md:shrink font-bold px-2.5 py-0.5 rounded-full bg-amber-500/20 text-amber-800 dark:text-amber-300 border border-amber-400/40">
                         Legendary
                     </span>
                 )}
                 {pokemonSpecies.is_mythical && (
                     <span
-                        className="text-sm md:text-xs font-bold px-2.5 py-0.5 rounded-full bg-purple-500/20 text-purple-700 dark:text-purple-300 border border-purple-400/40">
+                        className="text-xs whitespace-nowrap shrink-0 md:whitespace-normal md:shrink font-bold px-2.5 py-0.5 rounded-full bg-purple-500/20 text-purple-700 dark:text-purple-300 border border-purple-400/40">
                         Mythical
                     </span>
                 )}
                 {pokemonSpecies.is_baby && (
                     <span
-                        className="text-sm md:text-xs font-bold px-2.5 py-0.5 rounded-full bg-pink-500/20 text-pink-700 dark:text-pink-300 border border-pink-400/40">
+                        className="text-xs whitespace-nowrap shrink-0 md:whitespace-normal md:shrink font-bold px-2.5 py-0.5 rounded-full bg-pink-500/20 text-pink-700 dark:text-pink-300 border border-pink-400/40">
                         Baby
                     </span>
                 )}
                 <span
-                    className="text-sm md:text-xs px-2.5 py-0.5 rounded-full bg-sky-100 dark:bg-sky-900/60 text-sky-800 dark:text-sky-200 border border-sky-300 dark:border-sky-600/40">
+                    className="text-xs whitespace-nowrap shrink-0 md:whitespace-normal md:shrink px-2.5 py-0.5 rounded-full bg-sky-100 dark:bg-sky-900/60 text-sky-800 dark:text-sky-200 border border-sky-300 dark:border-sky-600/40">
                     Hatch Cycles: {pokemonSpecies.hatch_counter ?? 20}
                 </span>
                 <span
-                    className="text-sm md:text-xs px-2.5 py-0.5 rounded-full bg-sky-100 dark:bg-sky-900/60 text-sky-800 dark:text-sky-200 border border-sky-300 dark:border-sky-600/40">
+                    className="text-xs whitespace-nowrap shrink-0 md:whitespace-normal md:shrink px-2.5 py-0.5 rounded-full bg-sky-100 dark:bg-sky-900/60 text-sky-800 dark:text-sky-200 border border-sky-300 dark:border-sky-600/40">
                     Gender Diff: {pokemonSpecies.has_gender_differences ? "Yes" : "No"}
                 </span>
             </div>

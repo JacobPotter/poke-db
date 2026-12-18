@@ -467,4 +467,32 @@ describe("Pokedex", () => {
         expect(innerMobileBar?.className).toContain("border-slate-950");
         await page.viewport(originalWidth, originalHeight);
     });
+
+    it("should have one status readout in either layout, with the controls' READY default when a page sets no text", async () => {
+        const originalWidth = window.innerWidth;
+        const originalHeight = window.innerHeight;
+        try {
+            for (const [width, height] of [[1280, 800], [375, 667]]) {
+                await page.viewport(width, height);
+                const {container, unmount} = render(
+                    <DarkModeProvider>
+                        <div className="h-dvh">
+                            <Pokedex>
+                                <Pokedex.LeftScreen><div>Left</div></Pokedex.LeftScreen>
+                                <Pokedex.LeftControls statusLabel="Mode"/>
+                                <Pokedex.RightScreen><div>Right</div></Pokedex.RightScreen>
+                            </Pokedex>
+                        </div>
+                    </DarkModeProvider>
+                );
+
+                const statuses = container.querySelectorAll("[role='status']");
+                expect(statuses.length, `${width}x${height}`).toBe(1);
+                expect(statuses[0].textContent).toBe("READY");
+                unmount();
+            }
+        } finally {
+            await page.viewport(originalWidth, originalHeight);
+        }
+    });
 });

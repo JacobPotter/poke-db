@@ -17,7 +17,7 @@ import {loader as evolutionChainLoader} from "@/loaders/evolutionChain.ts";
 // On a phone the Pokédex fills the height Layout gives it, so mobile renders need a viewport-tall parent.
 const fullHeight = (ui: ReactElement) => <div className="h-dvh">{ui}</div>;
 
-// The active Pokémon, read from the sprite's cry button (the status readout is desktop-only for now).
+// The active Pokémon, read from the sprite's cry button in the phone layout.
 const activeCry = (container: HTMLElement, name: string) =>
     container.querySelector(`[data-testid='pokedex-mobile-clamshell'] button[aria-label="Play ${name}'s cry"]`);
 
@@ -324,6 +324,31 @@ describe('PokemonPage', () => {
         });
     });
 
+    it("should hand keyboard focus to the other navigator arrow when one reaches the end", async () => {
+        await page.viewport(390, 844);
+        const {getByRole, container} = render(fullHeight(<PokemonPage/>), {}, loader);
+
+        await vi.waitFor(() => {
+            expect(activeCry(container, "Bulbasaur")).not.toBeNull();
+        });
+        await getByRole("button", {name: "Ivysaur #002"}).click();
+        await vi.waitFor(() => {
+            expect(activeCry(container, "Ivysaur")).not.toBeNull();
+        });
+
+        const prev = getByRole("button", {name: "Previous Pokémon"}).element() as HTMLButtonElement;
+        const next = getByRole("button", {name: "Next Pokémon"}).element() as HTMLButtonElement;
+        prev.focus();
+        await userEvent.keyboard("{Enter}");
+
+        // Back at the first Pokémon the previous arrow is disabled, and focus moves on instead of dropping to <body>
+        await vi.waitFor(() => {
+            expect(activeCry(container, "Bulbasaur")).not.toBeNull();
+            expect(prev.disabled).toBe(true);
+            expect(document.activeElement).toBe(next);
+        });
+    });
+
     it("should change pokemon when swiping the sprite screen on mobile", async () => {
         await page.viewport(390, 844);
         const {container} = render(fullHeight(<PokemonPage/>), {}, loader);
@@ -352,6 +377,85 @@ describe('PokemonPage', () => {
         // A short drag is a tap, not a swipe
         swipe(200, 180);
         expect(activeCry(container, "Bulbasaur")).not.toBeNull();
+    });
+
+    it("should step through Pokémon with the navigator arrows on mobile, rolling over pages and stopping at the ends", async () => {
+        await page.viewport(375, 812);
+        const {getByRole, container} = render(fullHeight(<PokemonPage/>), {}, loader);
+
+        await vi.waitFor(() => {
+            expect(activeCry(container, "Bulbasaur")).not.toBeNull();
+        });
+
+        const prev = getByRole("button", {name: "Previous Pokémon"});
+        const next = getByRole("button", {name: "Next Pokémon"});
+        const thumbnails = () => Array.from(container.querySelectorAll("[data-testid='pokedex-mobile-clamshell'] [data-testid='pokemon-list'] button"))
+            .map(b => b.getAttribute("aria-label"));
+
+        // At #001 there is nothing before, so only Next works
+        expect(prev.element()).toBeDisabled();
+        expect(next.element()).toBeEnabled();
+
+        await next.click();
+        await vi.waitFor(() => {
+            expect(activeCry(container, "Ivysaur")).not.toBeNull();
+        });
+        expect(prev.element()).toBeEnabled();
+
+        // From the last thumbnail of page 1, Next rolls over to the first Pokémon of page 2, and Previous comes back
+        await getByRole("button", {name: "Wartortle #008"}).click();
+        await vi.waitFor(() => {
+            expect(activeCry(container, "Wartortle")).not.toBeNull();
+        });
+        await next.click();
+        await vi.waitFor(() => {
+            expect(activeCry(container, "Blastoise")).not.toBeNull();
+            expect(thumbnails()).toContain("Blastoise #009");
+            expect(thumbnails()).not.toContain("Wartortle #008");
+        });
+        await prev.click();
+        await vi.waitFor(() => {
+            expect(thumbnails()).toContain("Wartortle #008");
+            expect(activeCry(container, "Blastoise")).toBeNull();
+        });
+        // Previous selects the Pokémon just before, the last one of page 1, not the page's first
+        await vi.waitFor(() => {
+            expect(activeCry(container, "Wartortle"), "Previous from Blastoise #009 selects Wartortle #008").not.toBeNull();
+        });
+
+        // At the last Pokémon of the last page, Next is disabled
+        await getByRole("button", {name: "Wartortle #008"}).click();
+        await vi.waitFor(() => {
+            expect(activeCry(container, "Wartortle")).not.toBeNull();
+        });
+        await next.click();
+        await vi.waitFor(() => {
+            expect(activeCry(container, "Blastoise")).not.toBeNull();
+        });
+        await getByRole("button", {name: "Butterfree #012"}).click();
+        await vi.waitFor(() => {
+            expect(activeCry(container, "Butterfree")).not.toBeNull();
+            expect(next.element()).toBeDisabled();
+        });
+        expect(prev.element()).toBeEnabled();
+    });
+
+    it("should not display the navigator arrows on desktop", async () => {
+        await page.viewport(1280, 800);
+        const {container} = render(fullHeight(<PokemonPage/>), {}, loader);
+
+        await vi.waitFor(() => {
+            expect(container.textContent).toContain("#001 BULBASAUR");
+        });
+
+        for (const name of ["Previous Pokémon", "Next Pokémon"]) {
+            const arrows = container.querySelectorAll<HTMLElement>(`button[aria-label="${name}"]`);
+            for (const arrow of Array.from(arrows)) {
+                expect(arrow.className).toContain("md:hidden");
+                expect(getComputedStyle(arrow).display).toBe("none");
+            }
+            expect(container.querySelector(`button[aria-label="${name}"]`)).not.toBeVisible();
+        }
     });
 
     it("should keep the D-Pad on desktop and leave it out of the mobile clamshell", async () => {
@@ -423,10 +527,10 @@ describe('PokemonPage', () => {
     });
 
     it("should render only the layout for the current viewport, so ids and controls are unique", async () => {
-        // The status readout lives in the desktop hardware controls, which the phone clamshell leaves out
-        for (const [width, height, visible, absent, statuses] of [
-            [1280, 800, ".hidden.md\\:grid", "[data-testid='pokedex-mobile-clamshell']", 1],
-            [375, 812, "[data-testid='pokedex-mobile-clamshell']", ".hidden.md\\:grid", 0],
+        // One status readout per layout: the hardware controls' LCD on desktop, the header LCD on a phone
+        for (const [width, height, visible, absent, statusOwner] of [
+            [1280, 800, ".hidden.md\\:grid", "[data-testid='pokedex-mobile-clamshell']", "[data-testid='left-hardware-controls']"],
+            [375, 812, "[data-testid='pokedex-mobile-clamshell']", ".hidden.md\\:grid", "[data-testid='mobile-status']"],
         ] as const) {
             await page.viewport(width, height);
             const {getByRole, container, unmount} = render(fullHeight(<PokemonPage/>), {}, loader);
@@ -436,7 +540,10 @@ describe('PokemonPage', () => {
             });
             expect(container.querySelector(visible)).not.toBeNull();
             expect(container.querySelector(absent)).toBeNull();
-            expect(container.querySelectorAll("[role='status']").length).toBe(statuses);
+            const statuses = container.querySelectorAll("[role='status']");
+            expect(statuses.length).toBe(1);
+            expect(statuses[0].closest(statusOwner)).not.toBeNull();
+            expect(statuses[0].textContent).toBe("#001 BULBASAUR");
             expect(container.querySelectorAll("button[aria-label='Refresh Pokemon Data']").length).toBe(1);
 
             await getByRole("radio", {name: "Filter"}).click();
@@ -989,9 +1096,9 @@ describe('PokemonPage', () => {
             const sprite = container.querySelector<HTMLElement>("[data-testid='pokedex-mobile-clamshell'] button[aria-label$=\"cry\"] img")!;
             expect(sprite).not.toBeNull();
             await vi.waitFor(() => {
-                // The upper lid takes 2/5 of the clamshell: about 1.25x the 96px source (125px measured).
-                // C13/C14 (compact summary header, facts on one row) in PR 2 should raise this.
-                expect(sprite.getBoundingClientRect().height).toBeGreaterThanOrEqual(120);
+                // The upper lid takes 2/5 of the clamshell, and the compact summary header and 56px navigator leave
+                // the sprite about 1.5x its 96px source (145px measured)
+                expect(sprite.getBoundingClientRect().height).toBeGreaterThanOrEqual(140);
             });
         });
 
