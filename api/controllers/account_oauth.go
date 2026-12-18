@@ -34,6 +34,7 @@ const (
 	oauthFailed      = "failed"
 	oauthUnavailable = "unavailable"
 	oauthBusy        = "busy"
+	oauthExists      = "exists"
 )
 
 // --- Logic: sign-in with Google or GitHub ---
@@ -89,7 +90,7 @@ func (h *AccountHandler) StartOAuth(c *gin.Context) {
 //
 // @Summary Finish signing in with Google or GitHub
 //
-// @Description The provider redirects here. Signs in to the account linked to the provider login, or to the account with its verified email address, creating one if needed. Always redirects to /account, with an oauthError code (cancelled, expired, unverified, failed, unavailable or busy) if it didn't work.
+// @Description The provider redirects here. Signs in to the account linked to the provider login, or creates one with its verified email address. If that address already has an account, the login is linked to it only if the provider vouches that the person still owns the address (Gmail and Google Workspace). Always redirects to /account, with an oauthError code (cancelled, expired, unverified, failed, unavailable, busy or exists) if it didn't work.
 //
 // @Tags account
 //
@@ -170,6 +171,8 @@ func (h *AccountHandler) oauthError(c *gin.Context, err error) {
 	switch {
 	case errors.Is(err, accounts.ErrUnknownProvider):
 		h.redirectToAccount(c, oauthUnavailable)
+	case errors.Is(err, accounts.ErrAccountExists):
+		h.redirectToAccount(c, oauthExists)
 	case errors.Is(err, accounts.ErrUnverifiedEmail):
 		h.redirectToAccount(c, oauthUnverified)
 	default:

@@ -194,7 +194,7 @@
         },
         "/account/oauth/{provider}/callback": {
             "get": {
-                "description": "The provider redirects here. Signs in to the account linked to the provider login, or to the account with its verified email address, creating one if needed. Always redirects to /account, with an oauthError code (cancelled, expired, unverified, failed, unavailable or busy) if it didn't work.",
+                "description": "The provider redirects here. Signs in to the account linked to the provider login, or creates one with its verified email address. If that address already has an account, the login is linked to it only if the provider vouches that the person still owns the address (Gmail and Google Workspace). Always redirects to /account, with an oauthError code (cancelled, expired, unverified, failed, unavailable, busy or exists) if it didn't work.",
                 "tags": [
                     "account"
                 ],

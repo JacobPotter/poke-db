@@ -33,6 +33,9 @@ var (
 	// ErrUnverifiedEmail means the provider has no verified address for the
 	// person, so nothing proves which account is theirs.
 	ErrUnverifiedEmail = errors.New("accounts: provider has no verified email address")
+	// ErrAccountExists means an account has the provider login's address, but
+	// the provider can't tell whether the person still owns that address.
+	ErrAccountExists = errors.New("accounts: address already has an account")
 )
 
 // Provider is an OAuth 2.0 sign-in provider. Build one with GoogleProvider or
@@ -42,13 +45,14 @@ type Provider struct {
 	ClientID     string
 	ClientSecret string
 	// AuthURL is where the browser signs in, TokenURL swaps the code for an
-	// access token, and APIURL is the base of the identity endpoints.
+	// access token, and APIURL is the base of the identity endpoints, if the
+	// token response doesn't already say who signed in.
 	AuthURL  string
 	TokenURL string
 	APIURL   string
 
 	scope    string
-	identity func(ctx context.Context, p Provider, accessToken string) (providerIdentity, error)
+	identity func(ctx context.Context, p Provider, token tokenResponse) (providerIdentity, error)
 }
 
 // GoogleProvider returns Google sign-in (OpenID Connect).
@@ -57,7 +61,6 @@ func GoogleProvider(clientID, clientSecret string) Provider {
 		Name: ProviderGoogle, ClientID: clientID, ClientSecret: clientSecret,
 		AuthURL:  "https://accounts.google.com/o/oauth2/v2/auth",
 		TokenURL: "https://oauth2.googleapis.com/token",
-		APIURL:   "https://openidconnect.googleapis.com",
 		scope:    "openid email",
 		identity: googleIdentity,
 	}
@@ -178,18 +181,14 @@ func (s *Service) fetchIdentity(ctx context.Context, p Provider, code, verifier 
 		return providerIdentity{}, fmt.Errorf("accounts: %s token request: %w", p.Name, err)
 	}
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-	var token struct {
-		AccessToken string `json:"access_token"`
-		// GitHub reports a bad code with status 200 and this field.
-		Error string `json:"error"`
-	}
+	var token tokenResponse
 	if err := doJSON(req, &token); err != nil {
 		return providerIdentity{}, fmt.Errorf("accounts: %s token: %w", p.Name, err)
 	}
 	if token.Error != "" || token.AccessToken == "" {
 		return providerIdentity{}, fmt.Errorf("accounts: %s refused the code: %q", p.Name, token.Error)
 	}
-	identity, err := p.identity(ctx, p, token.AccessToken)
+	identity, err := p.identity(ctx, p, token)
 	if err != nil {
 		return providerIdentity{}, fmt.Errorf("accounts: %s identity: %w", p.Name, err)
 	}
@@ -203,33 +202,61 @@ func (s *Service) fetchIdentity(ctx context.Context, p Provider, code, verifier 
 
 // providerIdentity is who a provider says signed in. subject is the
 // provider's permanent ID for the person. email is empty unless the provider
-// has verified it.
+// has verified it. That may have been long ago: ownsEmail is set only if the
+// provider vouches that the address is still the person's.
 type providerIdentity struct {
-	subject string
-	email   string
+	subject   string
+	email     string
+	ownsEmail bool
 }
 
-func googleIdentity(ctx context.Context, p Provider, accessToken string) (providerIdentity, error) {
-	var info struct {
+type tokenResponse struct {
+	AccessToken string `json:"access_token"`
+	// IDToken is who signed in, from OpenID Connect providers (Google).
+	IDToken string `json:"id_token"`
+	// GitHub reports a bad code with status 200 and this field.
+	Error string `json:"error"`
+}
+
+// googleIdentity reads the ID token. Its signature needs no check, because it
+// came straight from Google over HTTPS.
+func googleIdentity(_ context.Context, _ Provider, token tokenResponse) (providerIdentity, error) {
+	var claims struct {
 		Sub           string `json:"sub"`
 		Email         string `json:"email"`
 		EmailVerified bool   `json:"email_verified"`
+		// HostedDomain is set for Google Workspace accounts.
+		HostedDomain string `json:"hd"`
 	}
-	if err := getJSON(ctx, p.APIURL+"/v1/userinfo", accessToken, &info); err != nil {
-		return providerIdentity{}, err
+	parts := strings.Split(token.IDToken, ".")
+	if len(parts) != 3 {
+		return providerIdentity{}, errors.New("no ID token")
 	}
-	identity := providerIdentity{subject: info.Sub}
-	if info.EmailVerified {
-		identity.email = info.Email
+	payload, err := base64.RawURLEncoding.DecodeString(parts[1])
+	if err != nil {
+		return providerIdentity{}, fmt.Errorf("decode ID token: %w", err)
+	}
+	if err := json.Unmarshal(payload, &claims); err != nil {
+		return providerIdentity{}, fmt.Errorf("decode ID token: %w", err)
+	}
+	identity := providerIdentity{subject: claims.Sub}
+	if claims.EmailVerified {
+		identity.email = claims.Email
+		// Google hands out these addresses itself. It checked any other one
+		// when the Google account was made, and it may have a new owner since.
+		identity.ownsEmail = claims.HostedDomain != "" ||
+			strings.HasSuffix(strings.ToLower(claims.Email), "@gmail.com")
 	}
 	return identity, nil
 }
 
-func githubIdentity(ctx context.Context, p Provider, accessToken string) (providerIdentity, error) {
+// githubIdentity never sets ownsEmail: GitHub checks an address once, when it
+// is added.
+func githubIdentity(ctx context.Context, p Provider, token tokenResponse) (providerIdentity, error) {
 	var user struct {
 		ID int64 `json:"id"`
 	}
-	if err := getJSON(ctx, p.APIURL+"/user", accessToken, &user); err != nil {
+	if err := getJSON(ctx, p.APIURL+"/user", token.AccessToken, &user); err != nil {
 		return providerIdentity{}, err
 	}
 	if user.ID == 0 {
@@ -242,7 +269,7 @@ func githubIdentity(ctx context.Context, p Provider, accessToken string) (provid
 		Primary  bool   `json:"primary"`
 		Verified bool   `json:"verified"`
 	}
-	if err := getJSON(ctx, p.APIURL+"/user/emails", accessToken, &emails); err != nil {
+	if err := getJSON(ctx, p.APIURL+"/user/emails", token.AccessToken, &emails); err != nil {
 		return providerIdentity{}, err
 	}
 	identity := providerIdentity{subject: strconv.FormatInt(user.ID, 10)}
@@ -271,6 +298,13 @@ func doJSON(req *http.Request, target any) error {
 	}
 	defer func() { _ = resp.Body.Close() }()
 	if resp.StatusCode != http.StatusOK {
+		// Token endpoints say why, e.g. invalid_client or redirect_uri_mismatch.
+		var reason struct {
+			Error string `json:"error"`
+		}
+		if json.NewDecoder(io.LimitReader(resp.Body, maxOAuthResponse)).Decode(&reason) == nil && reason.Error != "" {
+			return fmt.Errorf("%s answered %s: %.100q", req.URL.Host, resp.Status, reason.Error)
+		}
 		return fmt.Errorf("%s answered %s", req.URL.Host, resp.Status)
 	}
 	if err := json.NewDecoder(io.LimitReader(resp.Body, maxOAuthResponse)).Decode(target); err != nil {
