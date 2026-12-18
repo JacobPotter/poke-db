@@ -9,8 +9,7 @@ import {DarkModeProvider} from "@/context/DarkModeContext.tsx";
 
 function renderPage(urlParams?: Record<string, string>) {
     const screen = render(<DarkModeProvider><AccountPage/></DarkModeProvider>, {}, undefined, urlParams);
-    // The Pokédex renders every screen twice (desktop grid and mobile clamshell);
-    // at this viewport the desktop copy is the visible one.
+    // These tests run at a desktop size, where the Pokédex renders its desktop grid.
     const desktop = () => screen.container.querySelector<HTMLElement>(".hidden.md\\:grid")!;
     const text = () => desktop().textContent ?? "";
     const input = (name: string) => desktop().querySelector<HTMLInputElement>(`input[name="${name}"]`)!;
