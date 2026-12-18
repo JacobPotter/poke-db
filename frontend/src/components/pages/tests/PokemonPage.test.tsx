@@ -1095,6 +1095,11 @@ describe('PokemonPage', () => {
 
             const sprite = container.querySelector<HTMLElement>("[data-testid='pokedex-mobile-clamshell'] button[aria-label$=\"cry\"] img")!;
             expect(sprite).not.toBeNull();
+            // The thumbnail strip overflows sideways; its scrollbar must take no height, or a classic 15px bar (macOS
+            // with a mouse attached) shrinks the sprite to 130px
+            const strip = container.querySelector<HTMLElement>("[data-testid='pokedex-mobile-clamshell'] [data-testid='pokemon-list']")!;
+            expect(strip.scrollWidth).toBeGreaterThan(strip.clientWidth);
+            expect(strip.offsetHeight).toBe(strip.clientHeight);
             await vi.waitFor(() => {
                 // The upper lid takes 2/5 of the clamshell, and the compact summary header and 56px navigator leave
                 // the sprite about 1.5x its 96px source (145px measured)
