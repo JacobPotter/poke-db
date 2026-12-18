@@ -37,7 +37,7 @@ services:
       retries: 30
 
   redis:
-    image: mirror.gcr.io/library/redis:7-alpine
+    image: mirror.gcr.io/library/redis:8-alpine
     ports:
       - "6380:6379"
     healthcheck:
