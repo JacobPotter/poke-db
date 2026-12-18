@@ -21,13 +21,27 @@ describe.each([
         await page.viewport(originalWidth, originalHeight);
     });
 
-    it("should hide the dead tab row on a phone and mark Previous/Next as disabled", async () => {
+    it("should hide the dead tab row and Previous/Next on a phone", async () => {
         await page.viewport(375, 667);
         const {getByTestId, getByRole} = render(<div className="h-dvh"><Page/></div>);
 
         expect(getComputedStyle(getByTestId("tab-button-keypad-grid").element()).display).toBe("none");
-        expect((getByRole("button", {name: "Previous"}).element() as HTMLButtonElement).disabled).toBe(true);
-        expect((getByRole("button", {name: "Next"}).element() as HTMLButtonElement).disabled).toBe(true);
+        // Hidden, so they don't take height from the screens or reach the accessibility tree
+        for (const name of ["Previous", "Next"]) {
+            expect(getByRole("button", {name, includeHidden: true}).element()).not.toBeVisible();
+            expect(getByRole("button", {name}).query()).toBeNull();
+        }
+    });
+
+    it("should keep Previous/Next on desktop, disabled", async () => {
+        await page.viewport(1280, 800);
+        const {getByRole} = render(<div className="h-dvh"><Page/></div>);
+
+        for (const name of ["Previous", "Next"]) {
+            const button = getByRole("button", {name}).element() as HTMLButtonElement;
+            expect(button).toBeVisible();
+            expect(button.disabled).toBe(true);
+        }
     });
 
     it("should keep the tab row on desktop", async () => {

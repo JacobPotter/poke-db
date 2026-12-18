@@ -13,6 +13,8 @@ import {DarkModeProvider} from "@/context/DarkModeContext.tsx";
 import {PokemonDetails} from "@/components/pokemon/PokemonDetails.tsx";
 import {EvolutionChainSummary} from "@/components/pokemon/EvolutionChainSummary.tsx";
 import {loader as evolutionChainLoader} from "@/loaders/evolutionChain.ts";
+import {worker} from "@/test/mocks/worker.ts";
+import {http} from "msw";
 
 // On a phone the Pokédex fills the height Layout gives it, so mobile renders need a viewport-tall parent.
 const fullHeight = (ui: ReactElement) => <div className="h-dvh">{ui}</div>;
@@ -347,6 +349,43 @@ describe('PokemonPage', () => {
             expect(prev.disabled).toBe(true);
             expect(document.activeElement).toBe(next);
         });
+    });
+
+    it("should keep focus on the navigator arrow while the next page loads", async () => {
+        // Hold page 2's response until the test lets it go, so the loading state can be observed
+        let release: () => void = () => undefined;
+        const gate = new Promise<void>((resolve) => { release = resolve; });
+        worker.use(http.get("/api/v1/pokemon", async ({request}) => {
+            if (new URL(request.url).searchParams.get("page") === "2") await gate;
+            // Returning nothing falls through to the default handler
+        }));
+
+        await page.viewport(375, 812);
+        const {getByRole, container} = render(fullHeight(<PokemonPage/>), {}, loader);
+        await vi.waitFor(() => {
+            expect(activeCry(container, "Bulbasaur")).not.toBeNull();
+        });
+        await getByRole("button", {name: "Wartortle #008"}).click();
+        await vi.waitFor(() => {
+            expect(activeCry(container, "Wartortle")).not.toBeNull();
+        });
+
+        const next = getByRole("button", {name: "Next Pokémon"}).element() as HTMLButtonElement;
+        next.focus();
+        await userEvent.keyboard("{Enter}");
+
+        // While page 2 loads, the arrow isn't treated as an end: it stays enabled and keeps focus
+        await vi.waitFor(() => {
+            expect(activeCry(container, "Wartortle")).toBeNull();
+        });
+        expect(next.disabled).toBe(false);
+        expect(document.activeElement).toBe(next);
+
+        release();
+        await vi.waitFor(() => {
+            expect(activeCry(container, "Blastoise")).not.toBeNull();
+        });
+        expect(document.activeElement).toBe(next);
     });
 
     it("should change pokemon when swiping the sprite screen on mobile", async () => {
@@ -1063,6 +1102,18 @@ describe('PokemonPage', () => {
 
                 // Nothing pushes the page sideways
                 expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(vp.width);
+
+                // The trait chips wrap instead of scrolling sideways, so each one is in view of the screen's
+                // vertical scroll, with no hidden-scrollbar row to swipe
+                const weight = Array.from(rightScreen.querySelectorAll("span"))
+                    .find(el => el.textContent?.startsWith("Weight:"))!;
+                const chipRow = weight.parentElement!;
+                expect(getComputedStyle(chipRow).flexWrap, vp.name).toBe("wrap");
+                expect(chipRow.scrollWidth, vp.name).toBeLessThanOrEqual(chipRow.clientWidth);
+                for (const chip of chipRow.children) {
+                    expect(chip.getBoundingClientRect().right, `${vp.name}: ${chip.textContent}`)
+                        .toBeLessThanOrEqual(chipRow.getBoundingClientRect().right + 1);
+                }
                 unmount();
             }
         });

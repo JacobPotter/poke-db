@@ -18,7 +18,7 @@ export function EvolutionsPage() {
                 <Pokedex.TabButton type={'other'} label="Evolutions"/>
                 <Pokedex.TabButton type={'refresh'} label="Refresh"/>
             </Pokedex.TabButtons>
-            <Pokedex.KeyboardButtons size={"small"}>
+            <Pokedex.KeyboardButtons size={"small"} className="hidden md:flex">
                 <div className="flex items-center justify-between w-full gap-2">
                     <Pokedex.DualPillVents className="hidden sm:flex short:hidden flex-shrink-0"/>
                     <Pokedex.KeyboardButton

@@ -90,8 +90,11 @@ export const PokemonPage: FC = () => {
 
     // The navigator arrows stop at the very first and last Pokémon; anywhere else they roll over pages.
     const activeIndex = pokemon?.findIndex(p => p.id === currentPokemon?.id) ?? -1;
-    const isFirstPokemon = !pokemon?.length || (currentPage <= 1 && activeIndex <= 0);
-    const isLastPokemon = !pokemon?.length || (currentPage >= totalPages && activeIndex >= pokemon.length - 1);
+    // An empty list while a page loads isn't an end: disabling both arrows then would drop the pressed one's focus
+    // to <body>, with no way to hand it back once the data arrives.
+    const noList = !pokemon?.length && !loading;
+    const isFirstPokemon = noList || (!!pokemon?.length && currentPage <= 1 && activeIndex <= 0);
+    const isLastPokemon = noList || (!!pokemon?.length && currentPage >= totalPages && activeIndex >= pokemon.length - 1);
 
     // An arrow that reaches the end is disabled, which drops its focus to <body>. Hand focus to the other arrow
     // instead, so a keyboard user can keep going. The browser may already have blurred the disabled arrow by the

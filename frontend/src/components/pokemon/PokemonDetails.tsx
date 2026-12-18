@@ -57,9 +57,10 @@ export const PokemonDetails = ({pokemon: propPokemon}: PokemonDetailsProps) => {
                 </div>
             </div>
 
-            {/* Traits & Physical Measurements: one sideways-scrolling row below md; from md up the chips share the
-                row and wrap their text */}
-            <div className="flex flex-nowrap overflow-x-auto [scrollbar-width:none] md:overflow-x-visible gap-1 sm:gap-1.5 mb-1.5 shrink-0">
+            {/* Traits & Physical Measurements: below md the chips wrap onto more rows (this screen scrolls
+                vertically, so every chip stays reachable without a sideways swipe); from md up they share one row
+                and wrap their text */}
+            <div className="flex flex-wrap md:flex-nowrap gap-1 sm:gap-1.5 mb-1.5 shrink-0">
                 <span
                     className="text-xs whitespace-nowrap shrink-0 md:whitespace-normal md:shrink font-semibold px-2.5 py-0.5 rounded-full bg-sky-100 dark:bg-sky-900/60 text-sky-800 dark:text-sky-200 border border-sky-300 dark:border-sky-600/40">
                     Weight: {((variety?.weight ?? 0) / 10).toFixed(1)} kg
