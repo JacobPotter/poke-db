@@ -27,7 +27,7 @@ export function SignInForm({email, password, onEmailChange, onPasswordChange, on
             <button type="submit" disabled={mutation.isPending} className={PRIMARY_BUTTON}>
                 {mutation.isPending ? "Signing in…" : "Sign in"}
             </button>
-            <p className="text-[11px] sm:text-xs text-sky-200/80 flex flex-wrap gap-x-3 gap-y-1">
+            <p className="text-xs text-sky-800 dark:text-sky-200/80 flex flex-wrap gap-x-3 gap-y-1">
                 <Link to="/account?mode=register" className={LINK}>Create an account</Link>
                 <Link to="/account?mode=forgot" className={LINK}>Forgot your password?</Link>
             </p>

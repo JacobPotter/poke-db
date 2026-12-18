@@ -38,14 +38,14 @@ export function SetPasswordForm(props: SetPasswordFormProps) {
             {mismatch && <FormError message="The passwords don't match."/>}
             {mutation.isError && !mismatch && <FormError message={apiErrorMessage(mutation.error)}/>}
             {badLink && (
-                <p className="text-[11px] sm:text-xs">
+                <p className="text-xs">
                     <Link to="/account?mode=forgot" className={LINK}>Email me a new link</Link>
                 </p>
             )}
             <button type="submit" disabled={mutation.isPending} className={PRIMARY_BUTTON}>
                 {mutation.isPending ? "Saving…" : "Save password"}
             </button>
-            <p className="text-[11px] sm:text-xs text-sky-200/80">
+            <p className="text-xs text-sky-800 dark:text-sky-200/80">
                 Use at least {MIN_PASSWORD_LENGTH} characters. A few unrelated words make a strong password.
             </p>
         </form>

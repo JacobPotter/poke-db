@@ -31,8 +31,8 @@ export function EmailLinkForm({title, button, note, email, onEmailChange, onSubm
             <button type="submit" disabled={mutation.isPending} className={PRIMARY_BUTTON}>
                 {mutation.isPending ? "Sending…" : button}
             </button>
-            <p className="text-[11px] sm:text-xs text-sky-200/80">{note}</p>
-            <p className="text-[11px] sm:text-xs text-sky-200/80">
+            <p className="text-xs text-sky-800 dark:text-sky-200/80">{note}</p>
+            <p className="text-xs text-sky-800 dark:text-sky-200/80">
                 Already have an account? <Link to="/account" className={LINK}>Sign in</Link>
             </p>
         </form>

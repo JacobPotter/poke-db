@@ -61,9 +61,9 @@ export function SubscribeForm({email, onEmailChange, onSubmit, mutation}: Subscr
             <p className="text-xs text-sky-800 dark:text-sky-200/70">
                 We'll email you a link to confirm. You won't get anything else until you click it.
             </p>
-            <p className="text-[11px] text-sky-200/70">
+            <p className="text-xs text-sky-800 dark:text-sky-200/70">
                 Rather manage it from an account?{" "}
-                <Link to="/account?mode=register" className="underline text-amber-300 hover:text-amber-200">
+                <Link to="/account?mode=register" className="underline text-amber-800 dark:text-amber-300 hover:text-amber-900 dark:hover:text-amber-200">
                     Create one
                 </Link>
             </p>
