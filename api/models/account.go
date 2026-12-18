@@ -2,14 +2,15 @@ package models
 
 import "time"
 
-// User is a PokeDB account. A row without a PasswordHash is a sign-up whose
-// owner hasn't followed the emailed link yet: setting a password through that
-// link is what proves the address, so a verified account always has one.
+// User is a PokeDB account. EmailVerifiedAt is nil until the owner proves the
+// address, by setting a password from the emailed link or by signing in with a
+// provider that has verified it.
 type User struct {
 	ID    uint   `gorm:"primaryKey"`
 	Email string `gorm:"uniqueIndex;not null"`
-	// PasswordHash is an argon2id hash in PHC string format, or empty until the
-	// owner sets a password from the emailed link.
+	// PasswordHash is an argon2id hash in PHC string format. It is empty until
+	// the owner sets a password from an emailed link, so also for accounts that
+	// only sign in with a provider.
 	PasswordHash    string
 	EmailVerifiedAt *time.Time
 	// PasswordTokenHash is the SHA-256 of the latest sign-up or reset link's
@@ -29,6 +30,19 @@ type Session struct {
 	UserID    uint      `gorm:"index;not null"`
 	User      *User     `gorm:"constraint:OnDelete:CASCADE" json:"-"`
 	ExpiresAt time.Time `gorm:"index;not null"`
+	CreatedAt time.Time
+}
+
+// Identity links a Google or GitHub login to an account. Subject is the
+// provider's permanent ID for the person; Email is the address it had when it
+// was linked. No provider tokens are stored.
+type Identity struct {
+	ID        uint   `gorm:"primaryKey"`
+	UserID    uint   `gorm:"index;not null"`
+	User      *User  `gorm:"constraint:OnDelete:CASCADE" json:"-"`
+	Provider  string `gorm:"uniqueIndex:idx_identities_provider_subject;not null"`
+	Subject   string `gorm:"uniqueIndex:idx_identities_provider_subject;not null"`
+	Email     string `gorm:"not null"`
 	CreatedAt time.Time
 }
 
@@ -52,9 +66,11 @@ type LoginRequest struct {
 }
 
 // DeleteAccountRequest is the body of DELETE /account. The password is asked
-// again so a borrowed, signed-in browser can't delete the account.
+// again so a borrowed, signed-in browser can't delete the account. An account
+// without a password sends its email address instead.
 type DeleteAccountRequest struct {
-	Password string `json:"password"`
+	Password string `json:"password,omitempty"`
+	Email    string `json:"email,omitempty" example:"ash@example.com"`
 }
 
 // NewsletterPreferenceRequest is the body of PUT /account/newsletter.
@@ -81,4 +97,13 @@ type AccountResponse struct {
 	Email      string          `json:"email" example:"ash@example.com"`
 	CreatedAt  time.Time       `json:"createdAt"`
 	Newsletter NewsletterState `json:"newsletter" enums:"none,pending,subscribed,unsubscribed"`
+	// HasPassword is false for accounts that only sign in with a provider.
+	HasPassword bool `json:"hasPassword"`
+	// Providers are the linked sign-in providers.
+	Providers []string `json:"providers" example:"google,github"`
+}
+
+// ProvidersResponse lists the sign-in providers the site offers.
+type ProvidersResponse struct {
+	Providers []string `json:"providers" example:"google,github"`
 }

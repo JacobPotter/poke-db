@@ -64,7 +64,7 @@ var passwordLinkCopy = map[linkKind]passwordLinkData{
 	linkAlreadyRegistered: {
 		Subject:  "You already have a PokeDB account",
 		Heading:  "You already have an account",
-		Intro:    "Someone (hopefully you) tried to sign up for PokeDB with this address, but it already has an account. Sign in with your password, or choose a new one here.",
+		Intro:    "Someone (hopefully you) tried to sign up for PokeDB with this address, but it already has an account. Sign in as usual, or choose a new password here.",
 		Button:   "Choose a new password",
 		Validity: "This link works for 1 hour and can be used once.",
 		Ignore:   "If this wasn't you, ignore this email. Nothing has changed.",
@@ -73,7 +73,7 @@ var passwordLinkCopy = map[linkKind]passwordLinkData{
 
 func (s *Service) passwordLinkMessage(email, token string, kind linkKind) pokemail.Message {
 	data := passwordLinkCopy[kind]
-	data.LinkURL = s.pageURL("password", token)
+	data.LinkURL = s.AccountURL(url.Values{"password": {token}})
 	data.HomeURL = s.baseURL.String()
 	var text, html bytes.Buffer
 	// The templates are fixed and their data is plain strings, so they can't fail.
@@ -82,12 +82,11 @@ func (s *Service) passwordLinkMessage(email, token string, kind linkKind) pokema
 	return pokemail.Message{To: email, Subject: data.Subject, Text: text.String(), HTML: html.String()}
 }
 
-// pageURL returns the account page on the public site with one query value.
-// Links land on the page, not the API, so mail scanners that fetch URLs
-// can't use them.
-func (s *Service) pageURL(key, value string) string {
+// AccountURL returns the account page on the public site. Emailed links land on
+// the page, not the API, so mail scanners that fetch URLs can't use them.
+func (s *Service) AccountURL(query url.Values) string {
 	u := *s.baseURL
 	u.Path += "/account"
-	u.RawQuery = url.Values{key: {value}}.Encode()
+	u.RawQuery = query.Encode()
 	return u.String()
 }

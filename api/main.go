@@ -199,16 +199,19 @@ func connectNewsletter(sender mail.Sender) *newsletter.Service {
 
 // connectAccounts builds the account service. Its emails link to
 // NEWSLETTER_BASE_URL, the public site address, which also decides whether
-// session cookies are Secure. It returns nil when sender is nil or the URL is
+// session cookies are Secure. Google and GitHub sign-in turn on when their
+// OAUTH_* client ID and secret are set. It returns nil when sender is nil or the URL is
 // invalid.
 func connectAccounts(sender mail.Sender) *accounts.Service {
 	if sender == nil {
 		return nil
 	}
-	svc, err := accounts.NewService(models.DB, sender, os.Getenv("NEWSLETTER_BASE_URL"))
+	svc, err := accounts.NewService(models.DB, sender, os.Getenv("NEWSLETTER_BASE_URL"),
+		accounts.WithProviders(accounts.ProvidersFromEnv(os.Getenv)...))
 	if err != nil {
 		slog.Warn("accounts disabled", "error", err)
 		return nil
 	}
+	slog.Info("accounts enabled", "providers", svc.Providers())
 	return svc
 }
