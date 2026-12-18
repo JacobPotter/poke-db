@@ -136,4 +136,45 @@ describe("AccountPage", () => {
         await userEvent.click(screen.button("Delete my account"));
         await vi.waitFor(() => expect(screen.text()).toContain("Your account is deleted."));
     });
+
+    it.each([{}, {mode: "register"}])("offers the configured providers (%o)", async (params) => {
+        const screen = renderPage(params as Record<string, string>);
+        const links = () => [...screen.desktop().querySelectorAll<HTMLAnchorElement>("a[href*='/oauth/']")];
+        await vi.waitFor(() => expect(links().map((a) => [a.textContent, a.getAttribute("href")])).toEqual([
+            ["Continue with Google", "/api/v1/account/oauth/google/start"],
+            ["Continue with GitHub", "/api/v1/account/oauth/github/start"],
+        ]));
+    });
+
+    it("offers no providers when none are configured", async () => {
+        worker.use(http.get("/api/v1/account/providers", () => HttpResponse.json({providers: []})));
+        const screen = renderPage();
+        await vi.waitFor(() => expect(screen.button("Sign in")).toBeTruthy());
+        expect(screen.text()).not.toContain("Continue with");
+    });
+
+    it.each([
+        ["cancelled", "You cancelled the sign-in."],
+        ["unverified", "That account has no verified email address."],
+        ["anything-else", "We couldn't sign you in."],
+    ])("explains a provider sign-in that failed (%s)", async (code, message) => {
+        const screen = renderPage({oauthError: code});
+        await vi.waitFor(() => expect(screen.desktop().querySelector("[role=alert]")?.textContent).toContain(message));
+    });
+
+    it("confirms deleting an account without a password by its address", async () => {
+        worker.use(http.get("/api/v1/account", () =>
+            HttpResponse.json({...MOCK_ACCOUNT, hasPassword: false, providers: ["github"]})));
+        let sent: unknown = null;
+        worker.events.on("request:start", async ({request}) => {
+            if (request.method === "DELETE") sent = await request.clone().json();
+        });
+        const screen = renderPage();
+        await vi.waitFor(() => expect(screen.text()).toContain("Signs in with GitHub"));
+        await userEvent.click(screen.button("Delete account…"));
+        await userEvent.fill(screen.input("delete-email"), "ash@example.com");
+        await userEvent.click(screen.button("Delete my account"));
+        await vi.waitFor(() => expect(screen.text()).toContain("Your account is deleted."));
+        expect(sent).toEqual({email: "ash@example.com"});
+    });
 });

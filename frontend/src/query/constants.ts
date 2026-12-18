@@ -3,6 +3,7 @@ export const QUERY_KEYS = {
     moveType: "moveType",
     evolutionChain: "evolutionChain",
     moves: "moves",
-    account: "account"
+    account: "account",
+    accountProviders: "accountProviders"
 }
 

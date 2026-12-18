@@ -78,6 +78,11 @@ services:
       SMTP_TLS_MODE: none
       MAIL_FROM: PokeDB <newsletter@pokedb.local>
       NEWSLETTER_BASE_URL: http://localhost:3000
+      # Google and GitHub sign-in turn on when both values of a pair are set in your shell or .env.
+      OAUTH_GOOGLE_CLIENT_ID: ${OAUTH_GOOGLE_CLIENT_ID:-}
+      OAUTH_GOOGLE_CLIENT_SECRET: ${OAUTH_GOOGLE_CLIENT_SECRET:-}
+      OAUTH_GITHUB_CLIENT_ID: ${OAUTH_GITHUB_CLIENT_ID:-}
+      OAUTH_GITHUB_CLIENT_SECRET: ${OAUTH_GITHUB_CLIENT_SECRET:-}
       # For `docker compose exec api /app/newsletter send-weekly`: Ollama on the host.
       # To use a hosted model instead, set LLM_PROVIDER=anthropic with ANTHROPIC_API_KEY,
       # or LLM_PROVIDER=gemini with GEMINI_API_KEY (e.g. in a git-ignored compose.override.yml).

@@ -39,12 +39,15 @@ root-level build tool; commands are run from `api/`, `frontend/`, or the reposit
     `api/newsletter/templates/` and `api/accounts/templates/` (embedded with `go:embed`): each HTML email defines
     `title`, `card` and optionally `width`/`preheader` for the shared `api/mail/templates/layout.html.tmpl` shell
     (parsed with `mail.HTMLTemplate`), with a plain-text `.txt.tmpl` alongside.
-  - **Accounts**: Email and password accounts (`api/accounts`, `/api/v1/account/...`). Sign-up and password reset both
+  - **Accounts**: Email and password accounts, plus Google and GitHub sign-in (`api/accounts`, `/api/v1/account/...`). Sign-up and password reset both
     email a single-use link to `/account?password=<token>`, and the password is set from that link, so an address is
     proved before it gets a password. Passwords are argon2id (`golang.org/x/crypto/argon2`). Sessions are Postgres rows
     holding the token's SHA-256, sent as the `pokedb_session` cookie (`HttpOnly`, `SameSite=Lax`, path `/api/`, `Secure`
     when `NEWSLETTER_BASE_URL` is https). Account writes need a JSON body. An account owns the `Subscriber` row with its
-    address. Uses the same SMTP settings as the newsletter, and returns `503` without them.
+    address. Uses the same SMTP settings as the newsletter, and returns `503` without them. Provider sign-in
+    (`accounts/oauth.go`) is the authorization code flow with PKCE over plain net/http; each provider turns on when its
+    `OAUTH_GOOGLE_CLIENT_ID`/`_SECRET` or `OAUTH_GITHUB_CLIENT_ID`/`_SECRET` pair is set. It links by the provider's
+    verified email, so an account can have no password. Tests point `accounts.Provider` URLs at an `httptest` server.
 - **Frontend (`/frontend`)**:
   - **Runtime & Build**: Node.js 18+ (tested with Node 23 & npm 10), Vite 5, TypeScript 5.5, Tailwind CSS 3.4.
   - **State & Data Fetching**: `@tanstack/react-query` v5, `axios-hooks`.
@@ -137,7 +140,7 @@ psql -h localhost -U postgres -d pokedb -f api/seed/mock-dump.sql
 
 ### Split Migration Architecture
 Database migrations are split into two stages:
-1. **Core Models (`models.ConnectDatabase()`)**: Executed on API server startup and integration test initialization. Runs `AutoMigrate` for `PokemonSpecies`, `Pokemon`, `PokemonAbility`, `MoveType`, `Item`, `Move`, `Location`, `Region`, `EvolutionTrigger`, `Subscriber`, `NewsletterIssue`, `NewsletterDelivery`, `User` and `Session`.
+1. **Core Models (`models.ConnectDatabase()`)**: Executed on API server startup and integration test initialization. Runs `AutoMigrate` for `PokemonSpecies`, `Pokemon`, `PokemonAbility`, `MoveType`, `Item`, `Move`, `Location`, `Region`, `EvolutionTrigger`, `Subscriber`, `NewsletterIssue`, `NewsletterDelivery`, `User`, `Session` and `Identity`.
 2. **Evolution Graph Models (`models.MigrateAll()`)**: Creates `EvolutionChain`, `EvolutionChainLink`, and `EvolutionDetails`. `EvolutionDetails` requires a `NULLS NOT DISTINCT` unique index (PostgreSQL 15+). The worker runs this migration at startup; the PostSync dispatcher hook runs before it consumes seed tasks.
 
 ### Ingestion Subsystem (`api/refresh`)
@@ -186,7 +189,7 @@ are retried by the worker. The worker flushes `poke:*` response cache keys when 
     (`/newsletter`) signs people up and handles the `?confirm=` / `?unsubscribe=` links from emails; the envelope
     button in the Pokédex header (`ui/NewsletterButton.tsx`) links to it. `AccountPage` (`/account`) signs people
     up (`?mode=register`), in and out, resets passwords (`?mode=forgot`), handles `?password=` links from account
-    emails, and shows the account; the person button in the header (`ui/AccountButton.tsx`) links to it.
+    emails and `?oauthError=` from a failed provider sign-in, and shows the account; the person button in the header (`ui/AccountButton.tsx`) links to it.
   - `pokemon/` — Domain components for Pokémon listing, details, and evolution summaries.
   - `moveTypes/` — Type charts and effectiveness summaries.
   - `ui/` — Base UI primitives, Pokédex frame, buttons, skeletons.

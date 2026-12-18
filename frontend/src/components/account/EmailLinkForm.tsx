@@ -1,3 +1,4 @@
+import {ReactNode} from "react";
 import {Link} from "react-router-dom";
 import {apiErrorMessage} from "@/query/api/errors.ts";
 import {Result} from "../newsletter/Result.tsx";
@@ -12,13 +13,16 @@ export interface EmailLinkFormProps {
     onEmailChange: (email: string) => void;
     onSubmit: SubmitHandler;
     mutation: EmailMutation;
+    /** Shown under the form. */
+    children?: ReactNode;
 }
 
 /**
  * EmailLinkForm asks for an address and emails it a link: to finish signing
  * up, or to reset a forgotten password.
  */
-export function EmailLinkForm({title, button, note, email, onEmailChange, onSubmit, mutation}: EmailLinkFormProps) {
+export function EmailLinkForm(props: EmailLinkFormProps) {
+    const {title, button, note, email, onEmailChange, onSubmit, mutation, children} = props;
     if (mutation.isSuccess) {
         return <Result ok title="Check your inbox" message={mutation.data.message}/>;
     }
@@ -35,6 +39,7 @@ export function EmailLinkForm({title, button, note, email, onEmailChange, onSubm
             <p className="text-xs text-sky-800 dark:text-sky-200/80">
                 Already have an account? <Link to="/account" className={LINK}>Sign in</Link>
             </p>
+            {children}
         </form>
     );
 }
