@@ -165,12 +165,14 @@ func (h *PokemonHandler) ListPokemon(c *gin.Context) {
 	}
 
 	if queryParams.PokemonTypeId != 0 {
-		tx = tx.InnerJoins("JOIN pokemons p ON p.pokemon_species_id = pokemon_species.id").
-			Where(
-				"p.primary_type_id = ? or p.secondary_type_id = ?",
-				queryParams.PokemonTypeId,
-				queryParams.PokemonTypeId,
-			)
+		// A subquery, not a join: a species whose forms share the type
+		// (Gengar and Mega Gengar) must still count, and list, once.
+		tx = tx.Where(
+			"pokemon_species.id IN (?)",
+			h.db.Model(&models.Pokemon{}).
+				Select("pokemon_species_id").
+				Where("primary_type_id = ? OR secondary_type_id = ?", queryParams.PokemonTypeId, queryParams.PokemonTypeId),
+		)
 	}
 
 	tx = tx.Count(&count)

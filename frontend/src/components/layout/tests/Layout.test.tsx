@@ -62,7 +62,7 @@ describe("Layout", () => {
         expect(getByTestId("outlet")).not.toBeNull();
     });
 
-    it("should provide desktop height chain constraints with minimum height floor and overflow scrolling", () => {
+    it("should make the page exactly one viewport tall at every size, with no page scrolling", () => {
         const darkModeContextValue = {
             dark: false, toggleDarkMode: () => {
             }
@@ -82,19 +82,24 @@ describe("Layout", () => {
 
         const {container} = render(<TestComponent/>);
 
+        // One dynamic viewport tall at every size; only the Pokédex screens scroll inside
         const outerWrapper = container.firstChild as HTMLElement;
-        expect(outerWrapper.className).toContain("w-full");
-        expect(outerWrapper.className).toContain("min-h-screen");
-        // Below md the page scrolls instead of locking the Pokédex to one screen
-        expect(outerWrapper.className).not.toMatch(/(^| )overflow-hidden/);
-        expect(outerWrapper.className).toContain("md:h-screen");
-        expect(outerWrapper.className).toContain("md:max-h-screen");
+        const outerClasses = outerWrapper.className.split(" ");
+        expect(outerClasses).toContain("w-full");
+        expect(outerClasses).toContain("overflow-hidden");
+        // 100vh for browsers without dvh, and dvh behind supports-[] where it exists: Tailwind emits .h-dvh before
+        // .h-screen, so a plain h-screen h-dvh pair would always resolve to 100vh
+        expect(outerClasses).toContain("h-screen");
+        expect(outerClasses).toContain("supports-[height:100dvh]:h-dvh");
+        expect(outerClasses).not.toContain("h-dvh");
+        expect(getComputedStyle(outerWrapper).height).toBe(`${window.innerHeight}px`);
+        expect(outerWrapper.className).not.toMatch(/min-h-|overflow-y-auto/);
 
-        const contentContainer = container.querySelector(".min-h-screen.md\\:min-h-\\[580px\\]");
-        expect(contentContainer).not.toBeNull();
-        expect(contentContainer?.className).toContain("md:h-screen");
-        expect(contentContainer?.className).toContain("md:max-h-screen");
-        expect(contentContainer?.className).toContain("md:overflow-y-auto");
+        const contentContainer = outerWrapper.firstElementChild as HTMLElement;
+        const contentClasses = contentContainer.className.split(" ");
+        expect(contentClasses).toContain("h-full");
+        // No 580px floor and no scrolling of its own, at any size
+        expect(contentContainer.className).not.toMatch(/min-h-|overflow-y-auto/);
 
         const mainElement = container.querySelector("main");
         expect(mainElement).not.toBeNull();

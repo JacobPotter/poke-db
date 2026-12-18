@@ -21,7 +21,7 @@ export const KeyboardButtonContainer: FC<PropsWithChildren<Sizeable & { classNam
                                                                                                   }) => (
     <section
         data-testid="keyboard-button-container"
-        className={`${size === 'small' ? 'row-span-1' : 'row-span-2'} shrink-0 p-1.5 sm:p-2 bg-slate-300 dark:bg-slate-950/90 border-2 border-slate-400 dark:border-slate-800 rounded-xl flex items-center justify-center shadow-inner w-full ${className}`}
+        className={`${size === 'small' ? 'row-span-1' : 'row-span-2'} shrink-0 p-0.5 short:p-0.5 sm:p-2 squat:p-1 bg-slate-300 dark:bg-slate-950/90 border-2 border-slate-400 dark:border-slate-800 rounded-xl flex items-center justify-center shadow-inner w-full ${className}`}
     >
         {children}
     </section>
@@ -67,7 +67,7 @@ export const KeyboardButton: FC<PropsWithChildren<KeyboardButtonProps & Sizeable
                 title={accessibleLabel}
                 onClick={onClick}
                 disabled={disabled}
-                className={`w-full text-center font-bold uppercase transition-all duration-100 focus:outline-none focus:ring-2 focus:ring-amber-400 select-none shadow-md ${variantStyles} ${
+                className={`w-full min-h-11 md:min-h-[auto] text-center font-bold uppercase transition-all duration-100 focus:outline-none focus:ring-2 focus:ring-amber-400 select-none shadow-md ${variantStyles} ${
                     disabled
                         ? "opacity-30 cursor-not-allowed bg-slate-700 text-slate-400 border-b-2 border-b-slate-800 pointer-events-none"
                         : "active:border-b-1 active:translate-y-0.5 hover:brightness-105 active:shadow-inner cursor-pointer"

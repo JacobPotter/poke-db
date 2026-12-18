@@ -42,7 +42,7 @@ const DamageGroup: FC<DamageGroupProps> = ({
                     ))}
                 </div>
             ) : (
-                <span className="text-xs text-white/60 italic font-mono">None (0 types)</span>
+                <span className="text-xs text-white/90 dark:text-white/60 italic font-mono">None (0 types)</span>
             )}
         </div>
     );
@@ -54,16 +54,16 @@ export const TypesSummary = ({moveType}: { moveType?: MoveType }) => {
     if (!moveType) {
         return (
             <div className="flex items-center justify-center h-full">
-                <h1 className="text-4xl sm:text-6xl font-bold font-mono text-sky-200">No Type Data</h1>
+                <h1 className="text-4xl sm:text-6xl font-bold font-mono text-sky-800 dark:text-sky-200">No Type Data</h1>
             </div>
         );
     }
 
     return (
-        <div className="flex flex-col h-full justify-between font-mono text-sky-50 p-1 sm:p-2">
+        <div className="flex flex-col h-full justify-between font-mono text-slate-900 dark:text-sky-50 p-1 sm:p-2">
             {/* Header info */}
             <div className="flex items-center justify-between border-b border-sky-600/50 pb-2 mb-2">
-                <h1 className="text-xl sm:text-2xl md:text-3xl font-extrabold tracking-tight text-white flex items-center gap-2">
+                <h1 className="text-xl sm:text-2xl md:text-3xl font-extrabold tracking-tight text-slate-900 dark:text-white flex items-center gap-2">
                     <span>Type: {capitalize(moveType.name)}</span>
                 </h1>
                 <div className="flex items-center justify-center">
@@ -80,7 +80,7 @@ export const TypesSummary = ({moveType}: { moveType?: MoveType }) => {
                 {/* Attacking / Damage To */}
                 <div className="flex flex-col gap-2">
                     <span
-                        className="text-xs uppercase font-bold tracking-wider text-sky-300">Offensive (Attacking)</span>
+                        className="text-xs uppercase font-bold tracking-wider text-sky-800 dark:text-sky-300">Offensive (Attacking)</span>
                     <DamageGroup
                         title="Double Damage To"
                         multiplier="2x"
@@ -110,7 +110,7 @@ export const TypesSummary = ({moveType}: { moveType?: MoveType }) => {
                 {/* Defending / Damage From */}
                 <div className="flex flex-col gap-2">
                     <span
-                        className="text-xs uppercase font-bold tracking-wider text-sky-300">Defensive (Defending)</span>
+                        className="text-xs uppercase font-bold tracking-wider text-sky-800 dark:text-sky-300">Defensive (Defending)</span>
                     <DamageGroup
                         title="Double Damage From"
                         multiplier="2x"

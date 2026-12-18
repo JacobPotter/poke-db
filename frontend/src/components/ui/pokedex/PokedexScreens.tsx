@@ -44,30 +44,43 @@ const RightScreenLoading: React.FC = () => {
     );
 };
 
-export const LeftScreenContainer: React.FC<PropsWithChildren<Loadable & SwipeHandlers>> = ({
+interface ScreenLabel {
+    /** Accessible name of the screen's scroll area. The area is always a focus stop (tabIndex 0): Safari doesn't make
+     *  overflowing scrollers focusable, and the page itself never scrolls, so this is how keyboards reach the content. */
+    label?: string;
+}
+
+export const LeftScreenContainer: React.FC<PropsWithChildren<Loadable & SwipeHandlers & ScreenLabel>> = ({
                                                                                               children,
                                                                                               loading,
                                                                                               onSwipeLeft,
-                                                                                              onSwipeRight
+                                                                                              onSwipeRight,
+                                                                                              label = "Main screen"
                                                                                           }) => {
     const swipeHandlers = useSwipe({onSwipeLeft, onSwipeRight});
     const swipeable = Boolean(onSwipeLeft || onSwipeRight);
     return (
         <div data-testid="left-screen-container"
              {...(swipeable ? swipeHandlers : {})}
-             className={`flex flex-col justify-between w-full h-full min-h-0 flex-1 flex-grow ${swipeable ? "touch-pan-y" : ""}`}>
+             className={`flex flex-col justify-between w-full h-auto md:h-full min-h-0 flex-1 flex-grow ${swipeable ? "touch-pan-y" : ""}`}>
             {/* Unified Screen Housing: Johto Upper Lid on mobile (< md), Kanto White Beveled Housing on desktop (>= md) */}
             <div
-                className="flex flex-col justify-between bg-slate-200 dark:bg-slate-800/90 dark:md:bg-slate-300 border-2 md:border-4 border-slate-400 dark:border-slate-700 dark:md:border-slate-400 rounded-xl md:rounded-2xl p-1.5 sm:p-2 md:p-3 shadow-xl min-h-80 sm:min-h-96 short:min-h-[220px] md:h-full md:min-h-0 flex-1 flex-grow relative">
+                className="flex flex-col justify-between bg-slate-200 dark:bg-slate-800/90 dark:md:bg-slate-300 border-2 md:border-4 border-slate-400 dark:border-slate-700 dark:md:border-slate-400 rounded-xl md:rounded-2xl p-1 short:p-1 sm:p-2 md:p-3 squat:p-2 shadow-xl min-h-0 md:h-full flex-1 flex-grow relative">
                 {/* Desktop Top Bezel Sensor Dots (>= md) */}
-                <div aria-hidden="true" className="hidden md:flex justify-center items-center gap-4 pb-1.5 shrink-0">
+                <div aria-hidden="true" className="hidden md:flex squat:hidden justify-center items-center gap-4 pb-1.5 shrink-0">
                     <div className="w-2.5 h-2.5 rounded-full bg-red-600 border border-red-800 shadow-sm"></div>
                     <div className="w-2.5 h-2.5 rounded-full bg-red-600 border border-red-800 shadow-sm"></div>
                 </div>
 
-                {/* Inner Screen Viewport */}
+                {/* Inner Screen Viewport: the only part of the upper lid that scrolls. It needs its own
+                    touch-pan-y: a scroll container ignores its ancestors' touch-action, so without it the browser
+                    takes a sideways swipe as a pan and sends pointercancel instead of pointerup. The outer
+                    container keeps it too, for swipes that start on the bezel. */}
                 <div
-                    className="flex-grow flex-1 flex flex-col justify-between md:border-2 md:border-sky-400 dark:md:border-slate-700/80 bg-sky-200 dark:bg-slate-900/95 text-slate-900 dark:text-sky-50 md:shadow-inner md:rounded-xl p-1.5 sm:p-2 md:p-2.5 overflow-y-auto overflow-x-hidden min-h-0">
+                    role="region"
+                    aria-label={label}
+                    tabIndex={0}
+                    className={`focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-amber-400 flex-grow flex-1 flex flex-col justify-between md:border-2 md:border-sky-400 dark:md:border-slate-700/80 bg-sky-200 dark:bg-slate-900/95 text-slate-900 dark:text-sky-50 md:shadow-inner md:rounded-xl p-1.5 sm:p-2 md:p-2.5 overflow-y-auto overscroll-contain overflow-x-hidden min-h-0 ${swipeable ? "touch-pan-y" : ""}`}>
                     {loading ? <LeftScreenLoading/> : children}
                 </div>
 
@@ -97,27 +110,24 @@ export const LeftScreenContainer: React.FC<PropsWithChildren<Loadable & SwipeHan
                     </div>
                 </div>
 
-                {/* Mobile Screen Status Dots (< md) */}
-                <div
-                    aria-hidden="true"
-                    className="md:hidden flex justify-center items-center gap-2 pt-1 border-t border-sky-200 dark:border-slate-800/80 mt-1">
-                    <div className="w-1.5 h-1.5 rounded-full bg-emerald-400 border border-emerald-600 shadow-sm"></div>
-                    <div className="w-1.5 h-1.5 rounded-full bg-amber-400 border border-amber-600 shadow-sm"></div>
-                    <div className="w-1.5 h-1.5 rounded-full bg-rose-500 border border-rose-700 shadow-sm"></div>
-                </div>
             </div>
         </div>
     );
 };
 
-export const RightScreenContainer: React.FC<PropsWithChildren<Sizeable & Loadable>> = ({
+export const RightScreenContainer: React.FC<PropsWithChildren<Sizeable & Loadable & ScreenLabel>> = ({
                                                                                            children,
                                                                                            loading = false,
-                                                                                           size = 'small'
+                                                                                           size = 'small',
+                                                                                           label = "Details screen"
                                                                                        }) => (
+    // Flexes into the height the clamshell or desktop panel leaves it, and scrolls inside at every size.
     <div
         data-testid="right-screen-container"
-        className={`min-h-[22rem] short:min-h-0 md:min-h-0 border-slate-400 dark:border-slate-700/80 border-2 md:border-4 bg-sky-200 dark:bg-slate-900/95 text-slate-900 dark:text-sky-50 shadow-inner rounded-xl md:rounded-2xl md:overflow-y-auto overflow-x-hidden p-1.5 sm:p-2 md:p-2.5 lg:p-3 flex-1 flex-grow flex flex-col justify-between w-full md:h-full ${size === 'small' ? "md:row-span-5" : 'md:row-span-6'}`}>
+        role="region"
+        aria-label={label}
+        tabIndex={0}
+        className={`focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-amber-400 min-h-0 border-slate-400 dark:border-slate-700/80 border-2 md:border-4 bg-sky-200 dark:bg-slate-900/95 text-slate-900 dark:text-sky-50 shadow-inner rounded-xl md:rounded-2xl overflow-y-auto overscroll-contain overflow-x-hidden p-1.5 sm:p-2 md:p-2.5 lg:p-3 flex-1 flex-grow flex flex-col justify-between w-full md:h-full ${size === 'small' ? "md:row-span-5" : 'md:row-span-6'}`}>
         {loading ? <RightScreenLoading/> : children}
     </div>
 );

@@ -51,16 +51,16 @@ export function NewsletterPage() {
 
     return (
         <Pokedex>
-            <Pokedex.LeftScreen>
+            <Pokedex.LeftScreen label="About the newsletter">
                 <About/>
             </Pokedex.LeftScreen>
             <Pokedex.LeftControls statusText="MAIL" statusLabel="Mode"/>
-            <Pokedex.RightScreen size={"large"}>
+            <Pokedex.RightScreen label="Newsletter sign-up" size={"large"}>
                 {screen}
             </Pokedex.RightScreen>
             <Pokedex.KeyboardButtons size={"small"}>
                 <div className="flex items-center justify-between w-full gap-2">
-                    <Pokedex.DualPillVents className="hidden sm:flex flex-shrink-0"/>
+                    <Pokedex.DualPillVents className="hidden sm:flex short:hidden flex-shrink-0"/>
                     <Pokedex.KeyboardButton
                         prefixIcon={<ArrowLeftIcon className="w-4 h-4"/>}
                         variant="silver"
@@ -77,20 +77,20 @@ export function NewsletterPage() {
 
 function About() {
     return (
-        <div className="flex flex-col gap-2 sm:gap-3 font-mono text-sky-50 p-1 sm:p-2">
+        <div className="flex flex-col gap-2 sm:gap-3 font-mono text-slate-900 dark:text-sky-50 p-1 sm:p-2">
             <h1 className="text-lg sm:text-xl font-bold flex items-center gap-2 border-b border-sky-600/50 pb-1.5">
-                <EnvelopeIcon className="w-5 h-5 text-amber-400 shrink-0"/>
+                <EnvelopeIcon className="w-5 h-5 text-amber-800 dark:text-amber-400 shrink-0"/>
                 <span>Pokémon of the Week</span>
             </h1>
             <p className="text-xs sm:text-sm leading-relaxed">
                 Every Monday we pick a random Pokémon and email you its fact sheet.
             </p>
-            <ul className="text-xs sm:text-sm leading-relaxed list-disc pl-5 space-y-1 text-sky-100">
+            <ul className="text-xs sm:text-sm leading-relaxed list-disc pl-5 space-y-1 text-slate-900 dark:text-sky-100">
                 <li>Artwork, type, size and abilities</li>
                 <li>Base stats at a glance</li>
                 <li>A Pokédex entry, fun facts and a battle tip</li>
             </ul>
-            <p className="text-xs sm:text-xs text-sky-200/80 leading-relaxed">
+            <p className="text-xs sm:text-xs text-sky-800 dark:text-sky-200/80 leading-relaxed">
                 The facts and stats come straight from PokeDB. The fun facts and tips are written by an AI model from
                 that data. One email a week, and every email has an unsubscribe link.
             </p>

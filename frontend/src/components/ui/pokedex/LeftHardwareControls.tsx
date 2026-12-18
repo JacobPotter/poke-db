@@ -31,7 +31,7 @@ export const DPad: FC<DPadProps> = ({
         <div
             role="group"
             aria-label={ariaLabel}
-            className={`relative grid grid-cols-3 grid-rows-3 w-[132px] h-[132px] md:w-24 md:h-24 bg-transparent select-none ${className}`}
+            className={`relative grid grid-cols-3 grid-rows-3 w-[132px] h-[132px] md:w-24 md:h-24 squat:w-[72px] squat:h-[72px] slim:w-[72px] slim:h-[72px] bg-transparent select-none ${className}`}
         >
             {/* Unified Solid Matte Molded Cross Background */}
             <div
@@ -115,7 +115,7 @@ export const StatusDisplay: FC<StatusDisplayProps> = ({
             <div
                 role="status"
                 aria-label={`Status: ${text}`}
-                className="w-full min-w-[110px] sm:min-w-[140px] md:min-w-[165px] max-w-[250px] h-7 sm:h-8 md:h-10 px-2 sm:px-2.5 md:px-3.5 py-0.5 sm:py-1 md:py-1.5 bg-gradient-to-b from-emerald-400 to-emerald-500 dark:from-emerald-500 dark:to-emerald-600 border-2 border-emerald-800 dark:border-emerald-950 rounded-lg shadow-inner flex items-center justify-center select-none"
+                className="w-full min-w-[110px] sm:min-w-[140px] md:min-w-[165px] slim:min-w-0 squat:min-w-0 max-w-[250px] h-7 sm:h-8 md:h-10 px-2 sm:px-2.5 md:px-3.5 slim:px-2 py-0.5 sm:py-1 md:py-1.5 bg-gradient-to-b from-emerald-400 to-emerald-500 dark:from-emerald-500 dark:to-emerald-600 border-2 border-emerald-800 dark:border-emerald-950 rounded-lg shadow-inner flex items-center justify-center select-none"
             >
                 <span
                     className="font-mono font-bold text-xs sm:text-sm md:text-base text-slate-950 tracking-wider truncate drop-shadow-sm">
@@ -322,9 +322,10 @@ export const LeftHardwareControls: FC<LeftHardwareControlsProps> = ({
                         </span>
                     </div>
 
-                    {/* Middle Section: Grouped Pill Controls + Green LCD Readout */}
+                    {/* Middle Section: Grouped Pill Controls + Green LCD Readout. On narrow (slim) and short (squat)
+                        desktops it gives way to the D-pad, and a long readout ends in an ellipsis. */}
                     <div
-                        className="flex flex-col items-center gap-1 flex-grow max-w-[250px] sm:max-w-[290px] md:max-w-[325px]">
+                        className="flex flex-col items-center gap-1 flex-grow max-w-[250px] sm:max-w-[290px] md:max-w-[325px] slim:min-w-0 squat:min-w-0">
                         {hasCustomPills ? (
                             <div className="flex items-center justify-center flex-wrap gap-1 sm:gap-1.5">
                                 {/* Summary View Pill */}

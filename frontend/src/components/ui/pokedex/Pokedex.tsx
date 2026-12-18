@@ -2,7 +2,14 @@ import React, {PropsWithChildren} from "react";
 import {LeftScreenContainer, RightScreenContainer} from "./PokedexScreens.tsx";
 import {TabButton, TabButtonContainer} from "./TabButton.tsx";
 import {DualPillVents, KeyboardButton, KeyboardButtonContainer} from "./KeyboardButton.tsx";
-import {BlackButton, DPad, LeftHardwareControls, PillButton, StatusDisplay} from "./LeftHardwareControls.tsx";
+import {
+    BlackButton,
+    DPad,
+    LeftHardwareControls,
+    type LeftHardwareControlsProps,
+    PillButton,
+    StatusDisplay
+} from "./LeftHardwareControls.tsx";
 import {DarkModeButton} from "../DarkModeButton.tsx";
 import {RefreshButton} from "../RefreshButton.tsx";
 import {PokedexNavButton} from "../PokedexNavButton.tsx";
@@ -43,12 +50,19 @@ export const PokedexRoot: React.FC<PokedexProps> = ({children, onRefresh, refres
     );
 
     const hasStructuredLayout = Boolean(leftScreen || rightScreen);
+    // The phone header shows the hardware controls' status text, since the clamshell leaves the controls out.
+    // Desktop renders the controls (default ones if the page passes none) whenever it has screens, so the phone
+    // LCD does the same with the controls' "READY" default: both layouts have the same single role="status".
+    const statusText = hasStructuredLayout
+        ? (leftControls?.props as LeftHardwareControlsProps | undefined)?.statusText ?? "READY"
+        : undefined;
+
     // Render one layout only: the screens hold forms and live regions, which must not exist twice.
     const isDesktop = useIsDesktop();
 
     return (
         <div
-            className="relative w-full md:h-full max-w-full flex flex-col justify-center items-center mx-auto px-0.5 sm:px-1 md:min-h-0 md:max-h-full">
+            className="relative w-full h-full min-h-0 max-w-full flex flex-col justify-start md:justify-center items-center mx-auto px-0.5 sm:px-1 md:max-h-full">
             {/* Mobile Johto Top Antenna / Carabiner Loop Handle (< md) */}
             {!isDesktop && (
             <div aria-hidden="true" className="md:hidden flex justify-center -mb-2 sm:-mb-2.5 z-30 relative shrink-0">
@@ -63,16 +77,16 @@ export const PokedexRoot: React.FC<PokedexProps> = ({children, onRefresh, refres
             {/* Main Pokédex Chassis Body */}
             <div
                 data-testid="pokedex-chassis"
-                className="relative bg-gradient-to-b from-red-600 via-red-600 to-red-700 dark:from-red-900 dark:via-red-950 dark:to-red-950 border-2 sm:border-4 border-red-800 dark:border-red-950 px-2 sm:px-3 md:px-5 lg:px-6 rounded-2xl md:rounded-3xl pt-1.5 sm:pt-2 md:pt-2.5 lg:pt-3 pb-1.5 sm:pb-2 md:pb-2.5 lg:pb-3 shadow-2xl dark:shadow-black/80 transition-colors flex flex-col justify-between w-full md:h-full flex-grow md:min-h-0 md:max-h-full overflow-hidden">
+                className="relative bg-gradient-to-b from-red-600 via-red-600 to-red-700 dark:from-red-900 dark:via-red-950 dark:to-red-950 border-2 sm:border-4 border-red-800 dark:border-red-950 px-2 sm:px-3 md:px-5 lg:px-6 rounded-2xl md:rounded-3xl pt-1.5 sm:pt-2 md:pt-2.5 lg:pt-3 pb-1.5 sm:pb-2 md:pb-2.5 lg:pb-3 squat:pt-1.5 squat:pb-1.5 shadow-2xl dark:shadow-black/80 transition-colors flex flex-col justify-between w-full flex-grow basis-0 min-h-0 md:basis-auto md:h-full md:max-h-full overflow-hidden">
 
                 {/* Desktop Top Stepped Chassis Header & Sensor Array (>= md) */}
                 {isDesktop && (
-                <div className="hidden md:flex items-center justify-between w-full mb-2 md:mb-2.5 px-1 shrink-0">
+                <div className="hidden md:flex items-center justify-between w-full mb-2 md:mb-2.5 squat:mb-1 px-1 shrink-0">
                     {/* Left Stepped Array: Glowing Blue Sensor Lens + LED Trio */}
                     <div aria-hidden="true" className="flex items-center gap-2.5 lg:gap-3.5">
                         {/* Large Glowing Blue Sensor Lens */}
                         <div
-                            className="relative w-11 h-11 lg:w-12 lg:h-12 rounded-full bg-gradient-to-br from-slate-100 via-slate-300 to-slate-500 border-2 border-slate-700 shadow-xl p-1 flex items-center justify-center">
+                            className="relative w-11 h-11 lg:w-12 lg:h-12 squat:w-7 squat:h-7 rounded-full bg-gradient-to-br from-slate-100 via-slate-300 to-slate-500 border-2 border-slate-700 shadow-xl p-1 squat:p-0.5 flex items-center justify-center">
                             <div
                                 className="relative w-full h-full rounded-full bg-gradient-to-br from-sky-400 via-blue-600 to-indigo-900 shadow-[inset_0_0_12px_rgba(255,255,255,0.7),0_0_14px_rgba(59,130,246,0.7)] overflow-hidden">
                                 {/* Specular White Highlight */}
@@ -115,24 +129,25 @@ export const PokedexRoot: React.FC<PokedexProps> = ({children, onRefresh, refres
                 </div>
                 )}
 
-                {/* Mobile Johto Header (< md) */}
+                {/* Mobile Johto Header (< md): [refresh][status LCD][newsletter][theme] in one row. The LCD stands in
+                    for the hardware controls' readout, which only the desktop layout renders, so each layout has
+                    one role="status". */}
                 {!isDesktop && (
-                <div className="md:hidden flex items-center justify-between px-1 mb-1">
-                    <div className="flex items-center gap-3">
-                        <div aria-hidden="true" className="flex items-center gap-1.5">
-                            <div
-                                className="w-3.5 h-3.5 rounded-full bg-gradient-to-br from-emerald-300 to-emerald-500 border border-emerald-700 shadow-sm"></div>
-                            <div className="w-2.5 h-2.5 rounded-full bg-red-500 border border-red-700 shadow-sm"></div>
-                            <div className="w-2.5 h-2.5 rounded-full bg-amber-400 border border-amber-700 shadow-sm"></div>
-                        </div>
-                        {onRefresh && (
-                            <RefreshButton onClick={onRefresh} ariaLabel={refreshLabel} title={refreshLabel}/>
+                <div className="md:hidden flex items-center gap-2 narrow:gap-1 px-1 mb-1">
+                    {onRefresh && (
+                        <RefreshButton onClick={onRefresh} ariaLabel={refreshLabel} title={refreshLabel}/>
+                    )}
+                    <div className="flex-1 min-w-0 flex justify-center">
+                        {statusText !== undefined && (
+                            <div data-testid="mobile-status" role="status" aria-label={`Status: ${statusText}`}
+                                 className="w-full min-w-0 max-w-44 h-7 px-2 narrow:px-1 rounded-lg border-2 border-emerald-800 dark:border-emerald-950 bg-gradient-to-b from-emerald-400 to-emerald-500 dark:from-emerald-500 dark:to-emerald-600 shadow-inner flex items-center justify-center">
+                                <span
+                                    className="font-mono font-bold text-xs text-slate-950 tracking-wider truncate narrow:text-[11px] narrow:tracking-normal">{statusText}</span>
+                            </div>
                         )}
                     </div>
-                    <div className="flex items-center gap-3">
-                        <PokedexNavButton/>
-                        <DarkModeButton/>
-                    </div>
+                    <PokedexNavButton/>
+                    <DarkModeButton/>
                 </div>
                 )}
 
@@ -171,7 +186,7 @@ export const PokedexRoot: React.FC<PokedexProps> = ({children, onRefresh, refres
                             className="hidden md:grid md:grid-cols-[1fr_auto_1fr] md:grid-rows-[1fr] gap-2 sm:gap-2.5 md:gap-2.5 lg:gap-3 items-stretch flex-grow h-full min-h-0 max-h-full">
                             {/* Left Panel: White Screen Frame + Left Lower Hardware Controls */}
                             <div
-                                className="flex flex-col gap-2 sm:gap-2.5 md:gap-2.5 lg:gap-3 justify-between h-full min-h-0 flex-1 flex-grow overflow-hidden">
+                                className="flex flex-col gap-2 sm:gap-2.5 md:gap-2.5 lg:gap-3 squat:gap-1.5 justify-between h-full min-h-0 flex-1 flex-grow overflow-hidden">
                                 {leftScreen}
                                 {leftControls || <LeftHardwareControls/>}
                             </div>
@@ -181,7 +196,7 @@ export const PokedexRoot: React.FC<PokedexProps> = ({children, onRefresh, refres
 
                             {/* Right Panel: Right Screen Viewport + 2x5 Keypad + Keyboard Controls */}
                             <div
-                                className="flex flex-col gap-2 sm:gap-2.5 md:gap-2.5 lg:gap-3 justify-between h-full min-h-0 flex-1 flex-grow overflow-hidden">
+                                className="flex flex-col gap-2 sm:gap-2.5 md:gap-2.5 lg:gap-3 squat:gap-1.5 justify-between h-full min-h-0 flex-1 flex-grow overflow-hidden">
                                 {rightScreen}
                                 {tabButtons}
                                 {keyboardButtons}
@@ -191,15 +206,16 @@ export const PokedexRoot: React.FC<PokedexProps> = ({children, onRefresh, refres
                         </>
                         )}
 
-                        {/* Mobile Clamshell Flow (< md). In portrait the two halves stack around the hinge, with
-                            the sprite screen and thumbnail slider in the upper lid; in phone landscape (`short`)
-                            they sit side by side, with the D-pad and view tabs at the top of the right half
-                            so they stay on screen. */}
+                        {/* Mobile Clamshell Flow (< md). The lids share the height left under the header and
+                            their screens flex and scroll inside, so the page never scrolls. In portrait the lids
+                            stack around the hinge 2:3, with the sprite screen and thumbnail slider in the upper
+                            lid; in phone landscape (`short`) they sit side by side as equal halves. The hardware
+                            controls stay on desktop: swipe, the thumbnails and the sprite cover them here. */}
                         {!isDesktop && (
                         <div data-testid="pokedex-mobile-clamshell"
-                             className="md:hidden flex flex-col short:flex-row short:items-start gap-1 sm:gap-1.5 short:gap-3 w-full flex-1 justify-between">
+                             className="md:hidden flex flex-col short:flex-row gap-1 short:gap-2 w-full flex-1 min-h-0 justify-start">
                             <div data-testid="clamshell-upper"
-                                 className="contents short:flex short:flex-col short:gap-1.5 short:w-1/2 short:min-w-0">
+                                 className="flex flex-col gap-1 min-h-0 min-w-0 basis-0 grow-[2] short:grow">
                                 {leftScreen}
 
                                 {/* The thumbnail slider sits in the upper lid, under the sprite screen */}
@@ -209,27 +225,26 @@ export const PokedexRoot: React.FC<PokedexProps> = ({children, onRefresh, refres
                                 <div
                                     data-testid="mobile-hinge"
                                     aria-hidden="true"
-                                    className="short:hidden my-0.5 sm:my-1 -mx-2 sm:-mx-3 w-[calc(100%+1rem)] sm:w-[calc(100%+1.5rem)] flex items-center justify-center shrink-0">
+                                    className="short:hidden my-0 -mx-2 sm:-mx-3 w-[calc(100%+1rem)] sm:w-[calc(100%+1.5rem)] flex items-center justify-center shrink-0">
                                     <div
-                                        className="relative w-full h-4 sm:h-5 rounded-none bg-gradient-to-b from-slate-700 via-slate-900 to-slate-800 border-y-2 border-slate-950 shadow-inner flex items-center justify-between px-2 sm:px-3">
+                                        className="relative w-full h-2.5 rounded-none bg-gradient-to-b from-slate-700 via-slate-900 to-slate-800 border-y-2 border-slate-950 shadow-inner flex items-center justify-between px-2 sm:px-3">
                                         <div
-                                            className="w-5 h-2.5 sm:w-6 sm:h-3 rounded-sm bg-gradient-to-r from-slate-600 via-slate-400 to-slate-600 border border-slate-900 shadow"></div>
+                                            className="w-5 h-1.5 sm:w-6 rounded-sm bg-gradient-to-r from-slate-600 via-slate-400 to-slate-600 border border-slate-900 shadow"></div>
                                         <div className="flex gap-1.5 sm:gap-2">
                                             <div className="w-1.5 h-1.5 rounded-full bg-slate-400 shadow-inner"></div>
                                             <div className="w-1.5 h-1.5 rounded-full bg-slate-400 shadow-inner"></div>
                                             <div className="w-1.5 h-1.5 rounded-full bg-slate-400 shadow-inner"></div>
                                         </div>
                                         <div
-                                            className="w-5 h-2.5 sm:w-6 sm:h-3 rounded-sm bg-gradient-to-r from-slate-600 via-slate-400 to-slate-600 border border-slate-900 shadow"></div>
+                                            className="w-5 h-1.5 sm:w-6 rounded-sm bg-gradient-to-r from-slate-600 via-slate-400 to-slate-600 border border-slate-900 shadow"></div>
                                     </div>
                                 </div>
                             </div>
 
                             <div data-testid="clamshell-lower"
-                                 className="contents short:flex short:flex-col-reverse short:justify-end short:gap-1.5 short:w-1/2 short:min-w-0">
+                                 className="flex flex-col gap-1 min-h-0 min-w-0 basis-0 grow-[3] short:grow">
                                 {rightScreen}
                                 {keyboardButtons}
-                                {leftControls}
                                 {otherChildren}
                             </div>
                         </div>
@@ -245,7 +260,7 @@ export const PokedexRoot: React.FC<PokedexProps> = ({children, onRefresh, refres
                 {!isDesktop && (
                 <div
                     aria-hidden="true"
-                    className="md:hidden mt-1 pt-1 pb-0.5 flex flex-col items-center justify-center border-t border-red-800/60 dark:border-red-950/80 shrink-0">
+                    className="hidden tall:flex mt-0.5 pt-0.5 flex-col items-center justify-center border-t border-red-800/60 dark:border-red-950/80 shrink-0">
                     <div
                         className="relative w-6 h-6 sm:w-7 sm:h-7 rounded-full border-2 border-red-800/80 dark:border-red-950/80 flex items-center justify-center bg-red-800/30 dark:bg-red-950/40 shadow-inner">
                         <div className="w-full h-0.5 bg-red-900/80 dark:bg-red-950 absolute"></div>

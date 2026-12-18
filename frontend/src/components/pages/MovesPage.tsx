@@ -11,19 +11,21 @@ export function MovesPage() {
                 statusLabel="Mode"
             />
             <Pokedex.RightScreen size={'large'}><ComingSoon/></Pokedex.RightScreen>
-            <Pokedex.TabButtons>
+            {/* These tabs and Previous/Next have no actions yet: hide the dead tab row on phones, and say they're off */}
+            <Pokedex.TabButtons className="hidden md:flex">
                 <Pokedex.TabButton type={'info'} label="Summary"/>
                 <Pokedex.TabButton type={'details'} label="Details"/>
                 <Pokedex.TabButton type={'other'} label="Evolutions"/>
                 <Pokedex.TabButton type={'refresh'} label="Refresh"/>
             </Pokedex.TabButtons>
-            <Pokedex.KeyboardButtons size={"small"}>
+            <Pokedex.KeyboardButtons size={"small"} className="hidden md:flex">
                 <div className="flex items-center justify-between w-full gap-2">
-                    <Pokedex.DualPillVents className="hidden sm:flex flex-shrink-0"/>
+                    <Pokedex.DualPillVents className="hidden sm:flex short:hidden flex-shrink-0"/>
                     <Pokedex.KeyboardButton
                         prefixIcon={<ArrowLeftIcon className="w-4 h-4"/>}
                         variant="silver"
                         className="flex-1"
+                        disabled
                     >
                         Previous
                     </Pokedex.KeyboardButton>
@@ -31,6 +33,7 @@ export function MovesPage() {
                         suffixIcon={<ArrowRightIcon className="w-4 h-4"/>}
                         variant="silver"
                         className="flex-1"
+                        disabled
                     >
                         Next
                     </Pokedex.KeyboardButton>

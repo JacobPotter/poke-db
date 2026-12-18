@@ -43,7 +43,7 @@ export function TypesPage() {
 
     return (
         <Pokedex onRefresh={handleRefresh} refreshLabel="Refresh Move Types">
-            <Pokedex.LeftScreen>
+            <Pokedex.LeftScreen label="Selected type">
                 {tabIndex === 0 ? (
                     <TypesSummary moveType={selectedType}/>
                 ) : tabIndex === 1 ? (
@@ -80,35 +80,38 @@ export function TypesPage() {
                 cyanPillLabel="Type Matchups"
             />
 
-            <Pokedex.RightScreen size={'large'}>
+            <Pokedex.RightScreen label="Type list" size={'large'}>
                 <TypeList onTypeSelect={handleTypeSelect} moveTypes={moveTypes} listIndex={listIndex}/>
             </Pokedex.RightScreen>
 
-            <Pokedex.TabButtons>
+            <Pokedex.TabButtons layout="thirds">
                 <Pokedex.TabButton
                     pulse={tabIndex === 0}
                     onClick={() => setTabIndex(0)}
                     type={'info'}
                     label="Type Summary"
+                    shortLabel="Summary"
                 />
                 <Pokedex.TabButton
                     pulse={tabIndex === 1}
                     onClick={() => setTabIndex(1)}
                     type={'details'}
                     label="Type Matchups"
+                    shortLabel="Matchups"
                 />
                 <Pokedex.TabButton
                     pulse={tabIndex === 2}
                     onClick={() => setTabIndex(2)}
                     type={'other'}
                     label="Effectiveness Matrix"
+                    shortLabel="Matrix"
                 />
             </Pokedex.TabButtons>
 
             <Pokedex.KeyboardButtons>
                 <div className="flex items-center justify-between gap-2 sm:gap-3 w-full">
                     {/* Dual Horizontal Dark Pill Vents */}
-                    <Pokedex.DualPillVents className="hidden sm:flex flex-shrink-0"/>
+                    <Pokedex.DualPillVents className="hidden sm:flex short:hidden flex-shrink-0"/>
 
                     <Pokedex.KeyboardButton
                         disabled={listIndex <= 0}

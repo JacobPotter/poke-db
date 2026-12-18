@@ -12,7 +12,7 @@ export const TypesChart: FC = () => {
 
     const getMultiplier = (attackerId: number, defenderId: number): { label: string; bg: string } => {
         const attacker = moveTypes.find(t => t.id === attackerId);
-        if (!attacker) return {label: "1", bg: "bg-sky-950/40 text-sky-300/60"};
+        if (!attacker) return {label: "1", bg: "bg-sky-950/40 text-sky-100 dark:text-sky-300/60"};
 
         if (attacker.double_damage_to?.includes(defenderId)) {
             return {label: "2x", bg: "bg-emerald-600 text-white font-bold"};
@@ -23,19 +23,19 @@ export const TypesChart: FC = () => {
         if (attacker.no_damage_to?.includes(defenderId)) {
             return {label: "0", bg: "bg-slate-950 text-slate-400 font-bold"};
         }
-        return {label: "1", bg: "bg-sky-900/40 text-sky-200/70"};
+        return {label: "1", bg: "bg-sky-900/40 text-sky-100 dark:text-sky-200/70"};
     };
 
     return (
-        <section className="flex flex-col justify-between h-full w-full font-mono text-sky-50 p-1 sm:p-2">
+        <section className="flex flex-col justify-between h-full w-full font-mono text-slate-900 dark:text-sky-50 p-1 sm:p-2">
             {/* Header */}
             <div className="border-b border-sky-600/50 pb-2 mb-2 flex items-center justify-between">
                 <div>
-                    <h1 className="text-xl sm:text-2xl font-black tracking-tight text-white flex items-center gap-2">
+                    <h1 className="text-xl sm:text-2xl font-black tracking-tight text-slate-900 dark:text-white flex items-center gap-2">
                         <span>Type Effectiveness Matrix</span>
                     </h1>
                 </div>
-                <div className="text-xs text-sky-300 font-normal">
+                <div className="text-xs text-sky-800 dark:text-sky-300 font-normal">
                     Attacker (Rows) vs Defender (Cols)
                 </div>
             </div>
