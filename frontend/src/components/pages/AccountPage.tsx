@@ -1,4 +1,4 @@
-import {FormEvent, useState} from "react";
+import {FormEvent, useEffect, useState} from "react";
 import {useNavigate, useSearchParams} from "react-router-dom";
 import {ArrowLeftIcon, UserCircleIcon} from "@heroicons/react/24/outline";
 import Pokedex from "../ui/pokedex/Pokedex.tsx";
@@ -14,6 +14,7 @@ import {
 } from "@/query/hooks/useAccount.ts";
 import {apiErrorMessage} from "@/query/api/errors.ts";
 import {Result} from "../newsletter/Result.tsx";
+import {LINK} from "../account/Field.tsx";
 import {SignInForm} from "../account/SignInForm.tsx";
 import {EmailLinkForm} from "../account/EmailLinkForm.tsx";
 import {SetPasswordForm} from "../account/SetPasswordForm.tsx";
@@ -53,6 +54,17 @@ export function AccountPage() {
     const [mismatch, setMismatch] = useState(false);
     const [deleting, setDeleting] = useState(false);
     const [deletePassword, setDeletePassword] = useState("");
+
+    // Signing out must not leave a typed password for the next person. The
+    // "Account deleted" message stays.
+    const signedOut = account.data === null;
+    const {isError: deleteFailed, reset: resetDelete} = deleteAccount;
+    useEffect(() => {
+        if (!signedOut) return;
+        setDeleting(false);
+        setDeletePassword("");
+        if (deleteFailed) resetDelete();
+    }, [signedOut, deleteFailed, resetDelete]);
 
     const submit = (fn: () => void) => (e: FormEvent<HTMLFormElement>) => {
         e.preventDefault();
@@ -95,7 +107,11 @@ export function AccountPage() {
                                   onConfirmChange={setConfirm} onSubmit={onSetPassword} mismatch={mismatch}
                                   mutation={setPassword}/>;
     } else if (deleteAccount.isSuccess) {
-        screen = <Result ok title="Account deleted" message={deleteAccount.data.message}/>;
+        screen = (
+            <Result ok title="Account deleted" message={deleteAccount.data.message}>
+                <button type="button" onClick={resetDelete} className={`${LINK} text-xs`}>Back to sign in</button>
+            </Result>
+        );
     } else if (account.isPending) {
         screen = (
             <div role="status" className="flex items-center justify-center h-full font-mono text-slate-900 dark:text-sky-50 text-sm animate-pulse">
@@ -104,7 +120,7 @@ export function AccountPage() {
         );
     } else if (account.isError) {
         screen = <Result title="Couldn't load your account" message={apiErrorMessage(account.error)}/>;
-    } else if (account.data) {
+    } else if (account.data && mode !== "forgot") {
         screen = <AccountDetails
             account={account.data}
             newsletter={newsletter}

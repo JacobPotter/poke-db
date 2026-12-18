@@ -43,8 +43,8 @@ root-level build tool; commands are run from `api/`, `frontend/`, or the reposit
     email a single-use link to `/account?password=<token>`, and the password is set from that link, so an address is
     proved before it gets a password. Passwords are argon2id (`golang.org/x/crypto/argon2`). Sessions are Postgres rows
     holding the token's SHA-256, sent as the `pokedb_session` cookie (`HttpOnly`, `SameSite=Lax`, path `/api/`, `Secure`
-    when `NEWSLETTER_BASE_URL` is https). Account writes need a JSON body. An account owns the `Subscriber` row with its
-    address. Uses the same SMTP settings as the newsletter, and returns `503` without them.
+    when `NEWSLETTER_BASE_URL` is https and the request is for its host). Account writes need a JSON body. Link emails
+    go out after the response (`Service.Wait` waits for them). An account owns the `Subscriber` row with its address. Uses the same SMTP settings as the newsletter, and returns `503` without them.
 - **Frontend (`/frontend`)**:
   - **Runtime & Build**: Node.js 18+ (tested with Node 23 & npm 10), Vite 5, TypeScript 5.5, Tailwind CSS 3.4.
   - **State & Data Fetching**: `@tanstack/react-query` v5, `axios-hooks`.

@@ -135,4 +135,57 @@ describe("AccountPage", () => {
         await userEvent.click(screen.button("Delete my account"));
         await vi.waitFor(() => expect(screen.text()).toContain("Your account is deleted."));
     });
+
+    it("shows the sign-in form when the session ended in another tab", async () => {
+        signedIn();
+        const screen = renderPage();
+        await vi.waitFor(() => expect(screen.button("Subscribe")).toBeTruthy());
+        worker.use(
+            http.get("/api/v1/account", () => HttpResponse.json({message: "Sign in to see your account."}, {status: 401})),
+            http.put("/api/v1/account/newsletter", () =>
+                HttpResponse.json({message: "Sign in to see your account."}, {status: 401})),
+        );
+        await userEvent.click(screen.button("Subscribe"));
+        await vi.waitFor(() => expect(screen.button("Sign in")).toBeTruthy());
+    });
+
+    it("offers a reset link to someone who is signed in", async () => {
+        signedIn();
+        const screen = renderPage({mode: "forgot"});
+        await vi.waitFor(() => expect(screen.text()).toContain("Reset your password"));
+    });
+
+    it("goes back to the form to fix a mistyped address", async () => {
+        const screen = renderPage({mode: "register"});
+        await vi.waitFor(() => expect(screen.input("email")).toBeTruthy());
+        await userEvent.fill(screen.input("email"), "ahs@example.com");
+        await userEvent.click(screen.button("Email me a link"));
+        await vi.waitFor(() => expect(screen.button("Use a different address")).toBeTruthy());
+        await userEvent.click(screen.button("Use a different address"));
+        expect(screen.input("email").value).toBe("ahs@example.com");
+    });
+
+    it("drops a typed delete password on sign-out, and leaves the deleted screen", async () => {
+        signedIn();
+        const screen = renderPage();
+        const signInAgain = async () => {
+            await vi.waitFor(() => expect(screen.input("email")).toBeTruthy());
+            await userEvent.fill(screen.input("email"), "misty@example.com");
+            await userEvent.fill(screen.input("password"), "pikachu-123");
+            await userEvent.click(screen.button("Sign in"));
+            await vi.waitFor(() => expect(screen.button("Delete account…")).toBeTruthy());
+        };
+        await vi.waitFor(() => expect(screen.button("Delete account…")).toBeTruthy());
+        await userEvent.click(screen.button("Delete account…"));
+        await userEvent.fill(screen.input("delete-password"), "ash-secret");
+        await userEvent.click(screen.button("Sign out"));
+        await signInAgain();
+        await userEvent.click(screen.button("Delete account…"));
+        expect(screen.input("delete-password").value).toBe("");
+        await userEvent.fill(screen.input("delete-password"), "pikachu-123");
+        await userEvent.click(screen.button("Delete my account"));
+        await vi.waitFor(() => expect(screen.button("Back to sign in")).toBeTruthy());
+        await userEvent.click(screen.button("Back to sign in"));
+        await vi.waitFor(() => expect(screen.input("email")).toBeTruthy());
+    });
 });

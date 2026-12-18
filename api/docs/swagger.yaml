@@ -556,6 +556,10 @@ paths:
           description: The link expired
           schema:
             $ref: '#/definitions/models.MessageResponse'
+        "429":
+          description: Too Many Requests
+          schema:
+            $ref: '#/definitions/models.MessageResponse'
       summary: Set a password from an emailed link
       tags:
       - account
