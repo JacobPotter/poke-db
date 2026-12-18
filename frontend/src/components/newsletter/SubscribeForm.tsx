@@ -26,7 +26,7 @@ export function SubscribeForm({email, onEmailChange, onSubmit, mutation}: Subscr
 
     return (
         <form onSubmit={onSubmit}
-              className="flex flex-col justify-center gap-3 h-full w-full font-mono text-slate-900 dark:text-sky-50 p-1 sm:p-2">
+              className="flex flex-col justify-center gap-3 min-h-full shrink-0 w-full font-mono text-slate-900 dark:text-sky-50 p-1 sm:p-2">
             <h2 className="text-base sm:text-lg font-bold">Get it in your inbox</h2>
             <div className="flex flex-col gap-1">
                 <label htmlFor={inputId} className="text-xs sm:text-sm font-semibold text-sky-800 dark:text-sky-200">
