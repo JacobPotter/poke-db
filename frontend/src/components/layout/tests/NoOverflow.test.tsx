@@ -82,6 +82,27 @@ function renderInLayout(initialPath: string) {
     );
 }
 
+/** The smallest height a Pokédex screen may be squeezed to at any target size. */
+const MIN_SCREEN_HEIGHT = 80;
+
+const CONTROLS = "button, a[href], input, select, textarea, [role='tab']";
+
+/** Visible controls in the chassis that aren't inside a scroller (where being out of view is expected). */
+function controlsOutsideScrollers(chassis: HTMLElement): HTMLElement[] {
+    return Array.from(chassis.querySelectorAll<HTMLElement>(CONTROLS)).filter((control) => {
+        const box = control.getBoundingClientRect();
+        if (box.width <= 1 || box.height <= 1) return false; // hidden or sr-only
+        for (let el = control.parentElement; el && el !== chassis; el = el.parentElement) {
+            const {overflowX, overflowY} = getComputedStyle(el);
+            if (/auto|scroll/.test(overflowX + overflowY)) return false;
+        }
+        return true;
+    });
+}
+
+const nameOf = (el: HTMLElement) =>
+    `<${el.tagName.toLowerCase()}> "${el.getAttribute("aria-label") ?? el.textContent?.trim().slice(0, 30) ?? ""}"`;
+
 const nextFrame = () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
 
 describe("No page overflow at any target size", () => {
@@ -129,9 +150,29 @@ describe("No page overflow at any target size", () => {
             }
 
             // Layout clips at one viewport, so also check that the Pokédex isn't cut off instead of scrolling
-            const chassis = container.querySelector("[data-testid='pokedex-chassis']")!.getBoundingClientRect();
+            const chassisEl = container.querySelector<HTMLElement>("[data-testid='pokedex-chassis']")!;
+            const chassis = chassisEl.getBoundingClientRect();
             if (chassis.bottom > window.innerHeight || chassis.right > window.innerWidth) {
                 failures.push(`${size}: chassis ends at ${chassis.right}x${chassis.bottom}, outside the viewport`);
+            }
+
+            // The chassis clips (overflow-hidden), so a control pushed past its edge would vanish without
+            // overflowing the page. Every visible control outside a scroller must sit inside the chassis's box.
+            for (const control of controlsOutsideScrollers(chassisEl)) {
+                const box = control.getBoundingClientRect();
+                if (box.top < chassis.top - 1 || box.bottom > chassis.bottom + 1
+                    || box.left < chassis.left - 1 || box.right > chassis.right + 1) {
+                    failures.push(`${size}: ${nameOf(control)} at ${Math.round(box.left)},${Math.round(box.top)}–`
+                        + `${Math.round(box.right)},${Math.round(box.bottom)} is clipped by the chassis`);
+                }
+            }
+
+            // Each Pokédex screen keeps a usable height instead of being squeezed to nothing
+            for (const region of container.querySelectorAll<HTMLElement>("[role='region']")) {
+                if (region.getBoundingClientRect().height < MIN_SCREEN_HEIGHT) {
+                    failures.push(`${size}: screen "${region.getAttribute("aria-label")}" is only `
+                        + `${Math.round(region.getBoundingClientRect().height)}px tall`);
+                }
             }
 
             if (desktop) {

@@ -86,10 +86,13 @@ describe("Layout", () => {
         const outerWrapper = container.firstChild as HTMLElement;
         const outerClasses = outerWrapper.className.split(" ");
         expect(outerClasses).toContain("w-full");
-        expect(outerClasses).toContain("h-dvh");
         expect(outerClasses).toContain("overflow-hidden");
-        // h-dvh alone: Tailwind emits .h-dvh before .h-screen, so pairing them would resolve to 100vh
-        expect(outerClasses).not.toContain("h-screen");
+        // 100vh for browsers without dvh, and dvh behind supports-[] where it exists: Tailwind emits .h-dvh before
+        // .h-screen, so a plain h-screen h-dvh pair would always resolve to 100vh
+        expect(outerClasses).toContain("h-screen");
+        expect(outerClasses).toContain("supports-[height:100dvh]:h-dvh");
+        expect(outerClasses).not.toContain("h-dvh");
+        expect(getComputedStyle(outerWrapper).height).toBe(`${window.innerHeight}px`);
         expect(outerWrapper.className).not.toMatch(/min-h-|overflow-y-auto/);
 
         const contentContainer = outerWrapper.firstElementChild as HTMLElement;

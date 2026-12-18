@@ -45,7 +45,8 @@ const RightScreenLoading: React.FC = () => {
 };
 
 interface ScreenLabel {
-    /** Accessible name of the screen's scroll area, which is a focus stop when its content overflows. */
+    /** Accessible name of the screen's scroll area. The area is always a focus stop (tabIndex 0): Safari doesn't make
+     *  overflowing scrollers focusable, and the page itself never scrolls, so this is how keyboards reach the content. */
     label?: string;
 }
 
@@ -78,7 +79,8 @@ export const LeftScreenContainer: React.FC<PropsWithChildren<Loadable & SwipeHan
                 <div
                     role="region"
                     aria-label={label}
-                    className={`flex-grow flex-1 flex flex-col justify-between md:border-2 md:border-sky-400 dark:md:border-slate-700/80 bg-sky-200 dark:bg-slate-900/95 text-slate-900 dark:text-sky-50 md:shadow-inner md:rounded-xl p-1.5 sm:p-2 md:p-2.5 overflow-y-auto overscroll-contain overflow-x-hidden min-h-0 ${swipeable ? "touch-pan-y" : ""}`}>
+                    tabIndex={0}
+                    className={`focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-amber-400 flex-grow flex-1 flex flex-col justify-between md:border-2 md:border-sky-400 dark:md:border-slate-700/80 bg-sky-200 dark:bg-slate-900/95 text-slate-900 dark:text-sky-50 md:shadow-inner md:rounded-xl p-1.5 sm:p-2 md:p-2.5 overflow-y-auto overscroll-contain overflow-x-hidden min-h-0 ${swipeable ? "touch-pan-y" : ""}`}>
                     {loading ? <LeftScreenLoading/> : children}
                 </div>
 
@@ -124,7 +126,8 @@ export const RightScreenContainer: React.FC<PropsWithChildren<Sizeable & Loadabl
         data-testid="right-screen-container"
         role="region"
         aria-label={label}
-        className={`min-h-0 border-slate-400 dark:border-slate-700/80 border-2 md:border-4 bg-sky-200 dark:bg-slate-900/95 text-slate-900 dark:text-sky-50 shadow-inner rounded-xl md:rounded-2xl overflow-y-auto overscroll-contain overflow-x-hidden p-1.5 sm:p-2 md:p-2.5 lg:p-3 flex-1 flex-grow flex flex-col justify-between w-full md:h-full ${size === 'small' ? "md:row-span-5" : 'md:row-span-6'}`}>
+        tabIndex={0}
+        className={`focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-amber-400 min-h-0 border-slate-400 dark:border-slate-700/80 border-2 md:border-4 bg-sky-200 dark:bg-slate-900/95 text-slate-900 dark:text-sky-50 shadow-inner rounded-xl md:rounded-2xl overflow-y-auto overscroll-contain overflow-x-hidden p-1.5 sm:p-2 md:p-2.5 lg:p-3 flex-1 flex-grow flex flex-col justify-between w-full md:h-full ${size === 'small' ? "md:row-span-5" : 'md:row-span-6'}`}>
         {loading ? <RightScreenLoading/> : children}
     </div>
 );
