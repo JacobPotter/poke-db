@@ -84,38 +84,41 @@ export function TypesPage() {
                 <TypeList onTypeSelect={handleTypeSelect} moveTypes={moveTypes} listIndex={listIndex}/>
             </Pokedex.RightScreen>
 
-            <Pokedex.TabButtons>
+            <Pokedex.TabButtons layout="thirds">
                 <Pokedex.TabButton
                     pulse={tabIndex === 0}
                     onClick={() => setTabIndex(0)}
                     type={'info'}
                     label="Type Summary"
+                    shortLabel="Summary"
                 />
                 <Pokedex.TabButton
                     pulse={tabIndex === 1}
                     onClick={() => setTabIndex(1)}
                     type={'details'}
                     label="Type Matchups"
+                    shortLabel="Matchups"
                 />
                 <Pokedex.TabButton
                     pulse={tabIndex === 2}
                     onClick={() => setTabIndex(2)}
                     type={'other'}
                     label="Effectiveness Matrix"
+                    shortLabel="Matrix"
                 />
             </Pokedex.TabButtons>
 
             <Pokedex.KeyboardButtons>
                 <div className="flex items-center justify-between gap-2 sm:gap-3 w-full">
                     {/* Dual Horizontal Dark Pill Vents */}
-                    <Pokedex.DualPillVents className="hidden sm:flex flex-shrink-0"/>
+                    <Pokedex.DualPillVents className="hidden sm:flex short:hidden flex-shrink-0"/>
 
                     <Pokedex.KeyboardButton
                         disabled={listIndex <= 0}
                         onClick={handlePrev}
                         ariaLabel="Previous Type"
                         variant="silver"
-                        className="flex-1 max-w-[120px] [&>button]:min-h-11 md:[&>button]:min-h-[auto]"
+                        className="flex-1 max-w-[120px]"
                     >
                         <ArrowLeftIcon className={'w-4 h-4 sm:w-5 sm:h-5'}/>
                     </Pokedex.KeyboardButton>
@@ -132,7 +135,7 @@ export function TypesPage() {
                         onClick={handleNext}
                         ariaLabel="Next Type"
                         variant="silver"
-                        className="flex-1 max-w-[120px] [&>button]:min-h-11 md:[&>button]:min-h-[auto]"
+                        className="flex-1 max-w-[120px]"
                     >
                         <ArrowRightIcon className={'w-4 h-4 sm:w-5 sm:h-5'}/>
                     </Pokedex.KeyboardButton>

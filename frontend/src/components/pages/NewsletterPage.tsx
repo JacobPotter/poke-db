@@ -60,7 +60,7 @@ export function NewsletterPage() {
             </Pokedex.RightScreen>
             <Pokedex.KeyboardButtons size={"small"}>
                 <div className="flex items-center justify-between w-full gap-2">
-                    <Pokedex.DualPillVents className="hidden sm:flex flex-shrink-0"/>
+                    <Pokedex.DualPillVents className="hidden sm:flex short:hidden flex-shrink-0"/>
                     <Pokedex.KeyboardButton
                         prefixIcon={<ArrowLeftIcon className="w-4 h-4"/>}
                         variant="silver"

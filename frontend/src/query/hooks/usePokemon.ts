@@ -1,4 +1,4 @@
-import {useCallback, useEffect, useState} from "react";
+import {useCallback, useEffect, useRef, useState} from "react";
 import {useQuery, useQueryClient} from "@tanstack/react-query";
 import {QUERY_KEYS} from "@/query/constants.ts";
 import {useLoaderData, useSearchParams} from "react-router-dom";
@@ -42,16 +42,35 @@ export const usePokemon = () => {
     const [currentPokemon, setCurrentPokemon] = useState<PokemonSpecies | undefined>(data.pokemon[0])
 
 
-    const handlePrevious = useCallback(() => {
+    // A page change selects the new page's first Pokémon, except stepping back one Pokémon from the first of a page,
+    // which should land on the previous page's last. This holds the page whose last Pokémon to select; it is cleared
+    // once a Pokémon on that page is selected, because the effect below can run more than once before that happens.
+    const selectLastOnPageRef = useRef<number | null>(null);
+
+    // A pending "select last" belongs to the result set it was made for: drop it when the filters change
+    // (Apply, Reset or a URL), so a later visit to that page number opens on its first Pokémon as usual.
+    useEffect(() => {
+        selectLastOnPageRef.current = null;
+    }, [pokemonName, pokemonTypeId]);
+
+    const goToPreviousPage = useCallback((select: "first" | "last") => {
         if (currentPage <= 1) return;
+        selectLastOnPageRef.current = select === "last" ? currentPage - 1 : null;
         setSearchParams((params) => {
             params.set("page", (currentPage - 1).toString())
             return params;
         })
     }, [currentPage, setSearchParams]);
 
+    // Previous page, selecting its first Pokémon (D-pad Up, the filter results' page arrows).
+    const handlePrevious = useCallback(() => goToPreviousPage("first"), [goToPreviousPage]);
+
+    // Previous page, selecting its last Pokémon: the step before the first Pokémon of a page.
+    const handlePreviousToLast = useCallback(() => goToPreviousPage("last"), [goToPreviousPage]);
+
     const handleNext = useCallback(() => {
         if (currentPage >= totalPages) return
+        selectLastOnPageRef.current = null;
         setSearchParams((params) => {
             params.set("page", (currentPage + 1).toString())
             return params;
@@ -80,16 +99,18 @@ export const usePokemon = () => {
     }
 
     useEffect(() => {
+        const selectLast = selectLastOnPageRef.current === currentPage;
         if (currentPokemon && data.pokemon.find(p => p.id === currentPokemon.id)) {
+            if (selectLast) selectLastOnPageRef.current = null;
             setSearchParams((params) => {
                 params.set("pokemonId", currentPokemon.id.toString())
                 return params
             })
         } else {
-            setCurrentPokemon(data.pokemon[0])
+            setCurrentPokemon(selectLast ? data.pokemon[data.pokemon.length - 1] : data.pokemon[0])
         }
 
-    }, [currentPokemon, data.pokemon, setSearchParams]);
+    }, [currentPokemon, currentPage, data.pokemon, setSearchParams]);
 
     useEffect(() => {
         if (data.total === 0) return;
@@ -109,6 +130,7 @@ export const usePokemon = () => {
         pokemon: data.pokemon,
         handleNext,
         handlePrevious,
+        handlePreviousToLast,
         currentPage,
         total: data.total,
         pageSize: effectivePageSize,

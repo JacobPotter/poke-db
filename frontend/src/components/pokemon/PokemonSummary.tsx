@@ -53,12 +53,12 @@ export const PokemonSummary: FC<PokemonSummaryProps> = ({pokemonSpecies: propPok
     return (
         <section className={'relative flex flex-col items-center justify-between font-mono h-full flex-1 min-h-0 w-full'}>
             {/* Header info */}
-            <div className="w-full flex items-center justify-between border-b border-sky-300 dark:border-sky-600/50 pb-1.5 mb-1 shrink-0">
-                <div className="flex items-center gap-2 sm:gap-3 flex-wrap">
-                    <h1 className="text-xl sm:text-2xl md:text-3xl font-extrabold tracking-tight text-slate-900 dark:text-white flex items-center gap-2">
+            <div className="w-full flex items-center justify-between border-b border-sky-300 dark:border-sky-600/50 pb-1 mb-0.5 md:pb-1.5 md:mb-1 shrink-0">
+                <div className="flex items-center gap-x-1.5 gap-y-1 sm:gap-3 flex-wrap">
+                    <h1 className="text-lg sm:text-2xl md:text-3xl font-extrabold tracking-tight text-slate-900 dark:text-white flex items-center gap-2">
                         <span>{speciesName}</span>
                         <span
-                            className="text-sky-800 dark:text-sky-300 font-mono text-base sm:text-lg">#{pokemonSpecies?.id ?? selectedPokemonVariety?.id}</span>
+                            className="text-sky-800 dark:text-sky-300 font-mono text-sm sm:text-lg">#{pokemonSpecies?.id ?? selectedPokemonVariety?.id}</span>
                     </h1>
                     {varietyLabel && (
                         <span
@@ -74,7 +74,7 @@ export const PokemonSummary: FC<PokemonSummaryProps> = ({pokemonSpecies: propPok
                                     src={primaryType.img_url}
                                     alt={primaryType.name}
                                     title={capitalize(primaryType.name)}
-                                    className="h-5 sm:h-6 w-auto object-contain drop-shadow"
+                                    className="h-5 short:h-5 sm:h-6 w-auto object-contain drop-shadow"
                                 />
                             ) : (
                                 <span
@@ -89,7 +89,7 @@ export const PokemonSummary: FC<PokemonSummaryProps> = ({pokemonSpecies: propPok
                                     src={secondaryType.img_url}
                                     alt={secondaryType.name}
                                     title={capitalize(secondaryType.name)}
-                                    className="h-5 sm:h-6 w-auto object-contain drop-shadow"
+                                    className="h-5 short:h-5 sm:h-6 w-auto object-contain drop-shadow"
                                 />
                             ) : (
                                 <span
@@ -111,7 +111,7 @@ export const PokemonSummary: FC<PokemonSummaryProps> = ({pokemonSpecies: propPok
                         aria-label="Previous variety"
                         disabled={varietyIndex <= 0}
                         onClick={() => setVarietyIndex(prev => Math.max(0, prev - 1))}
-                        className="absolute left-1 top-1/2 -translate-y-1/2 z-20 p-2 rounded-full bg-sky-100 dark:bg-sky-900/80 hover:bg-sky-200 dark:hover:bg-sky-700 text-slate-800 dark:text-sky-100 disabled:opacity-20 disabled:pointer-events-none transition-all shadow-md border border-sky-300 dark:border-sky-500/40"
+                        className="absolute left-1 top-1/2 -translate-y-1/2 z-20 w-11 h-11 flex items-center justify-center md:w-auto md:h-auto md:p-2 rounded-full bg-sky-100 dark:bg-sky-900/80 hover:bg-sky-200 dark:hover:bg-sky-700 text-slate-800 dark:text-sky-100 disabled:opacity-20 disabled:pointer-events-none transition-all shadow-md border border-sky-300 dark:border-sky-500/40"
                     >
                         <ChevronLeftIcon className="w-5 h-5"/>
                     </button>
@@ -140,7 +140,7 @@ export const PokemonSummary: FC<PokemonSummaryProps> = ({pokemonSpecies: propPok
                         aria-label="Next variety"
                         disabled={varietyIndex >= pokemonSpecies.varieties.length - 1}
                         onClick={() => setVarietyIndex(prev => Math.min(pokemonSpecies.varieties.length - 1, prev + 1))}
-                        className="absolute right-1 top-1/2 -translate-y-1/2 z-20 p-2 rounded-full bg-sky-100 dark:bg-sky-900/80 hover:bg-sky-200 dark:hover:bg-sky-700 text-slate-800 dark:text-sky-100 disabled:opacity-20 disabled:pointer-events-none transition-all shadow-md border border-sky-300 dark:border-sky-500/40"
+                        className="absolute right-1 top-1/2 -translate-y-1/2 z-20 w-11 h-11 flex items-center justify-center md:w-auto md:h-auto md:p-2 rounded-full bg-sky-100 dark:bg-sky-900/80 hover:bg-sky-200 dark:hover:bg-sky-700 text-slate-800 dark:text-sky-100 disabled:opacity-20 disabled:pointer-events-none transition-all shadow-md border border-sky-300 dark:border-sky-500/40"
                     >
                         <ChevronRightIcon className="w-5 h-5"/>
                     </button>

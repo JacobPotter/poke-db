@@ -24,11 +24,13 @@ export const PokemonList: React.FC<PokemonListProps> = ({pokemon, pokemonId, onP
         strip.scrollTo?.({left: active.offsetLeft - (strip.clientWidth - active.offsetWidth) / 2, behavior: "smooth"});
     }, [pokemonId, pokemon]);
 
+    // The strip hides its scrollbar like the chip row does: with a mouse attached, macOS Chromium draws a classic
+    // 15px bar that would come out of the sprite's height. The arrows, swipes and auto-scroll still move it.
     return (
         <div
             ref={stripRef}
             data-testid="pokemon-list"
-            className={`relative flex overflow-x-auto snap-x snap-mandatory md:grid md:grid-cols-6 lg:grid-cols-6 md:overflow-visible gap-1.5 md:gap-1.5 p-0.5 sm:p-1 w-full h-full items-stretch content-center ${className}`}>
+            className={`relative flex overflow-x-auto [scrollbar-width:none] snap-x snap-mandatory md:grid md:grid-cols-6 lg:grid-cols-6 md:overflow-visible gap-1.5 md:gap-1.5 p-0.5 short:p-0.5 sm:p-1 w-full h-full items-stretch content-center ${className}`}>
             {pokemon.map((p, index) => {
                 const isActive = pokemonId ? p.id === parseInt(pokemonId, 10) : index === 0;
                 return (

@@ -2,7 +2,14 @@ import React, {PropsWithChildren} from "react";
 import {LeftScreenContainer, RightScreenContainer} from "./PokedexScreens.tsx";
 import {TabButton, TabButtonContainer} from "./TabButton.tsx";
 import {DualPillVents, KeyboardButton, KeyboardButtonContainer} from "./KeyboardButton.tsx";
-import {BlackButton, DPad, LeftHardwareControls, PillButton, StatusDisplay} from "./LeftHardwareControls.tsx";
+import {
+    BlackButton,
+    DPad,
+    LeftHardwareControls,
+    type LeftHardwareControlsProps,
+    PillButton,
+    StatusDisplay
+} from "./LeftHardwareControls.tsx";
 import {DarkModeButton} from "../DarkModeButton.tsx";
 import {RefreshButton} from "../RefreshButton.tsx";
 import {PokedexNavButton} from "../PokedexNavButton.tsx";
@@ -43,6 +50,13 @@ export const PokedexRoot: React.FC<PokedexProps> = ({children, onRefresh, refres
     );
 
     const hasStructuredLayout = Boolean(leftScreen || rightScreen);
+    // The phone header shows the hardware controls' status text, since the clamshell leaves the controls out.
+    // Desktop renders the controls (default ones if the page passes none) whenever it has screens, so the phone
+    // LCD does the same with the controls' "READY" default: both layouts have the same single role="status".
+    const statusText = hasStructuredLayout
+        ? (leftControls?.props as LeftHardwareControlsProps | undefined)?.statusText ?? "READY"
+        : undefined;
+
     // Render one layout only: the screens hold forms and live regions, which must not exist twice.
     const isDesktop = useIsDesktop();
 
@@ -115,18 +129,25 @@ export const PokedexRoot: React.FC<PokedexProps> = ({children, onRefresh, refres
                 </div>
                 )}
 
-                {/* Mobile Johto Header (< md) */}
+                {/* Mobile Johto Header (< md): [refresh][status LCD][newsletter][theme] in one row. The LCD stands in
+                    for the hardware controls' readout, which only the desktop layout renders, so each layout has
+                    one role="status". */}
                 {!isDesktop && (
-                <div className="md:hidden flex items-center justify-between px-1 mb-1">
-                    <div className="flex items-center gap-3">
-                        {onRefresh && (
-                            <RefreshButton onClick={onRefresh} ariaLabel={refreshLabel} title={refreshLabel}/>
+                <div className="md:hidden flex items-center gap-2 narrow:gap-1 px-1 mb-1">
+                    {onRefresh && (
+                        <RefreshButton onClick={onRefresh} ariaLabel={refreshLabel} title={refreshLabel}/>
+                    )}
+                    <div className="flex-1 min-w-0 flex justify-center">
+                        {statusText !== undefined && (
+                            <div data-testid="mobile-status" role="status" aria-label={`Status: ${statusText}`}
+                                 className="w-full min-w-0 max-w-44 h-7 px-2 narrow:px-1 rounded-lg border-2 border-emerald-800 dark:border-emerald-950 bg-gradient-to-b from-emerald-400 to-emerald-500 dark:from-emerald-500 dark:to-emerald-600 shadow-inner flex items-center justify-center">
+                                <span
+                                    className="font-mono font-bold text-xs text-slate-950 tracking-wider truncate narrow:text-[11px] narrow:tracking-normal">{statusText}</span>
+                            </div>
                         )}
                     </div>
-                    <div className="flex items-center gap-3">
-                        <PokedexNavButton/>
-                        <DarkModeButton/>
-                    </div>
+                    <PokedexNavButton/>
+                    <DarkModeButton/>
                 </div>
                 )}
 
