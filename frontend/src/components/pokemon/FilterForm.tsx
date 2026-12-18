@@ -111,7 +111,7 @@ export const FilterForm = ({onSubmit, onApply}: FilterFormProps) => {
                             placeholder="e.g. pikachu, charizard..."
                             value={pokemonName}
                             onChange={(e) => setPokemonName(e.target.value)}
-                            className="w-full bg-sky-100 dark:bg-sky-900/80 border border-sky-300 dark:border-sky-600/60 focus:border-amber-400 focus:ring-2 focus:ring-amber-400/40 text-slate-900 dark:text-white placeholder-sky-700 dark:placeholder-sky-400/50 p-1.5 sm:p-2 min-h-11 md:min-h-[auto] rounded-xl text-base sm:text-sm font-mono shadow-inner outline-none transition-all"
+                            className="w-full bg-sky-100 dark:bg-sky-900/80 border border-sky-300 dark:border-sky-600/60 focus:border-amber-400 focus:ring-2 focus:ring-amber-400/40 text-slate-900 dark:text-white placeholder-sky-700 dark:placeholder-sky-400 p-1.5 sm:p-2 min-h-11 md:min-h-[auto] rounded-xl text-base sm:text-sm font-mono shadow-inner outline-none transition-all"
                         />
                         {pokemonName && (
                             <button
