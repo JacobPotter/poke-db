@@ -6,7 +6,7 @@
 // Results go to $TMPDIR/pokedb-small-screen unless --out / --json say otherwise:
 //   node <path>/measure.mjs                       # current state: screenshots + measurements.json, exit 1 on overflow
 //   node <path>/measure.mjs --check               # no screenshots, just the pass/fail table
-//   node <path>/measure.mjs --inject proposed.css --out <dir>/proposed --tag proposed
+//   node <path>/measure.mjs --inject my-change.css --out <dir>/proposed --tag proposed
 //   node <path>/measure.mjs --views stats1,evo133 --viewports 360x640,667x375 --themes light
 //   node <path>/measure.mjs --webkit              # adds the iOS sanity runs (375x667, 390x844 stats in WebKit)
 //

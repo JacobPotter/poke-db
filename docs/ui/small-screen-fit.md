@@ -1,6 +1,6 @@
 # Small-screen fit: keep the Pokédex inside one phone screen
 
-Status: proposal, ready for implementation. Reviewed 2026-12-17 against `main` at 3ef7d67 (#197).
+Status: implemented for #199 in #205, #206 and #207. Reviewed 2026-12-17 against `main` at 3ef7d67 (#197).
 
 Mockups and before/after captures: [PokeDB small-screen fit: review and mockups](https://claude.ai/artifact/2x4oV71aJRVRQV376KcufV)
 (private Claude design canvas: overview, the 360×640 hero comparison, every view, other sizes, change list).
@@ -50,10 +50,8 @@ node ../docs/ui/small-screen-fit/measure.mjs --webkit
 ```
 
 `--webkit` adds iOS runs. Without `--check` it also saves screenshots. Results go to `$TMPDIR/pokedb-small-screen`.
-To preview a change before editing classes, inject CSS:
-`--inject ../docs/ui/small-screen-fit/proposed.css --inject-js ../docs/ui/small-screen-fit/proposed.js --tag proposed`.
-[`proposed.css`](small-screen-fit/proposed.css) is the whole proposal as CSS overrides, commented by change ID.
-It only applies to pages that render the mobile clamshell, and it is a verification aid, not the implementation.
+To preview a future change before editing classes, pass a CSS file with `--inject <file.css>` (and
+`--inject-js <file.js>`) plus `--tag <name>`.
 
 Done means:
 
@@ -412,7 +410,7 @@ Builds on C9.
   "TYPE: ELECTRIC"). Longer ones such as "#004 CHARMANDER" still end in an ellipsis. The full name is in the summary
   heading right below, and in the LCD's `aria-label`.
 - Decided: 11px, under the spec's 12px floor, but only below 360px wide.
-- Mocked on top of the C7 clone. `proposed.css` also models C7's real single-row `gap-2` header. The spec's mock
+- Mocked on top of the C7 clone. The mock also modelled C7's real single-row `gap-2` header. The spec's mock
   kept the old two groups plus 6px margins, which under-reports the LCD's width by about 30px.
 - Desktop: unaffected.
 
