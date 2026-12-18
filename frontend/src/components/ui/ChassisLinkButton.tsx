@@ -6,6 +6,8 @@ export interface ChassisLinkButtonProps {
     to: string;
     label: string;
     icon: React.ComponentType<React.SVGProps<SVGSVGElement>>;
+    /** A picture to show instead of the icon. */
+    image?: string;
     className?: string;
 }
 
@@ -14,7 +16,7 @@ export interface ChassisLinkButtonProps {
  * links to a page, styled to match RefreshButton. Outside a router (e.g.
  * isolated component tests) it falls back to a plain link.
  */
-export const ChassisLinkButton: React.FC<ChassisLinkButtonProps> = ({to, label, icon: Icon, className = ""}) => {
+export const ChassisLinkButton: React.FC<ChassisLinkButtonProps> = ({to, label, icon: Icon, image, className = ""}) => {
     const {dark} = useContext(DarkModeContext);
     const inRouter = useInRouterContext();
 
@@ -33,7 +35,11 @@ export const ChassisLinkButton: React.FC<ChassisLinkButtonProps> = ({to, label, 
                     : "bg-gradient-to-b from-slate-200 to-slate-400 text-slate-800"
             }`}
         >
-            <Icon className="w-5 h-5 md:w-3.5 md:h-3.5" aria-hidden="true"/>
+            {image ? (
+                <img src={image} alt="" className="w-8 h-8 md:w-5 md:h-5 object-contain [image-rendering:pixelated]"/>
+            ) : (
+                <Icon className="w-5 h-5 md:w-3.5 md:h-3.5" aria-hidden="true"/>
+            )}
         </span>
     );
 

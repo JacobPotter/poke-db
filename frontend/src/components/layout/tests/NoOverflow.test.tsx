@@ -12,6 +12,11 @@ import {AccountPage} from "@/components/pages/AccountPage.tsx";
 import {EvolutionsPage} from "@/components/pages/EvolutionsPage.tsx";
 import {PokemonDetails} from "@/components/pokemon/PokemonDetails.tsx";
 import {loader} from "@/loaders/pokemon.ts";
+import {http, HttpResponse} from "msw";
+import {worker} from "@/test/mocks/worker.ts";
+import {MOCK_ACCOUNT} from "@/test/mocks/handlers.ts";
+import {signedInHint} from "@/query/signedInHint.ts";
+import {Account} from "@/models/account.ts";
 import {generateQueryClient} from "@/test/utils/client.tsx";
 import {DESKTOP_MEDIA_QUERY} from "@/constants/layout.ts";
 
@@ -22,11 +27,22 @@ const SIZES: ReadonlyArray<readonly [number, number]> = [
     [768, 501], [800, 560], [1024, 600], [1280, 720], [1280, 800], [1440, 900], [1920, 1080],
 ];
 
+// Long enough to wrap, with every section showing.
+const LONG_ACCOUNT: Account = {
+    ...MOCK_ACCOUNT,
+    email: "professor.samuel.oak.of.pallet.town.research.laboratory@pokemon-university.example.com",
+    displayName: "ProfessorSamuelOakOfPalletTownResearchLa",
+    avatar: {id: 25, name: "pikachu", spriteUrl: "/api/v1/assets/sprites/25.png"},
+    favorite: {id: 1, name: "bulbasaur", spriteUrl: "/api/v1/assets/sprites/1.png"},
+    pendingEmail: "another.very.long.address.for.the.same.person@pokemon-university.example.com",
+};
+
 interface PageCase {
     name: string;
     path: string;
     /** True once the page's data has rendered in whichever layout is showing. */
     ready: (container: HTMLElement) => boolean;
+    signedIn?: boolean;
 }
 
 const PAGES: PageCase[] = [
@@ -51,6 +67,12 @@ const PAGES: PageCase[] = [
         path: "/account",
         ready: (c) => c.querySelector("input[type=email]") !== null,
     },
+    ...(["profile", "settings", "data"] as const).map((tab): PageCase => ({
+        name: `AccountPage ${tab} tab`,
+        path: `/account?tab=${tab}`,
+        signedIn: true,
+        ready: (c) => c.querySelector("button[title='Your data']") !== null,
+    })),
     {
         name: "EvolutionsPage",
         path: "/evolutions",
@@ -123,9 +145,11 @@ describe("No page overflow at any target size", () => {
 
     afterEach(async () => {
         await page.viewport(originalWidth, originalHeight);
+        signedInHint.set(false);
     });
 
-    it.each(PAGES)("$name fits in one viewport, and only the Pokédex screens scroll", async ({name, path, ready}) => {
+    it.each(PAGES)("$name fits in one viewport, and only the Pokédex screens scroll", async ({name, path, ready, signedIn}) => {
+        if (signedIn) worker.use(http.get("/api/v1/account", () => HttpResponse.json(LONG_ACCOUNT)));
         await page.viewport(SIZES[0][0], SIZES[0][1]);
         const {container} = renderInLayout(path);
         const failures: string[] = [];

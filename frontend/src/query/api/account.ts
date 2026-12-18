@@ -2,13 +2,18 @@ import axios, {isAxiosError} from "axios";
 import {MessageResponse} from "@/models/newsletter.ts";
 import {
     Account,
+    ChangeEmailRequest,
+    ChangePasswordRequest,
     DeleteAccountRequest,
     EmailRequest,
     LoginRequest,
     NewsletterPreferenceRequest,
+    ProfileRequest,
+    ProviderName,
     ProvidersResponse,
     SetPasswordRequest
 } from "@/models/account.ts";
+import {signedInHint} from "@/query/signedInHint.ts";
 
 const BASE = "/api/v1/account";
 
@@ -16,9 +21,11 @@ const BASE = "/api/v1/account";
 export async function getAccount(): Promise<Account | null> {
     try {
         const {data} = await axios.get<Account>(BASE);
+        signedInHint.set(true);
         return data;
     } catch (error) {
         if (isAxiosError(error) && error.response?.status === 401) {
+            signedInHint.set(false);
             return null;
         }
         throw error;
@@ -62,6 +69,32 @@ export async function logout() {
 export async function setNewsletter(subscribed: boolean) {
     const body: NewsletterPreferenceRequest = {subscribed};
     const {data} = await axios.put<Account>(`${BASE}/newsletter`, body);
+    return data;
+}
+
+export async function setProfile(body: ProfileRequest) {
+    const {data} = await axios.put<Account>(`${BASE}/profile`, body);
+    return data;
+}
+
+export async function changePassword(body: ChangePasswordRequest) {
+    const {data} = await axios.put<Account>(`${BASE}/password`, body);
+    return data;
+}
+
+/** changeEmail emails a link to the new address; the old one stays until it is used. */
+export async function changeEmail(body: ChangeEmailRequest) {
+    const {data} = await axios.post<Account>(`${BASE}/email`, body);
+    return data;
+}
+
+export async function confirmEmail(token: string) {
+    const {data} = await axios.post<MessageResponse>(`${BASE}/email/confirm`, {token});
+    return data;
+}
+
+export async function unlinkProvider(provider: ProviderName) {
+    const {data} = await axios.delete<Account>(`${BASE}/identities/${provider}`, {data: {}});
     return data;
 }
 

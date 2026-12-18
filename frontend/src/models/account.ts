@@ -13,6 +13,36 @@ export interface Account {
     hasPassword: boolean;
     /** The linked sign-in providers. */
     providers: ProviderName[];
+    /** A new address that hasn't been confirmed yet. */
+    pendingEmail?: string;
+    displayName: string;
+    avatar: ProfilePokemon | null;
+    favorite: ProfilePokemon | null;
+}
+
+/** ProfilePokemon is a species chosen on a profile. */
+export interface ProfilePokemon {
+    id: number;
+    name: string;
+    spriteUrl: string;
+}
+
+/** ProfileRequest replaces the whole profile; null clears a Pokémon. */
+export interface ProfileRequest {
+    displayName: string;
+    avatarSpeciesId: number | null;
+    favoriteSpeciesId: number | null;
+}
+
+/** The passwords below are left out for an account that has none. */
+export interface ChangePasswordRequest {
+    currentPassword?: string;
+    newPassword: string;
+}
+
+export interface ChangeEmailRequest {
+    email: string;
+    password?: string;
 }
 
 export interface EmailRequest {
