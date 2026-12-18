@@ -24,7 +24,13 @@ export interface EmailLinkFormProps {
 export function EmailLinkForm(props: EmailLinkFormProps) {
     const {title, button, note, email, onEmailChange, onSubmit, mutation, children} = props;
     if (mutation.isSuccess) {
-        return <Result ok title="Check your inbox" message={mutation.data.message}/>;
+        return (
+            <Result ok title="Check your inbox" message={mutation.data.message}>
+                <button type="button" onClick={mutation.reset} className={`${LINK} text-xs`}>
+                    Use a different address
+                </button>
+            </Result>
+        );
     }
     return (
         <form onSubmit={onSubmit} className={FORM}>

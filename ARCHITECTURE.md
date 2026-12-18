@@ -267,7 +267,8 @@ a password they know. Setting a password signs out every other session.
 Passwords are hashed with argon2id (19 MiB, 2 passes, 1 thread) in PHC format. Sign-in compares against a dummy hash
 when there is no account, so timing doesn't reveal who is registered, and is rate limited per client IP and per
 address. A session is a `Session` row holding the SHA-256 of a random token, valid for 30 days, sent as the
-`pokedb_session` cookie: `HttpOnly`, `SameSite=Lax`, path `/api/`, and `Secure` when the site is https. Account writes
+`pokedb_session` cookie: `HttpOnly`, `SameSite=Lax`, path `/api/`, and `Secure` on the public https
+host (browsers refuse it on the plain HTTP LAN host). Account writes
 must send `Content-Type: application/json`, which a cross-site form can't.
 
 People can also sign in with Google or GitHub. `GET /account/oauth/{provider}/start` stores a random state and PKCE

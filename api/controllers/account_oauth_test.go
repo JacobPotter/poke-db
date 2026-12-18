@@ -66,6 +66,7 @@ func (s *AccountTestSuite) withProviders() *fakeProvider {
 	}
 	svc, err := accounts.NewService(models.DB, s.sender, "https://poke.example.com", accounts.WithProviders(google, github))
 	s.Require().NoError(err)
+	s.svc = svc
 	s.router = routes.SetupRouter(models.DB, nil, nil, routes.WithAccounts(svc))
 	return f
 }
@@ -105,7 +106,12 @@ func (r redirect) cookie(name string) *http.Cookie {
 }
 
 func (s *AccountTestSuite) browse(path string, cookies ...*http.Cookie) redirect {
+	return s.browseHost("poke.example.com", path, cookies...)
+}
+
+func (s *AccountTestSuite) browseHost(host, path string, cookies ...*http.Cookie) redirect {
 	req, _ := http.NewRequest(http.MethodGet, path, nil)
+	req.Host = host
 	for _, c := range cookies {
 		if c != nil {
 			req.AddCookie(&http.Cookie{Name: c.Name, Value: c.Value})
@@ -172,6 +178,13 @@ func (s *AccountTestSuite) countUsers() int64 {
 }
 
 // --- Tests ---
+
+func (s *AccountTestSuite) TestOAuthFromTheLANHostMovesToThePublicSite() {
+	s.withProviders()
+	r := s.browseHost("poke.lan", "/api/v1/account/oauth/google/start")
+	s.Equal("https://poke.example.com/account", r.location.String())
+	s.Nil(r.cookie(controllers.OAuthCookie))
+}
 
 func (s *AccountTestSuite) TestOAuthCreatesAnAccount() {
 	for _, provider := range []string{"google", "github"} {

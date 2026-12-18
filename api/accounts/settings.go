@@ -143,6 +143,7 @@ func (s *Service) ChangePassword(
 			Updates(map[string]any{
 				"password_hash":             hash,
 				"password_token_hash":       "",
+				"password_token_sent_at":    nil,
 				"password_token_expires_at": nil,
 			})
 		if res.Error != nil {

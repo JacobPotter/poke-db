@@ -73,6 +73,12 @@ func (h *AccountHandler) Providers(c *gin.Context) {
 // @Router /account/oauth/{provider}/start [get]
 func (h *AccountHandler) StartOAuth(c *gin.Context) {
 	link := c.Query("link") == "1"
+	// Providers return to the public site, which wouldn't get a cookie set under
+	// another name, such as the LAN host. Start again over there.
+	if !h.svc.IsPublicHost(c.Request.Host) {
+		h.redirectToAccount(c, link, "")
+		return
+	}
 	// Another site could sign the browser in to its own provider account and
 	// then open this link, giving itself a way in. Only our own page may.
 	if link && c.GetHeader("Sec-Fetch-Site") != "same-origin" {
@@ -199,7 +205,7 @@ func (h *AccountHandler) setOAuthCookie(c *gin.Context, value string, ttl time.D
 		Path:     oauthCookiePath,
 		MaxAge:   maxAge,
 		HttpOnly: true,
-		Secure:   h.svc.SecureCookies(),
+		Secure:   h.svc.SecureCookies(c.Request.Host),
 		SameSite: http.SameSiteLaxMode,
 	})
 }

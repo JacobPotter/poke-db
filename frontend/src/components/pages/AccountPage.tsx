@@ -13,10 +13,10 @@ import {
 } from "@/query/hooks/useAccount.ts";
 import {apiErrorMessage} from "@/query/api/errors.ts";
 import {Result} from "../newsletter/Result.tsx";
+import {LINK} from "../account/Field.tsx";
 import {SignInForm} from "../account/SignInForm.tsx";
 import {EmailLinkForm} from "../account/EmailLinkForm.tsx";
 import {SetPasswordForm} from "../account/SetPasswordForm.tsx";
-import {LINK} from "../account/Field.tsx";
 import {ProfilePanel} from "../account/ProfilePanel.tsx";
 import {SettingsPanel} from "../account/SettingsPanel.tsx";
 import {DataPanel} from "../account/DataPanel.tsx";
@@ -121,12 +121,16 @@ export function AccountPage() {
             screen = <Working message="Changing your address…"/>;
         }
     } else if (deleteAccount.isSuccess) {
-        screen = <Result ok title="Account deleted" message={deleteAccount.data.message}/>;
+        screen = (
+            <Result ok title="Account deleted" message={deleteAccount.data.message}>
+                <button type="button" onClick={deleteAccount.reset} className={`${LINK} text-xs`}>Back to sign in</button>
+            </Result>
+        );
     } else if (account.isPending) {
         screen = <Working message="Loading your account…"/>;
     } else if (account.isError) {
         screen = <Result title="Couldn't load your account" message={apiErrorMessage(account.error)}/>;
-    } else if (account.data) {
+    } else if (account.data && mode !== "forgot") {
         showTabs = true;
         if (tab === "settings") {
             screen = <SettingsPanel account={account.data} panels={panels} providers={providers}

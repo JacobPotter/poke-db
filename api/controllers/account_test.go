@@ -1,7 +1,9 @@
 package controllers_test
 
 import (
+	"context"
 	"encoding/json"
+	"errors"
 	"math/rand/v2"
 	"net/http"
 	"net/http/httptest"
@@ -24,6 +26,7 @@ type AccountTestSuite struct {
 	suite.Suite
 	router *gin.Engine
 	sender *mail.MemorySender
+	svc    *accounts.Service
 	email  string
 }
 
@@ -36,6 +39,7 @@ func (s *AccountTestSuite) SetupTest() {
 	s.sender = &mail.MemorySender{}
 	svc, err := accounts.NewService(models.DB, s.sender, "https://poke.example.com")
 	s.Require().NoError(err)
+	s.svc = svc
 	s.router = routes.SetupRouter(models.DB, nil, nil, routes.WithAccounts(svc))
 	s.email = "trainer-" + uuid.NewString() + "@example.com"
 	email := s.email
@@ -77,6 +81,12 @@ func (r accountResult) session() *http.Cookie {
 }
 
 func (s *AccountTestSuite) do(method, path string, body any, session *http.Cookie) accountResult {
+	return s.doFrom("poke.example.com", "192.0.2.1", method, path, body, session)
+}
+
+func (s *AccountTestSuite) doFrom(
+	host, ip, method, path string, body any, session *http.Cookie,
+) accountResult {
 	var reader *strings.Reader
 	if body == nil {
 		reader = strings.NewReader("{}")
@@ -92,8 +102,11 @@ func (s *AccountTestSuite) do(method, path string, body any, session *http.Cooki
 	if session != nil {
 		req.AddCookie(&http.Cookie{Name: session.Name, Value: session.Value})
 	}
+	req.Host = host
+	req.RemoteAddr = ip + ":1234"
 	w := httptest.NewRecorder()
 	s.router.ServeHTTP(w, req)
+	s.svc.Wait() // Emails go out after the response.
 	return accountResult{code: w.Code, body: w.Body.String(), cookies: w.Result().Cookies()}
 }
 
@@ -178,7 +191,6 @@ func (s *AccountTestSuite) TestUnfinishedSignUpCannotSignIn() {
 
 func (s *AccountTestSuite) TestRegisteringATakenAddressSendsAResetLink() {
 	s.signUp("pikachu-123")
-	models.DB.Model(&models.User{}).Where("email = ?", s.email).Update("password_token_sent_at", nil)
 
 	r := s.do(http.MethodPost, "/api/v1/account/register", models.EmailRequest{Email: s.email}, nil)
 	s.Equal(http.StatusAccepted, r.code, "the response doesn't reveal the account")
@@ -191,7 +203,6 @@ func (s *AccountTestSuite) TestRegisteringATakenAddressSendsAResetLink() {
 
 func (s *AccountTestSuite) TestPasswordReset() {
 	oldSession := s.signUp("pikachu-123")
-	models.DB.Model(&models.User{}).Where("email = ?", s.email).Update("password_token_sent_at", nil)
 
 	r := s.do(http.MethodPost, "/api/v1/account/password-reset", models.EmailRequest{Email: s.email}, nil)
 	s.Require().Equal(http.StatusAccepted, r.code)
@@ -318,6 +329,78 @@ func (s *AccountTestSuite) TestLoginIsRateLimitedPerAddress() {
 		codes = append(codes, r.code)
 	}
 	s.Equal(http.StatusTooManyRequests, codes[10])
+}
+
+func (s *AccountTestSuite) TestOneClientCannotLockTheOwnerOut() {
+	s.signUp("pikachu-123")
+	login := func(ip, password string) int {
+		return s.doFrom("poke.example.com", ip, http.MethodPost, "/api/v1/account/login",
+			models.LoginRequest{Email: s.email, Password: password}, nil).code
+	}
+	for range 20 {
+		login("198.51.100.7", "guess-1234")
+	}
+	s.Equal(http.StatusTooManyRequests, login("198.51.100.7", "pikachu-123"))
+	s.Equal(http.StatusOK, login("203.0.113.9", "pikachu-123"))
+}
+
+func (s *AccountTestSuite) TestSetPasswordIsRateLimited() {
+	codes := make([]int, 0, 11)
+	for range 11 {
+		r := s.do(http.MethodPost, "/api/v1/account/password",
+			models.SetPasswordRequest{Token: "x", Password: "pikachu-123"}, nil)
+		codes = append(codes, r.code)
+	}
+	s.Equal(http.StatusBadRequest, codes[0])
+	s.Equal(http.StatusTooManyRequests, codes[10])
+}
+
+func (s *AccountTestSuite) TestCookieOnTheHTTPLANHost() {
+	s.signUp("pikachu-123")
+	for host, secure := range map[string]bool{
+		"poke.example.com": true, "POKE.example.com:443": true, "poke.lan": false, "poke.lan:8080": false,
+	} {
+		r := s.doFrom(host, "192.0.2.1", http.MethodPost, "/api/v1/account/login",
+			models.LoginRequest{Email: s.email, Password: "pikachu-123"}, nil)
+		s.Require().Equal(http.StatusOK, r.code, r.body)
+		s.Equal(secure, r.session().Secure, host)
+	}
+}
+
+// failingSender is a mail server that is down.
+type failingSender struct{}
+
+func (failingSender) Send(context.Context, mail.Message) error {
+	return errors.New("connection refused")
+}
+
+func (s *AccountTestSuite) TestMailOutageDoesNotRevealAccounts() {
+	s.signUp("pikachu-123")
+	svc, err := accounts.NewService(models.DB, failingSender{}, "https://poke.example.com")
+	s.Require().NoError(err)
+	s.svc, s.router = svc, routes.SetupRouter(models.DB, nil, nil, routes.WithAccounts(svc))
+	known := s.do(http.MethodPost, "/api/v1/account/password-reset", models.EmailRequest{Email: s.email}, nil)
+	unknown := s.do(http.MethodPost, "/api/v1/account/password-reset", models.EmailRequest{Email: "no-" + s.email}, nil)
+	s.Equal(http.StatusAccepted, known.code)
+	s.Equal(unknown.code, known.code)
+	s.Equal(unknown.body, known.body)
+
+	var user models.User
+	s.Require().NoError(models.DB.Where("email = ?", s.email).Take(&user).Error)
+	s.Nil(user.PasswordTokenSentAt, "a failed send doesn't start the cooldown")
+}
+
+func (s *AccountTestSuite) TestAbandonedSignUpsAreDeleted() {
+	s.do(http.MethodPost, "/api/v1/account/register", models.EmailRequest{Email: s.email}, nil)
+	count := func(expiredFor time.Duration) (n int64) {
+		models.DB.Model(&models.User{}).Where("email = ?", s.email).
+			Update("password_token_expires_at", time.Now().Add(-expiredFor))
+		s.do(http.MethodPost, "/api/v1/account/password-reset", models.EmailRequest{Email: "no-" + s.email}, nil)
+		models.DB.Model(&models.User{}).Where("email = ?", s.email).Count(&n)
+		return n
+	}
+	s.EqualValues(1, count(24*time.Hour), "there is still time to ask for a new link")
+	s.Zero(count(8 * 24 * time.Hour))
 }
 
 func (s *AccountTestSuite) TestDisabledWithoutService() {

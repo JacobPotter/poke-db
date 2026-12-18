@@ -49,6 +49,8 @@ export function useAccountPanels(account: Account | null | undefined) {
     const {reset: resetProfile} = saveProfile;
     const {reset: resetPassword} = changePassword;
     const {reset: resetEmail} = changeEmail;
+    // A finished deletion keeps its message.
+    const {isError: deleteFailed, reset: resetDelete} = deleteAccount;
     useEffect(() => {
         if (!signedOut) return;
         setDraft(null);
@@ -63,7 +65,8 @@ export function useAccountPanels(account: Account | null | undefined) {
         resetProfile();
         resetPassword();
         resetEmail();
-    }, [signedOut, resetProfile, resetPassword, resetEmail]);
+        if (deleteFailed) resetDelete();
+    }, [signedOut, resetProfile, resetPassword, resetEmail, deleteFailed, resetDelete]);
 
     const submit = (pending: boolean, send: () => void) => (e: FormEvent<HTMLFormElement>) => {
         e.preventDefault();

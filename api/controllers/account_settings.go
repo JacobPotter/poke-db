@@ -223,7 +223,7 @@ func (h *AccountHandler) Export(c *gin.Context) {
 // allowPasswordCheck answers 429 when the account's password has been tried
 // too often.
 func (h *AccountHandler) allowPasswordCheck(c *gin.Context) bool {
-	if h.loginsPerEmail.Allow(currentUser(c).Email) {
+	if h.passwordChecks.Allow(strconv.FormatUint(uint64(currentUser(c).ID), 10)) {
 		return true
 	}
 	respond(c, http.StatusTooManyRequests, "Too many attempts. Try again in a minute.")

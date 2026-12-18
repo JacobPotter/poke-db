@@ -174,6 +174,7 @@ func (s *AccountTestSuite) TestUnlinkOneOfTwoProviders() {
 // link runs a linking flow from the settings page.
 func (s *AccountTestSuite) link(f *fakeProvider, session *http.Cookie) redirect {
 	req, _ := http.NewRequest(http.MethodGet, accountPath+"/oauth/github/start?link=1", nil)
+	req.Host = "poke.example.com"
 	req.Header.Set("Sec-Fetch-Site", "same-origin")
 	w := httptest.NewRecorder()
 	s.router.ServeHTTP(w, req)
@@ -212,6 +213,7 @@ func (s *AccountTestSuite) TestLinkProviderRefusals() {
 	// Another site can't start linking.
 	for _, site := range []string{"", "cross-site", "same-site", "none"} {
 		req, _ := http.NewRequest(http.MethodGet, accountPath+"/oauth/github/start?link=1", nil)
+		req.Host = "poke.example.com"
 		req.Header.Set("Sec-Fetch-Site", site)
 		w := httptest.NewRecorder()
 		s.router.ServeHTTP(w, req)
@@ -238,7 +240,6 @@ func (s *AccountTestSuite) TestChangeEmail() {
 	}
 
 	// An unused reset link in the old mailbox must not survive the change.
-	models.DB.Model(&models.User{}).Where("email = ?", s.email).Update("password_token_sent_at", nil)
 	s.do(http.MethodPost, accountPath+"/password-reset", models.EmailRequest{Email: s.email}, nil)
 	reset, _ := s.lastLink()
 

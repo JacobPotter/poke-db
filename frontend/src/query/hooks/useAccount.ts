@@ -15,6 +15,7 @@ import {
 } from "@/query/api/account.ts";
 import {ACCOUNT_PROVIDERS_QUERY_OPTIONS, ACCOUNT_QUERY_OPTIONS} from "@/query/keyFactories.ts";
 import {signedInHint} from "@/query/signedInHint.ts";
+import {isAxiosError} from "axios";
 import {Account} from "@/models/account.ts";
 
 /** useAccount is the signed-in account, or null when nobody is signed in. */
@@ -39,6 +40,19 @@ function useSetsAccount() {
     };
 }
 
+/**
+ * Mutations that need a session check it again after a 401: it may have ended
+ * in another tab, and then the page has to show the sign-in form.
+ */
+function useChecksSession() {
+    const client = useQueryClient();
+    return (error: Error) => {
+        if (isAxiosError(error) && error.response?.status === 401) {
+            void client.invalidateQueries({queryKey: ACCOUNT_QUERY_OPTIONS.queryKey});
+        }
+    };
+}
+
 export const useRegister = () => useMutation({mutationFn: register});
 
 export const useRequestPasswordReset = () => useMutation({mutationFn: requestPasswordReset});
@@ -60,27 +74,32 @@ export const useLogout = () => {
 
 export const useSetNewsletter = () => {
     const setAccount = useSetsAccount();
-    return useMutation({mutationFn: setNewsletter, onSuccess: setAccount});
+    const onError = useChecksSession();
+    return useMutation({mutationFn: setNewsletter, onSuccess: setAccount, onError});
 };
 
 export const useDeleteAccount = () => {
     const setAccount = useSetsAccount();
-    return useMutation({mutationFn: deleteAccount, onSuccess: () => setAccount(null)});
+    const onError = useChecksSession();
+    return useMutation({mutationFn: deleteAccount, onSuccess: () => setAccount(null), onError});
 };
 
 export const useSetProfile = () => {
     const setAccount = useSetsAccount();
-    return useMutation({mutationFn: setProfile, onSuccess: setAccount});
+    const onError = useChecksSession();
+    return useMutation({mutationFn: setProfile, onSuccess: setAccount, onError});
 };
 
 export const useChangePassword = () => {
     const setAccount = useSetsAccount();
-    return useMutation({mutationFn: changePassword, onSuccess: setAccount});
+    const onError = useChecksSession();
+    return useMutation({mutationFn: changePassword, onSuccess: setAccount, onError});
 };
 
 export const useChangeEmail = () => {
     const setAccount = useSetsAccount();
-    return useMutation({mutationFn: changeEmail, onSuccess: setAccount});
+    const onError = useChecksSession();
+    return useMutation({mutationFn: changeEmail, onSuccess: setAccount, onError});
 };
 
 export const useConfirmEmail = () => {
@@ -93,5 +112,6 @@ export const useConfirmEmail = () => {
 
 export const useUnlinkProvider = () => {
     const setAccount = useSetsAccount();
-    return useMutation({mutationFn: unlinkProvider, onSuccess: setAccount});
+    const onError = useChecksSession();
+    return useMutation({mutationFn: unlinkProvider, onSuccess: setAccount, onError});
 };
