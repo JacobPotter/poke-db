@@ -18,7 +18,7 @@ services:
 
   # S3-compatible object storage. MinIO community images are no longer published, so local dev uses SeaweedFS.
   s3:
-    image: chrislusf/seaweedfs:4.57
+    image: chrislusf/seaweedfs:4.58
     command: server -s3 -filer -dir=/data -ip.bind=0.0.0.0 -master.volumeSizeLimitMB=1024
     environment:
       AWS_ACCESS_KEY_ID: minioadmin
