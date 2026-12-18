@@ -1,6 +1,6 @@
 # Small-screen fit: keep the Pokédex inside one phone screen
 
-Status: implemented for #199 (PR numbers to follow). Reviewed 2026-12-17 against `main` at 3ef7d67 (#197).
+Status: implemented for #199 in #205, #206 and #207. Reviewed 2026-12-17 against `main` at 3ef7d67 (#197).
 
 Mockups and before/after captures: [PokeDB small-screen fit: review and mockups](https://claude.ai/artifact/2x4oV71aJRVRQV376KcufV)
 (private Claude design canvas: overview, the 360×640 hero comparison, every view, other sizes, change list).
