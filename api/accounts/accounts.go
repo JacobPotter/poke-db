@@ -1,6 +1,7 @@
 // Package accounts runs PokeDB accounts: sign-up and password reset by emailed
 // link, password sign-in, Google and GitHub sign-in, cookie sessions, the
-// account's newsletter subscription, and account deletion.
+// account's newsletter subscription, profile and settings, data export, and
+// account deletion.
 //
 // Sign-up starts with an email address only. The emailed link leads to a page
 // that sets the password, so an account only gets a password once its owner
@@ -162,7 +163,7 @@ func (s *Service) sendPasswordLink(ctx context.Context, rawEmail string, create 
 		return err
 	}
 
-	if err := s.mail.Send(ctx, s.passwordLinkMessage(email, token, kind)); err != nil {
+	if err := s.mail.Send(ctx, s.linkMessage(email, s.AccountURL(url.Values{"password": {token}}), kind)); err != nil {
 		// Let the person try again straight away rather than wait out the cooldown.
 		if clearErr := s.db.WithContext(context.WithoutCancel(ctx)).Model(&user).
 			Update("password_token_sent_at", nil).Error; clearErr != nil {
@@ -323,12 +324,21 @@ func (s *Service) Account(ctx context.Context, user models.User) (models.Account
 	if err != nil {
 		return models.AccountResponse{}, err
 	}
+	pokemon, err := s.profilePokemon(ctx, user)
+	if err != nil {
+		return models.AccountResponse{}, err
+	}
 	return models.AccountResponse{
 		Email:       user.Email,
 		CreatedAt:   user.CreatedAt,
 		Newsletter:  state,
 		HasPassword: user.PasswordHash != "",
 		Providers:   providers,
+
+		PendingEmail: user.PendingEmail,
+		DisplayName:  user.DisplayName,
+		Avatar:       pokemon[deref(user.AvatarSpeciesID)],
+		Favorite:     pokemon[deref(user.FavoriteSpeciesID)],
 	}, nil
 }
 

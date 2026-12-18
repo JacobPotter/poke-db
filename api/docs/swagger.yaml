@@ -1,12 +1,55 @@
 basePath: /api/v1
 definitions:
+  models.AccountExport:
+    properties:
+      avatar:
+        $ref: '#/definitions/models.ProfilePokemon'
+      createdAt:
+        type: string
+      displayName:
+        type: string
+      email:
+        type: string
+      emailVerifiedAt:
+        type: string
+      exportedAt:
+        type: string
+      favorite:
+        $ref: '#/definitions/models.ProfilePokemon'
+      hasPassword:
+        type: boolean
+      newsletter:
+        $ref: '#/definitions/models.ExportNewsletter'
+      pendingEmail:
+        type: string
+      providers:
+        items:
+          $ref: '#/definitions/models.ExportIdentity'
+        type: array
+      sessions:
+        items:
+          $ref: '#/definitions/models.ExportSession'
+        type: array
+      updatedAt:
+        type: string
+    type: object
   models.AccountResponse:
     properties:
+      avatar:
+        allOf:
+        - $ref: '#/definitions/models.ProfilePokemon'
+        description: Avatar and Favorite are the Pokémon chosen on the profile, if
+          any.
       createdAt:
+        type: string
+      displayName:
+        example: Ash
         type: string
       email:
         example: ash@example.com
         type: string
+      favorite:
+        $ref: '#/definitions/models.ProfilePokemon'
       hasPassword:
         description: HasPassword is false for accounts that only sign in with a provider.
         type: boolean
@@ -18,6 +61,9 @@ definitions:
         - pending
         - subscribed
         - unsubscribed
+      pendingEmail:
+        description: PendingEmail is a new address that hasn't been confirmed yet.
+        type: string
       providers:
         description: Providers are the linked sign-in providers.
         example:
@@ -41,6 +87,26 @@ definitions:
         type: integer
       speed:
         type: integer
+    type: object
+  models.ChangeEmailRequest:
+    properties:
+      email:
+        example: ash@example.com
+        type: string
+      password:
+        type: string
+    type: object
+  models.ChangePasswordRequest:
+    properties:
+      currentPassword:
+        type: string
+      newPassword:
+        type: string
+    type: object
+  models.ConfirmEmailRequest:
+    properties:
+      token:
+        type: string
     type: object
   models.DeleteAccountRequest:
     properties:
@@ -158,6 +224,47 @@ definitions:
       id:
         type: integer
       name:
+        type: string
+    type: object
+  models.ExportDelivery:
+    properties:
+      sentAt:
+        type: string
+      subject:
+        type: string
+      weekStart:
+        example: "2026-12-14"
+        type: string
+    type: object
+  models.ExportIdentity:
+    properties:
+      email:
+        type: string
+      linkedAt:
+        type: string
+      provider:
+        type: string
+      subject:
+        type: string
+    type: object
+  models.ExportNewsletter:
+    properties:
+      confirmedAt:
+        type: string
+      deliveries:
+        items:
+          $ref: '#/definitions/models.ExportDelivery'
+        type: array
+      signedUpAt:
+        type: string
+      status:
+        $ref: '#/definitions/models.NewsletterState'
+    type: object
+  models.ExportSession:
+    properties:
+      createdAt:
+        type: string
+      expiresAt:
         type: string
     type: object
   models.HealthResponse:
@@ -390,6 +497,30 @@ definitions:
           $ref: '#/definitions/models.Pokemon'
         type: array
     type: object
+  models.ProfilePokemon:
+    properties:
+      id:
+        example: 25
+        type: integer
+      name:
+        example: pikachu
+        type: string
+      spriteUrl:
+        example: /api/v1/assets/sprites/25.png
+        type: string
+    type: object
+  models.ProfileRequest:
+    properties:
+      avatarSpeciesId:
+        example: 25
+        type: integer
+      displayName:
+        example: Ash
+        type: string
+      favoriteSpeciesId:
+        example: 1
+        type: integer
+    type: object
   models.ProvidersResponse:
     properties:
       providers:
@@ -483,6 +614,133 @@ paths:
       summary: Get the signed-in account
       tags:
       - account
+  /account/email:
+    post:
+      consumes:
+      - application/json
+      description: Emails a link to the new address; the account keeps its old address
+        until the link is used. Needs the password if the account has one.
+      parameters:
+      - description: New address and password
+        in: body
+        name: data
+        required: true
+        schema:
+          $ref: '#/definitions/models.ChangeEmailRequest'
+      produces:
+      - application/json
+      responses:
+        "202":
+          description: Accepted
+          schema:
+            $ref: '#/definitions/models.AccountResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/models.MessageResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/models.MessageResponse'
+        "429":
+          description: Too Many Requests
+          schema:
+            $ref: '#/definitions/models.MessageResponse'
+        "503":
+          description: Service Unavailable
+          schema:
+            $ref: '#/definitions/models.MessageResponse'
+      summary: Change the email address
+      tags:
+      - account
+  /account/email/confirm:
+    post:
+      consumes:
+      - application/json
+      description: Uses the token from the email. The newsletter subscription moves
+        to the new address.
+      parameters:
+      - description: Token from the email
+        in: body
+        name: data
+        required: true
+        schema:
+          $ref: '#/definitions/models.ConfirmEmailRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/models.MessageResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/models.MessageResponse'
+        "409":
+          description: Another account has the address
+          schema:
+            $ref: '#/definitions/models.MessageResponse'
+        "410":
+          description: The link expired
+          schema:
+            $ref: '#/definitions/models.MessageResponse'
+      summary: Confirm a new email address
+      tags:
+      - account
+  /account/export:
+    get:
+      description: Everything stored about the account as a JSON file, without secrets
+        such as password hashes and session tokens.
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/models.AccountExport'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/models.MessageResponse'
+      summary: Download the account's data
+      tags:
+      - account
+  /account/identities/{provider}:
+    delete:
+      consumes:
+      - application/json
+      parameters:
+      - description: Sign-in provider
+        enum:
+        - google
+        - github
+        in: path
+        name: provider
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/models.AccountResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/models.MessageResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/models.MessageResponse'
+        "409":
+          description: It is the only way to sign in
+          schema:
+            $ref: '#/definitions/models.MessageResponse'
+      summary: Unlink a sign-in provider
+      tags:
+      - account
   /account/login:
     post:
       consumes:
@@ -558,7 +816,7 @@ paths:
       description: The provider redirects here. Signs in to the account linked to
         the provider login, or to the account with its verified email address, creating
         one if needed. Always redirects to /account, with an oauthError code (cancelled,
-        expired, unverified, failed, unavailable or busy) if it didn't work.
+        expired, unverified, failed, unavailable, busy or taken) if it didn't work.
       parameters:
       - description: Sign-in provider
         enum:
@@ -599,6 +857,10 @@ paths:
         name: provider
         required: true
         type: string
+      - description: Set to 1 to link the provider to the signed-in account instead
+        in: query
+        name: link
+        type: string
       responses:
         "302":
           description: Found
@@ -636,6 +898,40 @@ paths:
       summary: Set a password from an emailed link
       tags:
       - account
+    put:
+      consumes:
+      - application/json
+      description: Needs the current password, unless the account has none because
+        it only signs in with a provider. Signs out every other session.
+      parameters:
+      - description: Current and new password
+        in: body
+        name: data
+        required: true
+        schema:
+          $ref: '#/definitions/models.ChangePasswordRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/models.AccountResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/models.MessageResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/models.MessageResponse'
+        "429":
+          description: Too Many Requests
+          schema:
+            $ref: '#/definitions/models.MessageResponse'
+      summary: Change the password
+      tags:
+      - account
   /account/password-reset:
     post:
       consumes:
@@ -669,6 +965,37 @@ paths:
           schema:
             $ref: '#/definitions/models.MessageResponse'
       summary: Reset a forgotten password
+      tags:
+      - account
+  /account/profile:
+    put:
+      consumes:
+      - application/json
+      description: Replaces the display name, avatar and favorite Pokémon. Pokémon
+        are species IDs; null clears one.
+      parameters:
+      - description: The whole profile
+        in: body
+        name: data
+        required: true
+        schema:
+          $ref: '#/definitions/models.ProfileRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/models.AccountResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/models.MessageResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/models.MessageResponse'
+      summary: Save the profile
       tags:
       - account
   /account/providers:

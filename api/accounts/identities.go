@@ -14,6 +14,9 @@ import (
 
 // --- Logic: signing in with a provider ---
 
+// ErrIdentityTaken means the provider login belongs to another account.
+var ErrIdentityTaken = errors.New("accounts: provider login belongs to another account")
+
 // FinishOAuth completes a sign-in from the provider's callback and returns a
 // new session token. The caller has already checked the callback's state
 // against flow.
@@ -50,6 +53,43 @@ func (s *Service) FinishOAuth(ctx context.Context, flow OAuthFlow, code string) 
 		return "", models.User{}, err
 	}
 	return token, user, nil
+}
+
+// LinkOAuth completes a callback that a signed-in account started, and links
+// the provider login to it. The session proves who the account belongs to, so
+// the login's address may differ or be unverified.
+func (s *Service) LinkOAuth(ctx context.Context, user models.User, flow OAuthFlow, code string) error {
+	p, err := s.provider(flow.Provider)
+	if err != nil {
+		return err
+	}
+	identity, err := s.fetchIdentity(ctx, p, code, flow.Verifier)
+	if err != nil {
+		return err
+	}
+	db := s.db.WithContext(ctx)
+	if err := insertIdentity(db, user.ID, p.Name, identity.subject, identity.email); err != nil {
+		return err
+	}
+	owner, err := identityUser(db, p.Name, identity.subject)
+	if err != nil {
+		return err
+	}
+	if owner.ID != user.ID {
+		return ErrIdentityTaken
+	}
+	return nil
+}
+
+// insertIdentity links a provider login, unless it is already linked.
+func insertIdentity(db *gorm.DB, userID uint, provider, subject, email string) error {
+	err := db.Clauses(clause.OnConflict{
+		Columns: []clause.Column{{Name: "provider"}, {Name: "subject"}}, DoNothing: true,
+	}).Create(&models.Identity{UserID: userID, Provider: provider, Subject: subject, Email: email}).Error
+	if err != nil {
+		return fmt.Errorf("accounts: insert identity: %w", err)
+	}
+	return nil
 }
 
 // identityUser returns the account a provider identity belongs to, or
@@ -90,14 +130,7 @@ func linkIdentity(tx *gorm.DB, provider string, identity providerIdentity, now t
 		}
 	}
 	// A double-clicked callback may have just added the same identity.
-	if err := tx.Clauses(clause.OnConflict{
-		Columns: []clause.Column{{Name: "provider"}, {Name: "subject"}}, DoNothing: true,
-	}).Create(&models.Identity{
-		UserID: user.ID, Provider: provider, Subject: identity.subject, Email: email,
-	}).Error; err != nil {
-		return user, fmt.Errorf("accounts: insert identity: %w", err)
-	}
-	return user, nil
+	return user, insertIdentity(tx, user.ID, provider, identity.subject, email)
 }
 
 // linkedProviders returns the providers that can sign in to an account.

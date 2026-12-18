@@ -393,13 +393,17 @@ func (h *AccountHandler) Delete(c *gin.Context) {
 // --- Helpers: cookies and responses ---
 
 func (h *AccountHandler) writeAccount(c *gin.Context, user models.User) {
+	h.writeAccountStatus(c, http.StatusOK, user)
+}
+
+func (h *AccountHandler) writeAccountStatus(c *gin.Context, status int, user models.User) {
 	account, err := h.svc.Account(c.Request.Context(), user)
 	if err != nil {
 		slog.ErrorContext(c.Request.Context(), "account load failed", "error", err)
 		respond(c, http.StatusInternalServerError, "Something went wrong. Try again later.")
 		return
 	}
-	c.JSON(http.StatusOK, account)
+	c.JSON(status, account)
 }
 
 func (h *AccountHandler) setCookie(c *gin.Context, token string) {

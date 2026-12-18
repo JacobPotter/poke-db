@@ -88,3 +88,64 @@ func DeleteSubscriber(ctx context.Context, db *gorm.DB, email string) error {
 	}
 	return nil
 }
+
+// MoveSubscriber moves an account's subscription and delivery records to its
+// new address. If the new address already has a subscription, the confirmed
+// one is kept, or the account's own if both or neither are.
+func MoveSubscriber(ctx context.Context, db *gorm.DB, from, to string) error {
+	tx := db.WithContext(ctx)
+	var subs []models.Subscriber
+	if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).Where("email IN ?", []string{from, to}).
+		Find(&subs).Error; err != nil {
+		return fmt.Errorf("newsletter: load subscribers: %w", err)
+	}
+	confirmed := map[string]bool{}
+	exists := map[string]bool{}
+	for _, sub := range subs {
+		exists[sub.Email] = true
+		confirmed[sub.Email] = sub.Status == models.SubscriberConfirmed
+	}
+	switch {
+	case !exists[from]:
+		return nil
+	case confirmed[to] && !confirmed[from]:
+		return DeleteSubscriber(ctx, db, from)
+	case exists[to]:
+		if err := DeleteSubscriber(ctx, db, to); err != nil {
+			return err
+		}
+	}
+	// A confirmation link sent to the old address must not work for the new one.
+	if err := tx.Model(&models.Subscriber{}).Where("email = ?", from).
+		Updates(map[string]any{"email": to, "confirm_token_hash": ""}).Error; err != nil {
+		return fmt.Errorf("newsletter: move subscriber: %w", err)
+	}
+	return nil
+}
+
+// ExportSubscriber returns an address's subscription and every newsletter
+// email sent to it, newest first.
+func ExportSubscriber(ctx context.Context, db *gorm.DB, email string) (models.ExportNewsletter, error) {
+	export := models.ExportNewsletter{Deliveries: []models.ExportDelivery{}}
+	state, err := SubscriptionStatus(ctx, db, email)
+	if err != nil {
+		return export, err
+	}
+	export.Status = state
+	if state == models.NewsletterNone {
+		return export, nil
+	}
+	var sub models.Subscriber
+	if err := db.WithContext(ctx).Where("email = ?", email).Take(&sub).Error; err != nil {
+		return export, fmt.Errorf("newsletter: load subscriber: %w", err)
+	}
+	export.SignedUpAt, export.ConfirmedAt = &sub.CreatedAt, sub.ConfirmedAt
+	err = db.WithContext(ctx).Table("newsletter_deliveries AS d").
+		Select("to_char(i.week_start, 'YYYY-MM-DD') AS week_start, i.subject, d.sent_at").
+		Joins("JOIN newsletter_issues AS i ON i.id = d.issue_id").
+		Where("d.subscriber_id = ?", sub.ID).Order("i.week_start DESC").Scan(&export.Deliveries).Error
+	if err != nil {
+		return export, fmt.Errorf("newsletter: load deliveries: %w", err)
+	}
+	return export, nil
+}
