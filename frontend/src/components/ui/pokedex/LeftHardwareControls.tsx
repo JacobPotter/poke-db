@@ -31,7 +31,7 @@ export const DPad: FC<DPadProps> = ({
         <div
             role="group"
             aria-label={ariaLabel}
-            className={`relative grid grid-cols-3 grid-rows-3 w-[132px] h-[132px] md:w-24 md:h-24 bg-transparent select-none ${className}`}
+            className={`relative grid grid-cols-3 grid-rows-3 w-[132px] h-[132px] md:w-24 md:h-24 squat:w-[72px] squat:h-[72px] bg-transparent select-none ${className}`}
         >
             {/* Unified Solid Matte Molded Cross Background */}
             <div

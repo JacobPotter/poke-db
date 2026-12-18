@@ -154,7 +154,7 @@ export const PokemonPage: FC = () => {
 
     return (
         <Pokedex onRefresh={refresh} refreshLabel="Refresh Pokemon Data">
-            <Pokedex.LeftScreen loading={loading} onSwipeLeft={handleNextPokemon} onSwipeRight={handlePrevPokemon}>
+            <Pokedex.LeftScreen label="Pokémon summary" loading={loading} onSwipeLeft={handleNextPokemon} onSwipeRight={handlePrevPokemon}>
                 <PokemonSummary pokemonSpecies={currentPokemon}/>
             </Pokedex.LeftScreen>
 
@@ -185,7 +185,7 @@ export const PokemonPage: FC = () => {
                 blackButtonLabel="Play Cry"
             />
 
-            <Pokedex.RightScreen size={'large'} loading={loading}>
+            <Pokedex.RightScreen label="Pokémon details" size={'large'} loading={loading}>
                 {!editForm && <FilterChip total={total} onClear={handleClearFilter}/>}
                 {editForm ? (
                     <FilterForm

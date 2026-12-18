@@ -21,7 +21,7 @@ export const KeyboardButtonContainer: FC<PropsWithChildren<Sizeable & { classNam
                                                                                                   }) => (
     <section
         data-testid="keyboard-button-container"
-        className={`${size === 'small' ? 'row-span-1' : 'row-span-2'} shrink-0 p-1.5 sm:p-2 bg-slate-300 dark:bg-slate-950/90 border-2 border-slate-400 dark:border-slate-800 rounded-xl flex items-center justify-center shadow-inner w-full ${className}`}
+        className={`${size === 'small' ? 'row-span-1' : 'row-span-2'} shrink-0 p-1.5 sm:p-2 squat:p-1 bg-slate-300 dark:bg-slate-950/90 border-2 border-slate-400 dark:border-slate-800 rounded-xl flex items-center justify-center shadow-inner w-full ${className}`}
     >
         {children}
     </section>
