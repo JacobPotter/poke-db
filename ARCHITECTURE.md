@@ -273,11 +273,14 @@ must send `Content-Type: application/json`, which a cross-site form can't.
 
 People can also sign in with Google or GitHub. `GET /account/oauth/{provider}/start` stores a random state and PKCE
 verifier in the `pokedb_oauth` cookie (10 minutes, `HttpOnly`, `SameSite=Lax`) and redirects to the provider;
-`GET /account/oauth/{provider}/callback` checks the state, swaps the code for an access token, reads the person's
+`GET /account/oauth/{provider}/callback` checks the state, swaps the code for tokens, reads the person's
 identity and redirects to `/account`, with `?oauthError=<code>` if it failed. The token is used once and not stored.
 An `Identity` row maps the provider's permanent user ID to an account, so a login keeps its account if its address
-changes. A login not seen before joins the account with its verified address, or creates one without a password; logins
-with no verified address are refused. `GET /account/providers` lists the providers that are configured.
+changes. A login not seen before creates an account with its verified address and no password; logins with no verified
+address are refused. If that address already has an account, the login joins it only when the provider vouches that the
+person still owns the address, which Google does for Gmail and Workspace. Other addresses were checked once and may have
+a new owner since, so those logins get `exists` and the person signs in as usual, then links
+the provider in settings. `GET /account/providers` lists the providers that are configured.
 
 A signed-in account can also link a login directly, with `start?link=1`. The login's address may then differ from the
 account's, since the session proves who is asking. The API only starts linking for `Sec-Fetch-Site: same-origin`

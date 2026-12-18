@@ -46,8 +46,9 @@ root-level build tool; commands are run from `api/`, `frontend/`, or the reposit
     when `NEWSLETTER_BASE_URL` is https and the request is for its host). Account writes need a JSON body. Link emails
     go out after the response (`Service.Wait` waits for them). An account owns the `Subscriber` row with its address. Uses the same SMTP settings as the newsletter, and returns `503` without them. Provider sign-in
     (`accounts/oauth.go`) is the authorization code flow with PKCE over plain net/http; each provider turns on when its
-    `OAUTH_GOOGLE_CLIENT_ID`/`_SECRET` or `OAUTH_GITHUB_CLIENT_ID`/`_SECRET` pair is set. It links by the provider's
-    verified email, so an account can have no password. Tests point `accounts.Provider` URLs at an `httptest` server.
+    `OAUTH_GOOGLE_CLIENT_ID`/`_SECRET` or `OAUTH_GITHUB_CLIENT_ID`/`_SECRET` pair is set. It creates
+    accounts from the provider's verified email, so an account can have no password, but joins an existing account only
+    for addresses the provider still vouches for (Gmail and Workspace). Tests point `accounts.Provider` URLs at an `httptest` server.
     `accounts/settings.go` has the profile (display name, avatar and favorite Pokémon), password and email changes,
     unlinking and the JSON export; anything new stored about a person belongs in `models.AccountExport` too.
 - **Frontend (`/frontend`)**:

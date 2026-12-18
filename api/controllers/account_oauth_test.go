@@ -24,13 +24,15 @@ import (
 // fakeProvider answers the token and identity endpoints of both providers. It
 // checks PKCE the way they do.
 type fakeProvider struct {
-	s         *AccountTestSuite
-	subject   string
-	githubID  int64
-	email     string
-	verified  bool
-	challenge string
-	server    *httptest.Server
+	s        *AccountTestSuite
+	subject  string
+	githubID int64
+	email    string
+	verified bool
+	// hostedDomain makes the Google login a Workspace account.
+	hostedDomain string
+	challenge    string
+	server       *httptest.Server
 }
 
 var nextGitHubID atomic.Int64
@@ -39,15 +41,12 @@ var nextGitHubID atomic.Int64
 func (s *AccountTestSuite) withProviders() *fakeProvider {
 	f := &fakeProvider{
 		s: s, subject: uuid.NewString(), githubID: time.Now().UnixNano() + nextGitHubID.Add(1),
-		email: s.email, verified: true,
+		email: s.email, verified: true, hostedDomain: "example.com",
 	}
 	mux := http.NewServeMux()
 	mux.HandleFunc("POST /token", f.token)
-	mux.HandleFunc("GET /v1/userinfo", func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc("GET /user", func(w http.ResponseWriter, r *http.Request) {
 		s.Equal("Bearer fake-access-token", r.Header.Get("Authorization"))
-		writeJSON(w, map[string]any{"sub": f.subject, "email": f.email, "email_verified": f.verified})
-	})
-	mux.HandleFunc("GET /user", func(w http.ResponseWriter, _ *http.Request) {
 		writeJSON(w, map[string]any{"id": f.githubID, "login": "ash", "email": nil})
 	})
 	mux.HandleFunc("GET /user/emails", func(w http.ResponseWriter, _ *http.Request) {
@@ -81,7 +80,14 @@ func (f *fakeProvider) token(w http.ResponseWriter, r *http.Request) {
 	f.s.Equal("authorization_code", r.PostForm.Get("grant_type"))
 	f.s.Contains([]string{"google-secret", "github-secret"}, r.PostForm.Get("client_secret"))
 	f.s.Contains(r.PostForm.Get("redirect_uri"), "https://poke.example.com/api/v1/account/oauth/")
-	writeJSON(w, map[string]string{"access_token": "fake-access-token", "token_type": "bearer"})
+	claims, err := json.Marshal(map[string]any{
+		"sub": f.subject, "email": f.email, "email_verified": f.verified, "hd": f.hostedDomain,
+	})
+	f.s.NoError(err)
+	writeJSON(w, map[string]string{
+		"access_token": "fake-access-token", "token_type": "bearer",
+		"id_token": "e30." + base64.RawURLEncoding.EncodeToString(claims) + ".c2ln",
+	})
 }
 
 func writeJSON(w http.ResponseWriter, v any) {
@@ -206,26 +212,53 @@ func (s *AccountTestSuite) TestOAuthCreatesAnAccount() {
 	}
 }
 
-func (s *AccountTestSuite) TestOAuthLinksByVerifiedEmail() {
+func (s *AccountTestSuite) TestOAuthJoinsAnAccountIfTheProviderOwnsTheAddress() {
 	f := s.withProviders()
 	s.signUp("pikachu-123")
-	s.oauthSignIn(f, "google")
-	got := s.account(s.oauthSignIn(f, "github"))
-	s.Equal([]string{"github", "google"}, got.Providers)
+	got := s.account(s.oauthSignIn(f, "google"))
+	s.Equal([]string{"google"}, got.Providers)
 	s.True(got.HasPassword)
 	s.EqualValues(1, s.countUsers())
 	r := s.do(http.MethodPost, "/api/v1/account/login", models.LoginRequest{Email: s.email, Password: "pikachu-123"}, nil)
 	s.Equal(http.StatusOK, r.code, "the password still works")
 }
 
+// An address can change hands after the provider checked it, so a login with
+// it must not get in to the new owner's account.
+func (s *AccountTestSuite) TestOAuthKeepsFormerAddressOwnersOut() {
+	f := s.withProviders()
+	f.hostedDomain = ""
+	session := s.signUp("pikachu-123")
+	for _, provider := range []string{"google", "github"} {
+		s.oauthFails(s.oauth(f, provider), "exists")
+	}
+	s.Empty(s.account(session).Providers)
+}
+
 func (s *AccountTestSuite) TestOAuthFinishesAnUnfinishedSignUp() {
 	f := s.withProviders()
 	r := s.do(http.MethodPost, "/api/v1/account/register", models.EmailRequest{Email: s.email}, nil)
 	s.Require().Equal(http.StatusAccepted, r.code)
-	s.oauthSignIn(f, "google")
+	s.oauthSignIn(f, "github")
 	var user models.User
 	s.Require().NoError(models.DB.Where("email = ?", s.email).Take(&user).Error)
 	s.NotNil(user.EmailVerifiedAt)
+}
+
+func (s *AccountTestSuite) TestOAuthDeletesExpiredRows() {
+	f := s.withProviders()
+	old := s.oauthSignIn(f, "google")
+	sessions := func() (n int64) {
+		models.DB.Model(&models.Session{}).Where("user_id IN (?)",
+			models.DB.Model(&models.User{}).Select("id").Where("email = ?", s.email)).Count(&n)
+		return n
+	}
+	s.Require().NoError(models.DB.Model(&models.Session{}).Where("user_id IN (?)",
+		models.DB.Model(&models.User{}).Select("id").Where("email = ?", s.email)).
+		Update("expires_at", time.Now().Add(-time.Hour)).Error)
+	s.oauthSignIn(f, "google")
+	s.EqualValues(1, sessions())
+	s.Equal(http.StatusUnauthorized, s.do(http.MethodGet, "/api/v1/account", nil, old).code)
 }
 
 func (s *AccountTestSuite) TestOAuthAdoptsExistingSubscription() {

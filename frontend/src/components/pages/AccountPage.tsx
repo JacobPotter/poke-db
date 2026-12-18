@@ -78,7 +78,13 @@ export function AccountPage() {
 
     const onSignIn = submit(() => {
         if (login.isPending) return;
-        login.mutate({email: email.trim(), password}, {onSuccess: () => setPasswordField("")});
+        login.mutate({email: email.trim(), password}, {
+            onSuccess: () => {
+                setPasswordField("");
+                // Drop an old ?oauthError=, or it would be back after signing out.
+                navigate("/account", {replace: true});
+            },
+        });
     });
     const onRegister = submit(() => {
         if (!register.isPending) register.mutate(email.trim());

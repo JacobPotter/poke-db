@@ -174,6 +174,18 @@ describe("AccountPage", () => {
         await vi.waitFor(() => expect(screen.desktop().querySelector("[role=alert]")?.textContent).toContain(message));
     });
 
+    it("forgets a failed provider sign-in after signing in another way", async () => {
+        const screen = renderPage({oauthError: "cancelled"});
+        await vi.waitFor(() => expect(screen.text()).toContain("You cancelled the sign-in."));
+        await userEvent.fill(screen.input("email"), "ash@example.com");
+        await userEvent.fill(screen.input("password"), "pikachu-123");
+        await userEvent.click(screen.button("Sign in"));
+        await vi.waitFor(() => expect(screen.button("Sign out")).toBeTruthy());
+        await userEvent.click(screen.button("Sign out"));
+        await vi.waitFor(() => expect(screen.button("Sign in")).toBeTruthy());
+        expect(screen.text()).not.toContain("You cancelled the sign-in.");
+    });
+
     it("confirms deleting an account without a password by its address", async () => {
         signedIn({hasPassword: false, providers: ["github"]});
         const sent = capture("DELETE", "/account");

@@ -21,8 +21,10 @@ var ErrIdentityTaken = errors.New("accounts: provider login belongs to another a
 // new session token. The caller has already checked the callback's state
 // against flow.
 //
-// A provider identity seen before signs in to its account. A new one joins
-// the account with its verified address, which is created if there is none.
+// A provider identity seen before signs in to its account. A new one gets an
+// account with its verified address. If that account already exists, it joins
+// it only if the provider vouches that the person still owns the address;
+// otherwise a former owner could get in, so the result is ErrAccountExists.
 func (s *Service) FinishOAuth(ctx context.Context, flow OAuthFlow, code string) (string, models.User, error) {
 	p, err := s.provider(flow.Provider)
 	if err != nil {
@@ -50,6 +52,9 @@ func (s *Service) FinishOAuth(ctx context.Context, flow OAuthFlow, code string) 
 		return s.createSession(tx, user.ID, token, now)
 	})
 	if err != nil {
+		return "", models.User{}, err
+	}
+	if err := deleteExpired(s.db.WithContext(ctx), now); err != nil {
 		return "", models.User{}, err
 	}
 	return token, user, nil
@@ -105,7 +110,7 @@ func identityUser(tx *gorm.DB, provider, subject string) (models.User, error) {
 }
 
 // linkIdentity adds a new provider identity to the account with its verified
-// address, creating the account if needed. The provider has proved the
+// address, creating the account if needed. The provider has checked the
 // address, so this also finishes a sign-up whose emailed link wasn't used.
 func linkIdentity(tx *gorm.DB, provider string, identity providerIdentity, now time.Time) (models.User, error) {
 	var user models.User
@@ -117,19 +122,27 @@ func linkIdentity(tx *gorm.DB, provider string, identity providerIdentity, now t
 		return user, ErrUnverifiedEmail
 	}
 	// Insert-if-missing first so concurrent sign-ins lock the same row.
-	if err := tx.Clauses(clause.OnConflict{Columns: []clause.Column{{Name: "email"}}, DoNothing: true}).
-		Create(&models.User{Email: email, EmailVerifiedAt: &now}).Error; err != nil {
-		return user, fmt.Errorf("accounts: insert user: %w", err)
+	insert := tx.Clauses(clause.OnConflict{Columns: []clause.Column{{Name: "email"}}, DoNothing: true}).
+		Create(&models.User{Email: email, EmailVerifiedAt: &now})
+	if insert.Error != nil {
+		return user, fmt.Errorf("accounts: insert user: %w", insert.Error)
 	}
+	created := insert.RowsAffected == 1
 	if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).Where("email = ?", email).Take(&user).Error; err != nil {
 		return user, fmt.Errorf("accounts: load user: %w", err)
+	}
+	// A double-clicked callback may have just added the same identity.
+	if linked, err := identityUser(tx, provider, identity.subject); !errors.Is(err, gorm.ErrRecordNotFound) {
+		return linked, err
+	}
+	if !created && user.EmailVerifiedAt != nil && !identity.ownsEmail {
+		return user, ErrAccountExists
 	}
 	if user.EmailVerifiedAt == nil {
 		if err := tx.Model(&user).Update("email_verified_at", now).Error; err != nil {
 			return user, fmt.Errorf("accounts: verify address: %w", err)
 		}
 	}
-	// A double-clicked callback may have just added the same identity.
 	return user, insertIdentity(tx, user.ID, provider, identity.subject, email)
 }
 

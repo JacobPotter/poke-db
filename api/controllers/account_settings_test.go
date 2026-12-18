@@ -162,7 +162,7 @@ func (s *AccountTestSuite) TestPasswordlessAccountSetsAPasswordThenUnlinks() {
 func (s *AccountTestSuite) TestUnlinkOneOfTwoProviders() {
 	f := s.withProviders()
 	session := s.oauthSignIn(f, "google")
-	s.oauthSignIn(f, "github")
+	s.link(f, session)
 	r := s.do(http.MethodDelete, accountPath+"/identities/google", nil, session)
 	s.Require().Equal(http.StatusOK, r.code, r.body)
 	s.Equal([]string{"github"}, r.account(s).Providers)
