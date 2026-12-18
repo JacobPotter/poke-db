@@ -3,13 +3,16 @@ package models
 
 import (
 	"fmt"
+	"io"
 	"log"
 	"os"
+	"time"
 
 	_ "ariga.io/atlas-provider-gorm/gormschema"
 	"github.com/joho/godotenv"
 	"gorm.io/driver/postgres"
 	"gorm.io/gorm"
+	"gorm.io/gorm/logger"
 	"gorm.io/plugin/opentelemetry/tracing"
 )
 
@@ -40,14 +43,14 @@ func ConnectDatabase() {
 		os.Getenv("DB_NAME"),
 		port,
 	)
-	database, err := gorm.Open(postgres.Open(dsn), &gorm.Config{})
+	database, err := gorm.Open(postgres.Open(dsn), &gorm.Config{Logger: queryLogger(os.Stdout)})
 
 	if err != nil {
 		log.Fatalf("failed to connect database: %v", err.Error())
 	}
 	// A client span per query, under the caller's span when the query uses
 	// db.WithContext. Metrics stay with Prometheus, so only traces are on.
-	if err := database.Use(tracing.NewPlugin(tracing.WithoutMetrics(), tracing.WithDBSystem("postgresql"))); err != nil {
+	if err := database.Use(queryTracing()); err != nil {
 		log.Fatalf("failed to enable database tracing: %v", err.Error())
 	}
 
@@ -56,6 +59,24 @@ func ConnectDatabase() {
 	}
 
 	DB = database
+}
+
+// queryLogger logs failed and slow queries with placeholders instead of their
+// values, which include email addresses and password hashes. A missing row is
+// an ordinary result here, not an error to log.
+func queryLogger(w io.Writer) logger.Interface {
+	return logger.New(log.New(w, "\r\n", log.LstdFlags), logger.Config{
+		SlowThreshold:             200 * time.Millisecond,
+		LogLevel:                  logger.Warn,
+		IgnoreRecordNotFoundError: true,
+		ParameterizedQueries:      true,
+	})
+}
+
+// queryTracing traces queries, also without their values.
+func queryTracing() gorm.Plugin {
+	return tracing.NewPlugin(tracing.WithoutMetrics(), tracing.WithoutQueryVariables(),
+		tracing.WithDBSystem("postgresql"))
 }
 
 func coreModels() []any {
@@ -72,6 +93,8 @@ func coreModels() []any {
 		&Subscriber{},
 		&NewsletterIssue{},
 		&NewsletterDelivery{},
+		&User{},
+		&Session{},
 	}
 }
 

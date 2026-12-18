@@ -43,13 +43,15 @@ api/
 │   ├── item.go
 │   ├── location.go
 │   ├── move.go
+│   ├── account.go         # User, Session and account request/response types
 │   ├── newsletter.go      # Subscriber and newsletter request/response types
 │   ├── paginate.go
 │   ├── pokemon.go
 │   ├── setup.go
 │   └── type.go
+├── accounts/              # Email/password accounts, sessions and account emails (templates/)
 ├── newsletter/            # Subscriptions, weekly issue picking/writing/rendering and sending
-│   └── templates/         # Email templates (embedded): layout.html.tmpl shell + one .html/.txt pair per email
+│   └── templates/         # Email templates (embedded): one .html/.txt pair per email; the layout.html.tmpl shell is in mail/templates
 ├── refresh/               # PokeAPI data ingestion logic and tests
 │   ├── asset_fetcher.go   # Downloads upstream sprites / cries
 │   ├── pokeapi_client.go  # PokeAPIClient interface + live implementation
@@ -58,6 +60,7 @@ api/
 │   ├── refresh-evolutions.go # Evolution detail conversion helpers
 │   └── sync.go             # Per-entity idempotent sync and asset task discovery
 ├── routes/                # Gin router setup & route registration
+│   ├── accountroutes/
 │   ├── assetroutes/
 │   ├── evolutionroutes/
 │   ├── newsletterroutes/
@@ -126,13 +129,13 @@ REDIS_ADDR=localhost:6379
 | `WORKER_DRAIN_TIMEOUT` | Per-task shutdown/drain deadline | `30s` |
 | `WORKER_METRICS_ADDR` | Worker health/metrics listener | `:8082` |
 | `DISPATCHER_BEARER_TOKEN` | Optional bearer token for dispatcher admin API | Unset (no auth) |
-| `SMTP_HOST` | Mail server for newsletter email; unset disables the newsletter (its endpoints return `503`). Production: `smtp-relay.gmail.com` | None |
+| `SMTP_HOST` | Mail server for newsletter and account email; unset disables the newsletter and accounts (their endpoints return `503`). Production: `smtp-relay.gmail.com` | None |
 | `SMTP_PORT` | Mail server port | `587` |
 | `SMTP_TLS_MODE` | `starttls` requires TLS with a trusted certificate; `none` is only for a local mail catcher and refuses credentials | `starttls` |
 | `SMTP_USERNAME`, `SMTP_PASSWORD` | Optional, but set both or neither. The Google Workspace SMTP relay can authenticate by egress IP instead | None |
 | `SMTP_TIMEOUT` | Limit for one whole delivery (Go duration, 1s–5m) | `30s` |
 | `MAIL_FROM` | Sender, e.g. `PokeDB <newsletter@example.com>`. Its domain is the HELO name, which the Workspace relay checks | Required with `SMTP_HOST` |
-| `NEWSLETTER_BASE_URL` | Public site URL that email links and images point to, e.g. `https://poke.example.com` | Required with `SMTP_HOST` |
+| `NEWSLETTER_BASE_URL` | Public site URL that newsletter and account email links and images point to, e.g. `https://poke.example.com`. When it is https, account cookies are `Secure` on its host; other hosts, such as an HTTP LAN name, get cookies without it | Required with `SMTP_HOST` |
 | `LLM_PROVIDER` | Model provider for `cmd/newsletter`: `ollama`, `anthropic` or `gemini` (production uses `anthropic`). A model is only needed when a week's issue hasn't been written yet | `ollama` |
 | `LLM_MODEL` | Model that writes the fact sheet | `llama3.2:1b` (ollama), `claude-haiku-5-5` (anthropic), `gemini-3.5-flash-lite` (gemini) |
 | `LLM_TIMEOUT` | Limit for one model call, including loading a local model (Go duration) | `3m` |

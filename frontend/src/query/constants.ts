@@ -2,6 +2,7 @@ export const QUERY_KEYS = {
     pokemon: "pokemon",
     moveType: "moveType",
     evolutionChain: "evolutionChain",
-    moves: "moves"
+    moves: "moves",
+    account: "account"
 }
 
