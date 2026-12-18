@@ -23,7 +23,7 @@ services:
 
   # S3-compatible object storage. MinIO community images are no longer published, so tests use SeaweedFS.
   s3:
-    image: mirror.gcr.io/chrislusf/seaweedfs:4.57
+    image: mirror.gcr.io/chrislusf/seaweedfs:4.58
     command: server -s3 -dir=/data -ip.bind=0.0.0.0 -master.volumeSizeLimitMB=1024
     environment:
       AWS_ACCESS_KEY_ID: minioadmin
