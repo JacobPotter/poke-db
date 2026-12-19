@@ -1,11 +1,12 @@
 // Package accounts runs PokeDB accounts: sign-up and password reset by emailed
-// link, password sign-in, cookie sessions, the account's newsletter
-// subscription, and account deletion.
+// link, password sign-in, Google and GitHub sign-in, cookie sessions, the
+// account's newsletter subscription, and account deletion.
 //
 // Sign-up starts with an email address only. The emailed link leads to a page
 // that sets the password, so an account only gets a password once its owner
 // has proved the address, and nobody can pre-register someone else's address
-// with a password they know.
+// with a password they know. A sign-in provider's verified address proves it
+// the same way, so those accounts have no password until they set one.
 package accounts
 
 import (
@@ -68,18 +69,27 @@ var (
 
 // Service manages accounts. Construct it with NewService.
 type Service struct {
-	db      *gorm.DB
-	mail    pokemail.Sender
-	baseURL *url.URL
-	now     func() time.Time
+	db        *gorm.DB
+	mail      pokemail.Sender
+	baseURL   *url.URL
+	providers []Provider
+	now       func() time.Time
 	// sending counts emails still being sent in the background.
 	sending sync.WaitGroup
+}
+
+// Option configures optional features of the Service.
+type Option func(*Service)
+
+// WithProviders turns on sign-in with these providers.
+func WithProviders(providers ...Provider) Option {
+	return func(s *Service) { s.providers = providers }
 }
 
 // NewService returns a Service. baseURL is the public site address that links
 // in emails point to, such as https://poke.example.com. Session cookies are
 // marked Secure when it is https.
-func NewService(db *gorm.DB, sender pokemail.Sender, baseURL string) (*Service, error) {
+func NewService(db *gorm.DB, sender pokemail.Sender, baseURL string, opts ...Option) (*Service, error) {
 	if db == nil || sender == nil {
 		return nil, errors.New("accounts: database and mail sender are required")
 	}
@@ -87,17 +97,27 @@ func NewService(db *gorm.DB, sender pokemail.Sender, baseURL string) (*Service, 
 	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
 		return nil, errors.New("accounts: NEWSLETTER_BASE_URL must be an absolute http(s) URL")
 	}
-	return &Service{db: db, mail: sender, baseURL: u, now: time.Now}, nil
+	s := &Service{db: db, mail: sender, baseURL: u, now: time.Now}
+	for _, opt := range opts {
+		opt(s)
+	}
+	return s, nil
 }
 
 // SecureCookies reports whether cookies for a request to host need HTTPS. The
 // site can also be served over plain HTTP under another name, such as a LAN
 // host, where browsers refuse Secure cookies. Only the public host gets them.
 func (s *Service) SecureCookies(host string) bool {
+	return s.baseURL.Scheme == "https" && s.IsPublicHost(host)
+}
+
+// IsPublicHost reports whether host is the one in the public site address,
+// ignoring the port.
+func (s *Service) IsPublicHost(host string) bool {
 	if name, _, err := net.SplitHostPort(host); err == nil {
 		host = name
 	}
-	return s.baseURL.Scheme == "https" && strings.EqualFold(host, s.baseURL.Hostname())
+	return strings.EqualFold(host, s.baseURL.Hostname())
 }
 
 // Wait blocks until emails being sent in the background are done.
@@ -389,7 +409,17 @@ func (s *Service) Account(ctx context.Context, user models.User) (models.Account
 	if err != nil {
 		return models.AccountResponse{}, err
 	}
-	return models.AccountResponse{Email: user.Email, CreatedAt: user.CreatedAt, Newsletter: state}, nil
+	providers, err := s.linkedProviders(ctx, user.ID)
+	if err != nil {
+		return models.AccountResponse{}, err
+	}
+	return models.AccountResponse{
+		Email:       user.Email,
+		CreatedAt:   user.CreatedAt,
+		Newsletter:  state,
+		HasPassword: user.PasswordHash != "",
+		Providers:   providers,
+	}, nil
 }
 
 // SetNewsletter subscribes or unsubscribes the account's address. The address
@@ -401,20 +431,26 @@ func (s *Service) SetNewsletter(ctx context.Context, user models.User, subscribe
 	return newsletter.UnsubscribeEmail(ctx, s.db, user.Email)
 }
 
-// Delete removes the account after checking its password again: its
-// sessions, its newsletter subscription and that subscription's delivery
+// Delete removes the account after a confirmation: its password again, or its
+// address typed out if it has no password. Its sessions, its sign-in
+// providers, its newsletter subscription and that subscription's delivery
 // records all go with it.
-func (s *Service) Delete(ctx context.Context, user models.User, password string) error {
-	ok, err := passwordMatches(user.PasswordHash, password)
-	if err != nil {
+func (s *Service) Delete(ctx context.Context, user models.User, confirm models.DeleteAccountRequest) error {
+	if user.PasswordHash == "" {
+		if email, err := newsletter.NormalizeEmail(confirm.Email); err != nil || email != user.Email {
+			return ErrInvalidCredentials
+		}
+	} else if ok, err := passwordMatches(user.PasswordHash, confirm.Password); err != nil {
 		return err
-	}
-	if !ok {
+	} else if !ok {
 		return ErrInvalidCredentials
 	}
 	return s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		if err := tx.Where("user_id = ?", user.ID).Delete(&models.Session{}).Error; err != nil {
 			return fmt.Errorf("accounts: delete sessions: %w", err)
+		}
+		if err := tx.Where("user_id = ?", user.ID).Delete(&models.Identity{}).Error; err != nil {
+			return fmt.Errorf("accounts: delete identities: %w", err)
 		}
 		if err := newsletter.DeleteSubscriber(ctx, tx, user.Email); err != nil {
 			return err

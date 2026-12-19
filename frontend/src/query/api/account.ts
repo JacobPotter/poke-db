@@ -6,6 +6,7 @@ import {
     EmailRequest,
     LoginRequest,
     NewsletterPreferenceRequest,
+    ProvidersResponse,
     SetPasswordRequest
 } from "@/models/account.ts";
 
@@ -22,6 +23,12 @@ export async function getAccount(): Promise<Account | null> {
         }
         throw error;
     }
+}
+
+/** getProviders returns the sign-in providers the server has configured. */
+export async function getProviders() {
+    const {data} = await axios.get<ProvidersResponse>(`${BASE}/providers`);
+    return data.providers;
 }
 
 export async function register(email: string) {
@@ -58,8 +65,7 @@ export async function setNewsletter(subscribed: boolean) {
     return data;
 }
 
-export async function deleteAccount(password: string) {
-    const body: DeleteAccountRequest = {password};
+export async function deleteAccount(body: DeleteAccountRequest) {
     const {data} = await axios.delete<MessageResponse>(BASE, {data: body});
     return data;
 }

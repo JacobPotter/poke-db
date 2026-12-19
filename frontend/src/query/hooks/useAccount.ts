@@ -8,12 +8,15 @@ import {
     setNewsletter,
     setPassword
 } from "@/query/api/account.ts";
-import {ACCOUNT_QUERY_OPTIONS} from "@/query/keyFactories.ts";
+import {ACCOUNT_PROVIDERS_QUERY_OPTIONS, ACCOUNT_QUERY_OPTIONS} from "@/query/keyFactories.ts";
 import {isAxiosError} from "axios";
 import {Account} from "@/models/account.ts";
 
 /** useAccount is the signed-in account, or null when nobody is signed in. */
 export const useAccount = () => useQuery(ACCOUNT_QUERY_OPTIONS);
+
+/** useProviders is the sign-in providers the server has configured. */
+export const useProviders = () => useQuery(ACCOUNT_PROVIDERS_QUERY_OPTIONS);
 
 /** Mutations that answer with the account store it as the signed-in account. */
 function useSetsAccount() {

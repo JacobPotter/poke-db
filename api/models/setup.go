@@ -95,6 +95,7 @@ func coreModels() []any {
 		&NewsletterDelivery{},
 		&User{},
 		&Session{},
+		&Identity{},
 	}
 }
 

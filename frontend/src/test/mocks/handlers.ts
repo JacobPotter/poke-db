@@ -13,13 +13,14 @@ const TRANSPARENT_PNG = Uint8Array.from(
     (c) => c.charCodeAt(0),
 )
 
-export const MOCK_ACCOUNT = {email: "ash@example.com", createdAt: "2026-01-05T12:00:00Z", newsletter: "none"};
+export const MOCK_ACCOUNT = {email: "ash@example.com", createdAt: "2026-01-05T12:00:00Z", newsletter: "none", hasPassword: true, providers: []};
 
 export const handlers = [
     // Account: nobody is signed in; "pikachu-123" is the password; "good" is a
     // valid link token and "expired" an old one.
     http.get("/api/v1/account", () =>
         HttpResponse.json({message: "Sign in to see your account."}, {status: 401})),
+    http.get("/api/v1/account/providers", () => HttpResponse.json({providers: ["google", "github"]})),
     http.post("/api/v1/account/register", () =>
         HttpResponse.json({message: "Check your inbox for a link to choose your password."}, {status: 202})),
     http.post("/api/v1/account/password-reset", () =>
@@ -50,8 +51,8 @@ export const handlers = [
         return HttpResponse.json({...MOCK_ACCOUNT, newsletter: subscribed ? "subscribed" : "unsubscribed"});
     }),
     http.delete("/api/v1/account", async ({request}) => {
-        const {password} = await request.json() as { password: string };
-        if (password !== "pikachu-123") {
+        const {password, email} = await request.json() as { password?: string; email?: string };
+        if (password !== "pikachu-123" && email !== MOCK_ACCOUNT.email) {
             return HttpResponse.json({message: "That password is wrong."}, {status: 401});
         }
         return HttpResponse.json({message: "Your account is deleted."});

@@ -1,8 +1,9 @@
 import {Link} from "react-router-dom";
 import {UseMutationResult} from "@tanstack/react-query";
 import {apiErrorMessage} from "@/query/api/errors.ts";
-import {Account, LoginRequest} from "@/models/account.ts";
+import {Account, LoginRequest, ProviderName} from "@/models/account.ts";
 import {Field, FORM, FormError, LINK, PRIMARY_BUTTON} from "./Field.tsx";
+import {ProviderButtons} from "./ProviderButtons.tsx";
 import {SubmitHandler} from "./types.ts";
 
 export interface SignInFormProps {
@@ -12,13 +13,18 @@ export interface SignInFormProps {
     onPasswordChange: (password: string) => void;
     onSubmit: SubmitHandler;
     mutation: UseMutationResult<Account, Error, LoginRequest>;
+    providers: ProviderName[];
+    /** Why a Google or GitHub sign-in just failed. */
+    providerError?: string;
 }
 
-/** SignInForm signs in with an email and password. */
-export function SignInForm({email, password, onEmailChange, onPasswordChange, onSubmit, mutation}: SignInFormProps) {
+/** SignInForm signs in with an email and password, or with a provider. */
+export function SignInForm(props: SignInFormProps) {
+    const {email, password, onEmailChange, onPasswordChange, onSubmit, mutation, providers, providerError} = props;
     return (
         <form onSubmit={onSubmit} className={FORM}>
             <h2 className="text-base sm:text-lg font-bold">Sign in</h2>
+            {providerError && !mutation.isError && <FormError message={providerError}/>}
             <Field label="Email address" type="email" name="email" autoComplete="email" value={email}
                    onChange={onEmailChange} invalid={mutation.isError} placeholder="trainer@example.com"/>
             <Field label="Password" type="password" name="password" autoComplete="current-password"
@@ -31,6 +37,7 @@ export function SignInForm({email, password, onEmailChange, onPasswordChange, on
                 <Link to="/account?mode=register" className={LINK}>Create an account</Link>
                 <Link to="/account?mode=forgot" className={LINK}>Forgot your password?</Link>
             </p>
+            <ProviderButtons providers={providers}/>
         </form>
     );
 }

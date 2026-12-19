@@ -1,8 +1,9 @@
 import {UseMutationResult} from "@tanstack/react-query";
 import {apiErrorMessage} from "@/query/api/errors.ts";
-import {Account, NewsletterState} from "@/models/account.ts";
+import {Account, DeleteAccountRequest, NewsletterState} from "@/models/account.ts";
 import {MessageResponse} from "@/models/newsletter.ts";
 import {Field, FormError, PRIMARY_BUTTON, SECONDARY_BUTTON} from "./Field.tsx";
+import {PROVIDER_LABELS} from "./providers.ts";
 import {SubmitHandler} from "./types.ts";
 
 const NEWSLETTER_COPY: Record<NewsletterState, string> = {
@@ -21,10 +22,11 @@ export interface AccountDetailsProps {
     deleting: boolean;
     onStartDelete: () => void;
     onCancelDelete: () => void;
-    deletePassword: string;
-    onDeletePasswordChange: (password: string) => void;
+    /** The password, or the address of an account without one. */
+    deleteConfirm: string;
+    onDeleteConfirmChange: (value: string) => void;
     onDelete: SubmitHandler;
-    deleteMutation: UseMutationResult<MessageResponse, Error, string>;
+    deleteMutation: UseMutationResult<MessageResponse, Error, DeleteAccountRequest>;
 }
 
 /**
@@ -41,6 +43,11 @@ export function AccountDetails(props: AccountDetailsProps) {
                 <h2 className="text-base sm:text-lg font-bold">Your account</h2>
                 <p className="text-xs sm:text-sm break-all">{account.email}</p>
                 <p className="text-xs text-sky-800 dark:text-sky-200/80">Member since {since}</p>
+                {account.providers.length > 0 && (
+                    <p className="text-xs text-sky-800 dark:text-sky-200/80">
+                        Signs in with {account.providers.map((p) => PROVIDER_LABELS[p]).join(" and ")}
+                    </p>
+                )}
             </section>
 
             <section className="flex flex-col gap-1.5 border-t border-sky-600/50 pt-2">
@@ -65,12 +72,18 @@ export function AccountDetails(props: AccountDetailsProps) {
                 {props.deleting ? (
                     <form onSubmit={props.onDelete} className="flex flex-col gap-2">
                         <p className="text-xs sm:text-sm">
-                            This deletes your account and your newsletter subscription for good. Enter your
-                            password to confirm.
+                            This deletes your account and your newsletter subscription for good. Enter your{" "}
+                            {account.hasPassword ? "password" : "email address"} to confirm.
                         </p>
-                        <Field label="Password" type="password" name="delete-password" autoComplete="current-password"
-                               value={props.deletePassword} onChange={props.onDeletePasswordChange}
-                               invalid={deleteMutation.isError}/>
+                        {account.hasPassword ? (
+                            <Field label="Password" type="password" name="delete-password"
+                                   autoComplete="current-password" value={props.deleteConfirm}
+                                   onChange={props.onDeleteConfirmChange} invalid={deleteMutation.isError}/>
+                        ) : (
+                            <Field label="Email address" type="email" name="delete-email" autoComplete="off"
+                                   value={props.deleteConfirm} onChange={props.onDeleteConfirmChange}
+                                   invalid={deleteMutation.isError} placeholder={account.email}/>
+                        )}
                         {deleteMutation.isError && <FormError message={apiErrorMessage(deleteMutation.error)}/>}
                         <div className="flex gap-2">
                             <button type="submit" disabled={deleteMutation.isPending}
