@@ -105,6 +105,9 @@ type OAuthFlow struct {
 	Provider string
 	State    string
 	Verifier string
+	// Link is set when a signed-in account is linking the provider, rather
+	// than signing in with it.
+	Link bool
 }
 
 // Providers returns the names of the configured sign-in providers.

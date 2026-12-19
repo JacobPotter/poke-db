@@ -91,6 +91,195 @@ const docTemplate = `{
                 }
             }
         },
+        "/account/email": {
+            "post": {
+                "description": "Emails a link to the new address; the account keeps its old address until the link is used. Needs the password if the account has one.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "account"
+                ],
+                "summary": "Change the email address",
+                "parameters": [
+                    {
+                        "description": "New address and password",
+                        "name": "data",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/models.ChangeEmailRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "202": {
+                        "description": "Accepted",
+                        "schema": {
+                            "$ref": "#/definitions/models.AccountResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/models.MessageResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/models.MessageResponse"
+                        }
+                    },
+                    "429": {
+                        "description": "Too Many Requests",
+                        "schema": {
+                            "$ref": "#/definitions/models.MessageResponse"
+                        }
+                    },
+                    "503": {
+                        "description": "Service Unavailable",
+                        "schema": {
+                            "$ref": "#/definitions/models.MessageResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/account/email/confirm": {
+            "post": {
+                "description": "Uses the token from the email. The newsletter subscription moves to the new address.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "account"
+                ],
+                "summary": "Confirm a new email address",
+                "parameters": [
+                    {
+                        "description": "Token from the email",
+                        "name": "data",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/models.ConfirmEmailRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/models.MessageResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/models.MessageResponse"
+                        }
+                    },
+                    "409": {
+                        "description": "Another account has the address",
+                        "schema": {
+                            "$ref": "#/definitions/models.MessageResponse"
+                        }
+                    },
+                    "410": {
+                        "description": "The link expired",
+                        "schema": {
+                            "$ref": "#/definitions/models.MessageResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/account/export": {
+            "get": {
+                "description": "Everything stored about the account as a JSON file, without secrets such as password hashes and session tokens.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "account"
+                ],
+                "summary": "Download the account's data",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/models.AccountExport"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/models.MessageResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/account/identities/{provider}": {
+            "delete": {
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "account"
+                ],
+                "summary": "Unlink a sign-in provider",
+                "parameters": [
+                    {
+                        "enum": [
+                            "google",
+                            "github"
+                        ],
+                        "type": "string",
+                        "description": "Sign-in provider",
+                        "name": "provider",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/models.AccountResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/models.MessageResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/models.MessageResponse"
+                        }
+                    },
+                    "409": {
+                        "description": "It is the only way to sign in",
+                        "schema": {
+                            "$ref": "#/definitions/models.MessageResponse"
+                        }
+                    }
+                }
+            }
+        },
         "/account/login": {
             "post": {
                 "consumes": [
@@ -200,7 +389,7 @@ const docTemplate = `{
         },
         "/account/oauth/{provider}/callback": {
             "get": {
-                "description": "The provider redirects here. Signs in to the account linked to the provider login, or creates one with its verified email address. If that address already has an account, the login is linked to it only if the provider vouches that the person still owns the address (Gmail and Google Workspace). Always redirects to /account, with an oauthError code (cancelled, expired, unverified, failed, unavailable, busy or exists) if it didn't work.",
+                "description": "The provider redirects here. Signs in to the account linked to the provider login, or creates one with its verified email address. If that address already has an account, the login is linked to it only if the provider vouches that the person still owns the address (Gmail and Google Workspace). Always redirects to /account, with an oauthError code (cancelled, expired, unverified, failed, unavailable, busy, exists or taken) if it didn't work.",
                 "tags": [
                     "account"
                 ],
@@ -261,6 +450,12 @@ const docTemplate = `{
                         "name": "provider",
                         "in": "path",
                         "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Set to 1 to link the provider to the signed-in account instead",
+                        "name": "link",
+                        "in": "query"
                     }
                 ],
                 "responses": {
@@ -271,6 +466,56 @@ const docTemplate = `{
             }
         },
         "/account/password": {
+            "put": {
+                "description": "Needs the current password, unless the account has none because it only signs in with a provider. Signs out every other session.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "account"
+                ],
+                "summary": "Change the password",
+                "parameters": [
+                    {
+                        "description": "Current and new password",
+                        "name": "data",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/models.ChangePasswordRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/models.AccountResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/models.MessageResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/models.MessageResponse"
+                        }
+                    },
+                    "429": {
+                        "description": "Too Many Requests",
+                        "schema": {
+                            "$ref": "#/definitions/models.MessageResponse"
+                        }
+                    }
+                }
+            },
             "post": {
                 "description": "Finishes sign-up or a password reset. Signs out every other session and sets the session cookie.",
                 "consumes": [
@@ -367,6 +612,52 @@ const docTemplate = `{
                     },
                     "503": {
                         "description": "Service Unavailable",
+                        "schema": {
+                            "$ref": "#/definitions/models.MessageResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/account/profile": {
+            "put": {
+                "description": "Replaces the display name, avatar and favorite Pokémon. Pokémon are species IDs; null clears one.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "account"
+                ],
+                "summary": "Save the profile",
+                "parameters": [
+                    {
+                        "description": "The whole profile",
+                        "name": "data",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/models.ProfileRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/models.AccountResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/models.MessageResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
                         "schema": {
                             "$ref": "#/definitions/models.MessageResponse"
                         }
@@ -873,15 +1164,80 @@ const docTemplate = `{
         }
     },
     "definitions": {
+        "models.AccountExport": {
+            "type": "object",
+            "properties": {
+                "avatar": {
+                    "$ref": "#/definitions/models.ProfilePokemon"
+                },
+                "createdAt": {
+                    "type": "string"
+                },
+                "displayName": {
+                    "type": "string"
+                },
+                "email": {
+                    "type": "string"
+                },
+                "emailVerifiedAt": {
+                    "type": "string"
+                },
+                "exportedAt": {
+                    "type": "string"
+                },
+                "favorite": {
+                    "$ref": "#/definitions/models.ProfilePokemon"
+                },
+                "hasPassword": {
+                    "type": "boolean"
+                },
+                "newsletter": {
+                    "$ref": "#/definitions/models.ExportNewsletter"
+                },
+                "pendingEmail": {
+                    "type": "string"
+                },
+                "providers": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/models.ExportIdentity"
+                    }
+                },
+                "sessions": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/models.ExportSession"
+                    }
+                },
+                "updatedAt": {
+                    "type": "string"
+                }
+            }
+        },
         "models.AccountResponse": {
             "type": "object",
             "properties": {
+                "avatar": {
+                    "description": "Avatar and Favorite are the Pokémon chosen on the profile, if any.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/models.ProfilePokemon"
+                        }
+                    ]
+                },
                 "createdAt": {
                     "type": "string"
+                },
+                "displayName": {
+                    "type": "string",
+                    "example": "Ash"
                 },
                 "email": {
                     "type": "string",
                     "example": "ash@example.com"
+                },
+                "favorite": {
+                    "$ref": "#/definitions/models.ProfilePokemon"
                 },
                 "hasPassword": {
                     "description": "HasPassword is false for accounts that only sign in with a provider.",
@@ -899,6 +1255,10 @@ const docTemplate = `{
                             "$ref": "#/definitions/models.NewsletterState"
                         }
                     ]
+                },
+                "pendingEmail": {
+                    "description": "PendingEmail is a new address that hasn't been confirmed yet.",
+                    "type": "string"
                 },
                 "providers": {
                     "description": "Providers are the linked sign-in providers.",
@@ -933,6 +1293,37 @@ const docTemplate = `{
                 },
                 "speed": {
                     "type": "integer"
+                }
+            }
+        },
+        "models.ChangeEmailRequest": {
+            "type": "object",
+            "properties": {
+                "email": {
+                    "type": "string",
+                    "example": "ash@example.com"
+                },
+                "password": {
+                    "type": "string"
+                }
+            }
+        },
+        "models.ChangePasswordRequest": {
+            "type": "object",
+            "properties": {
+                "currentPassword": {
+                    "type": "string"
+                },
+                "newPassword": {
+                    "type": "string"
+                }
+            }
+        },
+        "models.ConfirmEmailRequest": {
+            "type": "object",
+            "properties": {
+                "token": {
+                    "type": "string"
                 }
             }
         },
@@ -1111,6 +1502,69 @@ const docTemplate = `{
                     "type": "integer"
                 },
                 "name": {
+                    "type": "string"
+                }
+            }
+        },
+        "models.ExportDelivery": {
+            "type": "object",
+            "properties": {
+                "sentAt": {
+                    "type": "string"
+                },
+                "subject": {
+                    "type": "string"
+                },
+                "weekStart": {
+                    "type": "string",
+                    "example": "2026-12-14"
+                }
+            }
+        },
+        "models.ExportIdentity": {
+            "type": "object",
+            "properties": {
+                "email": {
+                    "type": "string"
+                },
+                "linkedAt": {
+                    "type": "string"
+                },
+                "provider": {
+                    "type": "string"
+                },
+                "subject": {
+                    "type": "string"
+                }
+            }
+        },
+        "models.ExportNewsletter": {
+            "type": "object",
+            "properties": {
+                "confirmedAt": {
+                    "type": "string"
+                },
+                "deliveries": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/models.ExportDelivery"
+                    }
+                },
+                "signedUpAt": {
+                    "type": "string"
+                },
+                "status": {
+                    "$ref": "#/definitions/models.NewsletterState"
+                }
+            }
+        },
+        "models.ExportSession": {
+            "type": "object",
+            "properties": {
+                "createdAt": {
+                    "type": "string"
+                },
+                "expiresAt": {
                     "type": "string"
                 }
             }
@@ -1456,6 +1910,40 @@ const docTemplate = `{
                     "items": {
                         "$ref": "#/definitions/models.Pokemon"
                     }
+                }
+            }
+        },
+        "models.ProfilePokemon": {
+            "type": "object",
+            "properties": {
+                "id": {
+                    "type": "integer",
+                    "example": 25
+                },
+                "name": {
+                    "type": "string",
+                    "example": "pikachu"
+                },
+                "spriteUrl": {
+                    "type": "string",
+                    "example": "/api/v1/assets/sprites/25.png"
+                }
+            }
+        },
+        "models.ProfileRequest": {
+            "type": "object",
+            "properties": {
+                "avatarSpeciesId": {
+                    "type": "integer",
+                    "example": 25
+                },
+                "displayName": {
+                    "type": "string",
+                    "example": "Ash"
+                },
+                "favoriteSpeciesId": {
+                    "type": "integer",
+                    "example": 1
                 }
             }
         },

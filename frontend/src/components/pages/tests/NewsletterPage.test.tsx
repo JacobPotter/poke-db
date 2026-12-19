@@ -1,3 +1,4 @@
+import {StrictMode} from "react";
 import {afterEach, beforeEach, describe, expect, it, vi} from "vitest";
 import {page, userEvent} from "@vitest/browser/context";
 import {http, HttpResponse} from "msw";
@@ -8,7 +9,7 @@ import {DarkModeProvider} from "@/context/DarkModeContext.tsx";
 import {contrastOn, effectiveBackground} from "@/test/utils/contrast.ts";
 
 function renderPage(urlParams?: Record<string, string>) {
-    const screen = render(<DarkModeProvider><NewsletterPage/></DarkModeProvider>, {}, undefined, urlParams);
+    const screen = render(<StrictMode><DarkModeProvider><NewsletterPage/></DarkModeProvider></StrictMode>, {}, undefined, urlParams);
     // The Pokédex renders the layout for the viewport: at this size, the desktop grid.
     const desktop = () => screen.container.querySelector<HTMLElement>(".hidden.md\\:grid")!;
     const text = () => desktop().textContent ?? "";

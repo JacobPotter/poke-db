@@ -1,4 +1,5 @@
 import {http, HttpResponse} from "msw";
+import {Account, ProfileRequest} from "@/models/account.ts";
 import {mockMoveTypeResponse} from "@/test/mocks/moveTypes.ts";
 
 import mockPokemonResponse from "@/test/fixtures/pokemon_page_1.json"
@@ -13,7 +14,10 @@ const TRANSPARENT_PNG = Uint8Array.from(
     (c) => c.charCodeAt(0),
 )
 
-export const MOCK_ACCOUNT = {email: "ash@example.com", createdAt: "2026-01-05T12:00:00Z", newsletter: "none", hasPassword: true, providers: []};
+export const MOCK_ACCOUNT: Account = {
+    email: "ash@example.com", createdAt: "2026-01-05T12:00:00Z", newsletter: "none", hasPassword: true, providers: [],
+    displayName: "", avatar: null, favorite: null,
+};
 
 export const handlers = [
     // Account: nobody is signed in; "pikachu-123" is the password; "good" is a
@@ -50,6 +54,33 @@ export const handlers = [
         const {subscribed} = await request.json() as { subscribed: boolean };
         return HttpResponse.json({...MOCK_ACCOUNT, newsletter: subscribed ? "subscribed" : "unsubscribed"});
     }),
+    http.put("/api/v1/account/profile", async ({request}) => {
+        const body = await request.json() as ProfileRequest;
+        const chosen = (id: number | null) => id === null ? null
+            : {id, name: `species-${id}`, spriteUrl: `/api/v1/assets/sprites/${id}.png`};
+        return HttpResponse.json({
+            ...MOCK_ACCOUNT, displayName: body.displayName,
+            avatar: chosen(body.avatarSpeciesId), favorite: chosen(body.favoriteSpeciesId),
+        });
+    }),
+    http.put("/api/v1/account/password", async ({request}) => {
+        const {currentPassword} = await request.json() as { currentPassword?: string };
+        if (currentPassword === "wrong-password") {
+            return HttpResponse.json({message: "That password is wrong."}, {status: 401});
+        }
+        return HttpResponse.json(MOCK_ACCOUNT);
+    }),
+    http.post("/api/v1/account/email", async ({request}) => {
+        const {email} = await request.json() as { email: string };
+        return HttpResponse.json({...MOCK_ACCOUNT, pendingEmail: email}, {status: 202});
+    }),
+    http.post("/api/v1/account/email/confirm", async ({request}) => {
+        const {token} = await request.json() as { token: string };
+        return token === "good"
+            ? HttpResponse.json({message: "Your account now uses this email address."})
+            : HttpResponse.json({message: "Another account already uses that address."}, {status: 409});
+    }),
+    http.delete("/api/v1/account/identities/:provider", () => HttpResponse.json(MOCK_ACCOUNT)),
     http.delete("/api/v1/account", async ({request}) => {
         const {password, email} = await request.json() as { password?: string; email?: string };
         if (password !== "pikachu-123" && email !== MOCK_ACCOUNT.email) {

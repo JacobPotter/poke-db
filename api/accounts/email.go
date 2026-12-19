@@ -10,15 +10,17 @@ import (
 	pokemail "github.com/JacobPotter/poke-db/api/mail"
 )
 
-// --- Output: the emailed password link ---
+// --- Output: emails with one link ---
 
-// linkKind is why a password link was sent. Each kind has its own wording.
+// linkKind is why an email was sent. Each kind has its own wording.
 type linkKind string
 
 const (
 	linkSignup            linkKind = "sign-up"
 	linkReset             linkKind = "password reset"
 	linkAlreadyRegistered linkKind = "already registered"
+	linkChangeEmail       linkKind = "email change"
+	linkEmailChanged      linkKind = "email changed"
 )
 
 // templateFS holds the account emails. The HTML part is parsed with the
@@ -28,12 +30,12 @@ const (
 var templateFS embed.FS
 
 var (
-	passwordLinkText = texttemplate.Must(texttemplate.New("password_link.txt.tmpl").
-				ParseFS(templateFS, "templates/password_link.txt.tmpl"))
-	passwordLinkHTML = htmltemplate.Must(pokemail.HTMLTemplate(nil, templateFS, "templates/password_link.html.tmpl"))
+	linkText = texttemplate.Must(texttemplate.New("link.txt.tmpl").
+			ParseFS(templateFS, "templates/link.txt.tmpl"))
+	linkHTML = htmltemplate.Must(pokemail.HTMLTemplate(nil, templateFS, "templates/link.html.tmpl"))
 )
 
-type passwordLinkData struct {
+type linkData struct {
 	Subject  string
 	Heading  string
 	Intro    string
@@ -44,7 +46,7 @@ type passwordLinkData struct {
 	Ignore   string
 }
 
-var passwordLinkCopy = map[linkKind]passwordLinkData{
+var linkCopy = map[linkKind]linkData{
 	linkSignup: {
 		Subject:  "Finish creating your PokeDB account",
 		Heading:  "Welcome, Trainer!",
@@ -69,17 +71,33 @@ var passwordLinkCopy = map[linkKind]passwordLinkData{
 		Validity: "This link works for 1 hour and can be used once.",
 		Ignore:   "If this wasn't you, ignore this email. Nothing has changed.",
 	},
+	linkChangeEmail: {
+		Subject:  "Confirm your new PokeDB email address",
+		Heading:  "Confirm your new address",
+		Intro:    "Someone (hopefully you) asked to use this address for their PokeDB account.",
+		Button:   "Use this address",
+		Validity: "This link works for 1 hour and can be used once.",
+		Ignore:   "If you didn't ask, ignore this email and nothing will change.",
+	},
+	linkEmailChanged: {
+		Subject: "Your PokeDB email address changed",
+		Heading: "Your email address changed",
+		Intro:   "Your PokeDB account now uses a different email address, so this one no longer signs in to it.",
+		Button:  "Open PokeDB",
+		Ignore:  "If you didn't do this, reply to this email.",
+	},
 }
 
-func (s *Service) passwordLinkMessage(email, token string, kind linkKind) pokemail.Message {
-	data := passwordLinkCopy[kind]
-	data.LinkURL = s.AccountURL(url.Values{"password": {token}})
+// linkMessage builds an account email whose button opens linkURL.
+func (s *Service) linkMessage(to, linkURL string, kind linkKind) pokemail.Message {
+	data := linkCopy[kind]
+	data.LinkURL = linkURL
 	data.HomeURL = s.baseURL.String()
 	var text, html bytes.Buffer
 	// The templates are fixed and their data is plain strings, so they can't fail.
-	_ = passwordLinkText.Execute(&text, data)
-	_ = passwordLinkHTML.ExecuteTemplate(&html, "layout", data)
-	return pokemail.Message{To: email, Subject: data.Subject, Text: text.String(), HTML: html.String()}
+	_ = linkText.Execute(&text, data)
+	_ = linkHTML.ExecuteTemplate(&html, "layout", data)
+	return pokemail.Message{To: to, Subject: data.Subject, Text: text.String(), HTML: html.String()}
 }
 
 // AccountURL returns the account page on the public site. Emailed links land on

@@ -18,8 +18,20 @@ type User struct {
 	PasswordTokenHash      string `gorm:"index"`
 	PasswordTokenSentAt    *time.Time
 	PasswordTokenExpiresAt *time.Time
-	CreatedAt              time.Time
-	UpdatedAt              time.Time
+	// PendingEmail is a new address waiting for its emailed link to be used.
+	// EmailTokenHash is the SHA-256 of that link's token.
+	PendingEmail        string
+	EmailTokenHash      string `gorm:"index"`
+	EmailTokenSentAt    *time.Time
+	EmailTokenExpiresAt *time.Time
+	// DisplayName, AvatarSpeciesID and FavoriteSpeciesID are the profile. The
+	// species have no foreign key, so reseeding Pokémon data can't be blocked
+	// by an account; a species that is gone reads as not chosen.
+	DisplayName       string
+	AvatarSpeciesID   *uint
+	FavoriteSpeciesID *uint
+	CreatedAt         time.Time
+	UpdatedAt         time.Time
 }
 
 // Session is one signed-in browser. The cookie holds a random token and only
@@ -35,7 +47,7 @@ type Session struct {
 
 // Identity links a Google or GitHub login to an account. Subject is the
 // provider's permanent ID for the person; Email is the address it had when it
-// was linked. No provider tokens are stored.
+// was linked, which can differ from the account's. No provider tokens are stored.
 type Identity struct {
 	ID        uint   `gorm:"primaryKey"`
 	UserID    uint   `gorm:"index;not null"`
@@ -101,6 +113,93 @@ type AccountResponse struct {
 	HasPassword bool `json:"hasPassword"`
 	// Providers are the linked sign-in providers.
 	Providers []string `json:"providers" example:"google,github"`
+	// PendingEmail is a new address that hasn't been confirmed yet.
+	PendingEmail string `json:"pendingEmail,omitempty"`
+	DisplayName  string `json:"displayName" example:"Ash"`
+	// Avatar and Favorite are the Pokémon chosen on the profile, if any.
+	Avatar   *ProfilePokemon `json:"avatar"`
+	Favorite *ProfilePokemon `json:"favorite"`
+}
+
+// ProfilePokemon is a Pokémon chosen on a profile.
+type ProfilePokemon struct {
+	ID        uint   `json:"id" example:"25"`
+	Name      string `json:"name" example:"pikachu"`
+	SpriteURL string `json:"spriteUrl" example:"/api/v1/assets/sprites/25.png"`
+}
+
+// ProfileRequest is the body of PUT /account/profile. It replaces the whole
+// profile: null clears a Pokémon and an empty name clears the name.
+type ProfileRequest struct {
+	DisplayName       string `json:"displayName" example:"Ash"`
+	AvatarSpeciesID   *uint  `json:"avatarSpeciesId" example:"25"`
+	FavoriteSpeciesID *uint  `json:"favoriteSpeciesId" example:"1"`
+}
+
+// ChangePasswordRequest is the body of PUT /account/password.
+// CurrentPassword is left out when the account has no password yet.
+type ChangePasswordRequest struct {
+	CurrentPassword string `json:"currentPassword,omitempty"`
+	NewPassword     string `json:"newPassword"`
+}
+
+// ChangeEmailRequest is the body of POST /account/email. Password is left out
+// when the account has none.
+type ChangeEmailRequest struct {
+	Email    string `json:"email" example:"ash@example.com"`
+	Password string `json:"password,omitempty"`
+}
+
+// ConfirmEmailRequest is the body of POST /account/email/confirm.
+type ConfirmEmailRequest struct {
+	Token string `json:"token"`
+}
+
+// AccountExport is everything stored about an account, without secrets such
+// as password hashes and session tokens.
+type AccountExport struct {
+	ExportedAt      time.Time        `json:"exportedAt"`
+	Email           string           `json:"email"`
+	EmailVerifiedAt *time.Time       `json:"emailVerifiedAt"`
+	PendingEmail    string           `json:"pendingEmail,omitempty"`
+	CreatedAt       time.Time        `json:"createdAt"`
+	UpdatedAt       time.Time        `json:"updatedAt"`
+	HasPassword     bool             `json:"hasPassword"`
+	DisplayName     string           `json:"displayName"`
+	Avatar          *ProfilePokemon  `json:"avatar"`
+	Favorite        *ProfilePokemon  `json:"favorite"`
+	Providers       []ExportIdentity `json:"providers"`
+	Sessions        []ExportSession  `json:"sessions"`
+	Newsletter      ExportNewsletter `json:"newsletter"`
+}
+
+// ExportIdentity is a linked sign-in provider in an AccountExport.
+type ExportIdentity struct {
+	Provider string    `json:"provider"`
+	Subject  string    `json:"subject"`
+	Email    string    `json:"email"`
+	LinkedAt time.Time `json:"linkedAt"`
+}
+
+// ExportSession is a signed-in browser in an AccountExport.
+type ExportSession struct {
+	CreatedAt time.Time `json:"createdAt"`
+	ExpiresAt time.Time `json:"expiresAt"`
+}
+
+// ExportNewsletter is the newsletter subscription in an AccountExport.
+type ExportNewsletter struct {
+	Status      NewsletterState  `json:"status"`
+	SignedUpAt  *time.Time       `json:"signedUpAt,omitempty"`
+	ConfirmedAt *time.Time       `json:"confirmedAt,omitempty"`
+	Deliveries  []ExportDelivery `json:"deliveries"`
+}
+
+// ExportDelivery is one newsletter email that was sent to the account.
+type ExportDelivery struct {
+	WeekStart string    `json:"weekStart" example:"2026-12-14"`
+	Subject   string    `json:"subject"`
+	SentAt    time.Time `json:"sentAt"`
 }
 
 // ProvidersResponse lists the sign-in providers the site offers.

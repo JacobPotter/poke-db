@@ -2,22 +2,27 @@ import {FC, PropsWithChildren, ReactElement} from "react";
 import {
     ArrowPathRoundedSquareIcon,
     ChartPieIcon,
+    CircleStackIcon,
+    Cog6ToothIcon,
     DocumentTextIcon,
-    InformationCircleIcon
+    InformationCircleIcon,
+    UserIcon
 } from "@heroicons/react/24/outline";
 import {CubeIcon} from "@heroicons/react/16/solid";
 
 interface TabButtonProps {
     onClick?: () => void;
-    type?: "info" | "details" | "other" | "refresh";
+    type?: "info" | "details" | "other" | "refresh" | "profile" | "settings" | "data";
     pulse?: boolean;
     label?: string;
     /** Visible text under md, next to the icon; the full `label` stays the accessible name. */
     shortLabel?: string;
+    /** Keeps `shortLabel` visible from md up too, where tabs are otherwise icons only. */
+    labelOnDesktop?: boolean;
     className?: string;
 }
 
-export const TabButton: FC<TabButtonProps> = ({onClick, type, pulse, label, shortLabel, className = ""}) => {
+export const TabButton: FC<TabButtonProps> = ({onClick, type, pulse, label, shortLabel, labelOnDesktop, className = ""}) => {
     let content: ReactElement | undefined;
     let buttonLabel = label;
 
@@ -38,6 +43,18 @@ export const TabButton: FC<TabButtonProps> = ({onClick, type, pulse, label, shor
             content = <ArrowPathRoundedSquareIcon className={'text-violet-100 w-full h-full'}/>;
             buttonLabel = buttonLabel || "Refresh";
             break;
+        case "profile":
+            content = <UserIcon className={'text-sky-100 w-full h-full'}/>;
+            buttonLabel = buttonLabel || "Profile";
+            break;
+        case "settings":
+            content = <Cog6ToothIcon className={'text-emerald-100 w-full h-full'}/>;
+            buttonLabel = buttonLabel || "Settings";
+            break;
+        case "data":
+            content = <CircleStackIcon className={'text-amber-100 w-full h-full'}/>;
+            buttonLabel = buttonLabel || "Data";
+            break;
         default:
             content = <CubeIcon className={'text-slate-200 w-full h-full'}/>;
             buttonLabel = buttonLabel || "Tab";
@@ -52,7 +69,7 @@ export const TabButton: FC<TabButtonProps> = ({onClick, type, pulse, label, shor
             type="button"
             aria-label={buttonLabel}
             title={buttonLabel}
-            className={`${baseColor} rounded-md md:rounded-lg h-11 w-full min-w-0 md:h-8 lg:h-9 transition-all duration-100 flex items-center justify-center gap-1.5 px-1.5 short:gap-1 short:px-1 narrow:flex-col narrow:gap-0.5 narrow:px-0.5 md:gap-0 md:p-1 focus:outline-none focus:ring-2 focus:ring-amber-300 shadow-md ${
+            className={`${baseColor} rounded-md md:rounded-lg h-11 w-full min-w-0 md:h-8 lg:h-9 transition-all duration-100 flex items-center justify-center gap-1.5 px-1.5 short:gap-1 short:px-1 narrow:flex-col narrow:gap-0.5 narrow:px-0.5 ${labelOnDesktop ? "md:gap-1.5" : "md:gap-0"} md:p-1 focus:outline-none focus:ring-2 focus:ring-amber-300 shadow-md ${
                 pulse
                     ? "ring-2 ring-amber-400 bg-sky-500 shadow-[0_0_12px_rgba(251,191,36,0.8)] md:scale-105 brightness-110"
                     : "opacity-90 hover:opacity-100 hover:brightness-105 active:border-b-1 active:translate-y-0.5 active:shadow-inner"
@@ -60,11 +77,11 @@ export const TabButton: FC<TabButtonProps> = ({onClick, type, pulse, label, shor
             onClick={onClick}
         >
             <div
-                className={`w-5 h-5 shrink-0 narrow:w-4 narrow:h-4 md:w-full md:h-full md:p-0.5 flex items-center justify-center ${pulse ? "animate-pulse" : ""}`}>
+                className={`w-5 h-5 shrink-0 narrow:w-4 narrow:h-4 ${labelOnDesktop ? "" : "md:w-full md:h-full md:p-0.5"} flex items-center justify-center ${pulse ? "animate-pulse" : ""}`}>
                 {content}
             </div>
             {shortLabel && (
-                <span className="md:hidden min-w-0 truncate font-mono font-bold text-xs">{shortLabel}</span>
+                <span className={`${labelOnDesktop ? "" : "md:hidden"} min-w-0 truncate font-mono font-bold text-xs`}>{shortLabel}</span>
             )}
         </button>
     );

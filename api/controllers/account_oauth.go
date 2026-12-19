@@ -34,6 +34,7 @@ const (
 	oauthFailed      = "failed"
 	oauthUnavailable = "unavailable"
 	oauthBusy        = "busy"
+	oauthTaken       = "taken"
 	oauthExists      = "exists"
 )
 
@@ -66,22 +67,32 @@ func (h *AccountHandler) Providers(c *gin.Context) {
 //
 // @Param provider path string true "Sign-in provider" Enums(google, github)
 //
+// @Param link query string false "Set to 1 to link the provider to the signed-in account instead"
+//
 // @Success 302
 //
 // @Router /account/oauth/{provider}/start [get]
 func (h *AccountHandler) StartOAuth(c *gin.Context) {
+	link := c.Query("link") == "1"
 	// Providers return to the public site, which wouldn't get a cookie set under
 	// another name, such as the LAN host. Start again over there.
 	if !h.svc.IsPublicHost(c.Request.Host) {
-		h.redirectToAccount(c, "")
+		h.redirectToAccount(c, link, "")
+		return
+	}
+	// Another site could sign the browser in to its own provider account and
+	// then open this link, giving itself a way in. Only our own page may.
+	if link && c.GetHeader("Sec-Fetch-Site") != "same-origin" {
+		h.redirectToAccount(c, link, oauthFailed)
 		return
 	}
 	flow, providerURL, err := h.svc.StartOAuth(c.Param("provider"))
 	if err != nil {
-		h.oauthError(c, err)
+		h.oauthError(c, link, err)
 		return
 	}
-	h.setOAuthCookie(c, strings.Join([]string{flow.Provider, flow.State, flow.Verifier}, "."), oauthCookieTTL)
+	flow.Link = link
+	h.setOAuthCookie(c, formatOAuthCookie(flow), oauthCookieTTL)
 	c.Redirect(http.StatusFound, providerURL)
 }
 
@@ -90,7 +101,7 @@ func (h *AccountHandler) StartOAuth(c *gin.Context) {
 //
 // @Summary Finish signing in with Google or GitHub
 //
-// @Description The provider redirects here. Signs in to the account linked to the provider login, or creates one with its verified email address. If that address already has an account, the login is linked to it only if the provider vouches that the person still owns the address (Gmail and Google Workspace). Always redirects to /account, with an oauthError code (cancelled, expired, unverified, failed, unavailable, busy or exists) if it didn't work.
+// @Description The provider redirects here. Signs in to the account linked to the provider login, or creates one with its verified email address. If that address already has an account, the login is linked to it only if the provider vouches that the person still owns the address (Gmail and Google Workspace). Always redirects to /account, with an oauthError code (cancelled, expired, unverified, failed, unavailable, busy, exists or taken) if it didn't work.
 //
 // @Tags account
 //
@@ -114,40 +125,73 @@ func (h *AccountHandler) OAuthCallback(c *gin.Context) {
 	flow, ok := parseOAuthCookie(cookie)
 	if !ok || flow.Provider != c.Param("provider") ||
 		subtle.ConstantTimeCompare([]byte(flow.State), []byte(c.Query("state"))) != 1 {
-		h.redirectToAccount(c, oauthExpired)
+		h.redirectToAccount(c, flow.Link, oauthExpired)
 		return
 	}
 	if reason := c.Query("error"); reason != "" {
 		if reason == "access_denied" {
-			h.redirectToAccount(c, oauthCancelled)
+			h.redirectToAccount(c, flow.Link, oauthCancelled)
 			return
 		}
 		slog.WarnContext(c.Request.Context(), "sign-in provider returned an error",
 			"provider", flow.Provider, "error", reason)
-		h.redirectToAccount(c, oauthFailed)
+		h.redirectToAccount(c, flow.Link, oauthFailed)
 		return
 	}
 	if !h.logins.Allow(c.ClientIP()) {
-		h.redirectToAccount(c, oauthBusy)
+		h.redirectToAccount(c, flow.Link, oauthBusy)
+		return
+	}
+	if flow.Link {
+		h.finishLink(c, flow)
 		return
 	}
 	token, _, err := h.svc.FinishOAuth(c.Request.Context(), flow, c.Query("code"))
 	if err != nil {
-		h.oauthError(c, err)
+		h.oauthError(c, false, err)
 		return
 	}
 	h.setCookie(c, token)
-	h.redirectToAccount(c, "")
+	h.redirectToAccount(c, false, "")
+}
+
+// finishLink links the provider to the account signed in to this browser.
+func (h *AccountHandler) finishLink(c *gin.Context, flow accounts.OAuthFlow) {
+	session, _ := c.Cookie(SessionCookie)
+	user, err := h.svc.Authenticate(c.Request.Context(), session)
+	if errors.Is(err, accounts.ErrNoSession) {
+		h.redirectToAccount(c, false, oauthExpired)
+		return
+	}
+	if err == nil {
+		err = h.svc.LinkOAuth(c.Request.Context(), user, flow, c.Query("code"))
+	}
+	if err != nil {
+		h.oauthError(c, true, err)
+		return
+	}
+	h.redirectToAccount(c, true, "")
 }
 
 // --- Helpers: the attempt cookie and redirects ---
 
+const oauthLinkMark = "link"
+
+func formatOAuthCookie(flow accounts.OAuthFlow) string {
+	parts := []string{flow.Provider, flow.State, flow.Verifier}
+	if flow.Link {
+		parts = append(parts, oauthLinkMark)
+	}
+	return strings.Join(parts, ".")
+}
+
 func parseOAuthCookie(value string) (accounts.OAuthFlow, bool) {
 	parts := strings.Split(value, ".")
-	if len(parts) != 3 || parts[1] == "" || parts[2] == "" {
+	link := len(parts) == 4 && parts[3] == oauthLinkMark
+	if (len(parts) != 3 && !link) || parts[1] == "" || parts[2] == "" {
 		return accounts.OAuthFlow{}, false
 	}
-	return accounts.OAuthFlow{Provider: parts[0], State: parts[1], Verifier: parts[2]}, true
+	return accounts.OAuthFlow{Provider: parts[0], State: parts[1], Verifier: parts[2], Link: link}, true
 }
 
 // setOAuthCookie stores a sign-in attempt; a negative ttl deletes it.
@@ -167,26 +211,31 @@ func (h *AccountHandler) setOAuthCookie(c *gin.Context, value string, ttl time.D
 	})
 }
 
-func (h *AccountHandler) oauthError(c *gin.Context, err error) {
+func (h *AccountHandler) oauthError(c *gin.Context, settings bool, err error) {
 	switch {
 	case errors.Is(err, accounts.ErrUnknownProvider):
-		h.redirectToAccount(c, oauthUnavailable)
+		h.redirectToAccount(c, settings, oauthUnavailable)
+	case errors.Is(err, accounts.ErrIdentityTaken):
+		h.redirectToAccount(c, settings, oauthTaken)
 	case errors.Is(err, accounts.ErrAccountExists):
-		h.redirectToAccount(c, oauthExists)
+		h.redirectToAccount(c, settings, oauthExists)
 	case errors.Is(err, accounts.ErrUnverifiedEmail):
-		h.redirectToAccount(c, oauthUnverified)
+		h.redirectToAccount(c, settings, oauthUnverified)
 	default:
 		slog.ErrorContext(c.Request.Context(), "provider sign-in failed", "provider", c.Param("provider"), "error", err)
-		h.redirectToAccount(c, oauthFailed)
+		h.redirectToAccount(c, settings, oauthFailed)
 	}
 }
 
-// redirectToAccount returns the browser to the account page, with an error
-// code if code isn't empty.
-func (h *AccountHandler) redirectToAccount(c *gin.Context, code string) {
-	target := h.svc.AccountURL(nil)
-	if code != "" {
-		target = h.svc.AccountURL(url.Values{"oauthError": {code}})
+// redirectToAccount returns the browser to the account page, on its settings
+// tab if settings is set, with an error code if code isn't empty.
+func (h *AccountHandler) redirectToAccount(c *gin.Context, settings bool, code string) {
+	query := url.Values{}
+	if settings {
+		query.Set("tab", "settings")
 	}
-	c.Redirect(http.StatusFound, target)
+	if code != "" {
+		query.Set("oauthError", code)
+	}
+	c.Redirect(http.StatusFound, h.svc.AccountURL(query))
 }

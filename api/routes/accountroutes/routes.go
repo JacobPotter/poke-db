@@ -17,6 +17,7 @@ func RegisterRoutes(router *gin.RouterGroup, svc *accounts.Service) {
 	group.POST("/password", h.SetPassword)
 	group.POST("/login", h.Login)
 	group.POST("/logout", h.Logout)
+	group.POST("/email/confirm", h.ConfirmEmail)
 	group.GET("/providers", h.Providers)
 	group.GET("/oauth/:provider/start", h.StartOAuth)
 	group.GET("/oauth/:provider/callback", h.OAuthCallback)
@@ -24,5 +25,10 @@ func RegisterRoutes(router *gin.RouterGroup, svc *accounts.Service) {
 	signedIn := group.Group("", h.RequireSession)
 	signedIn.GET("", h.Get)
 	signedIn.PUT("/newsletter", h.SetNewsletter)
+	signedIn.PUT("/profile", h.SetProfile)
+	signedIn.PUT("/password", h.ChangePassword)
+	signedIn.POST("/email", h.ChangeEmail)
+	signedIn.DELETE("/identities/:provider", h.Unlink)
+	signedIn.GET("/export", h.Export)
 	signedIn.DELETE("", h.Delete)
 }
