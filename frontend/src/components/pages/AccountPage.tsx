@@ -39,6 +39,7 @@ function parseTab(raw: string | null): AccountTab {
  * signed-in account. Google and GitHub sign-in returns here, with ?oauthError=
  * if it failed. Links from account emails land here with ?password= or
  * ?email= (a new address), so mail scanners that only fetch URLs can't use them.
+ * A new address is only confirmed while signed in to the account that asked.
  *
  * The Pokédex remounts its screens when it swaps between the desktop and
  * mobile layouts, so the page owns every field and mutation.
@@ -69,7 +70,7 @@ export function AccountPage() {
     const [confirm, setConfirm] = useState("");
     const [mismatch, setMismatch] = useState(false);
 
-    useTokenAction(emailToken, confirmEmail.mutate);
+    useTokenAction(account.data ? emailToken : null, confirmEmail.mutate);
 
     const submit = (fn: () => void) => (e: FormEvent<HTMLFormElement>) => {
         e.preventDefault();
@@ -82,7 +83,8 @@ export function AccountPage() {
             onSuccess: () => {
                 setPasswordField("");
                 // Drop an old ?oauthError=, or it would be back after signing out.
-                navigate("/account", {replace: true});
+                // A new-address link stays, to be confirmed now.
+                if (!emailToken) navigate("/account", {replace: true});
             },
         });
     });
@@ -116,7 +118,7 @@ export function AccountPage() {
         screen = <SetPasswordForm password={password} confirm={confirm} onPasswordChange={setPasswordField}
                                   onConfirmChange={setConfirm} onSubmit={onSetPassword} mismatch={mismatch}
                                   mutation={setPassword}/>;
-    } else if (emailToken) {
+    } else if (emailToken && (account.data || confirmEmail.isSuccess || confirmEmail.isError)) {
         const toAccount = <Link to="/account" className={LINK}>Go to your account</Link>;
         if (confirmEmail.isSuccess) {
             screen = <Result ok title="Address changed" message={confirmEmail.data.message}>{toAccount}</Result>;
@@ -136,7 +138,7 @@ export function AccountPage() {
         screen = <Working message="Loading your account…"/>;
     } else if (account.isError) {
         screen = <Result title="Couldn't load your account" message={apiErrorMessage(account.error)}/>;
-    } else if (account.data && mode !== "forgot") {
+    } else if (account.data && mode !== "forgot" && !emailToken) {
         showTabs = true;
         if (tab === "settings") {
             screen = <SettingsPanel account={account.data} panels={panels} providers={providers}
@@ -160,7 +162,8 @@ export function AccountPage() {
         screen = <SignInForm email={email} password={password} onEmailChange={setEmail}
                              onPasswordChange={setPasswordField} onSubmit={onSignIn} mutation={login}
                              providers={providers}
-                             providerError={providerError}/>;
+                             providerError={providerError}
+                             note={emailToken ? "Sign in to finish changing your address. If you use Google or GitHub, open the link again afterwards." : undefined}/>;
     }
 
     return (

@@ -6,6 +6,7 @@ import {
     ChangePasswordRequest,
     DeleteAccountRequest,
     EmailRequest,
+    LinkProviderRequest,
     LoginRequest,
     NewsletterPreferenceRequest,
     ProfileRequest,
@@ -90,6 +91,17 @@ export async function changeEmail(body: ChangeEmailRequest) {
 
 export async function confirmEmail(token: string) {
     const {data} = await axios.post<MessageResponse>(`${BASE}/email/confirm`, {token});
+    return data;
+}
+
+export async function cancelEmailChange() {
+    const {data} = await axios.delete<Account>(`${BASE}/email`, {data: {}});
+    return data;
+}
+
+/** linkProvider returns the address to open to link a provider. */
+export async function linkProvider({provider, password}: LinkProviderRequest) {
+    const {data} = await axios.post<{ url: string }>(`${BASE}/identities/${provider}`, {password});
     return data;
 }
 

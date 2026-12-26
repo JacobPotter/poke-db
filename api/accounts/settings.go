@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"maps"
 	"net/url"
 	"slices"
 	"strings"
@@ -33,6 +34,8 @@ var (
 	ErrEmailTaken = errors.New("accounts: address belongs to another account")
 	// ErrNotLinked means the account has no login from this provider.
 	ErrNotLinked = errors.New("accounts: provider isn't linked")
+	// ErrWrongAccount means the emailed link belongs to another account.
+	ErrWrongAccount = errors.New("accounts: link belongs to another account")
 	// ErrLastSignIn means unlinking would leave no way to sign in.
 	ErrLastSignIn = errors.New("accounts: last way to sign in")
 )
@@ -121,9 +124,21 @@ func confirmPassword(user models.User, password string) error {
 	return nil
 }
 
+// noPendingEmail is the update that drops an address change, so its emailed
+// link stops working.
+func noPendingEmail() map[string]any {
+	return map[string]any{
+		"pending_email":          "",
+		"email_token_hash":       "",
+		"email_token_sent_at":    nil,
+		"email_token_expires_at": nil,
+	}
+}
+
 // ChangePassword sets a new password after checking the current one, or sets
 // a first password on an account that has none. Every session except the one
-// with sessionToken ends, and an unused emailed password link stops working.
+// with sessionToken ends, a pending address change is dropped, and an unused
+// emailed password link stops working.
 func (s *Service) ChangePassword(
 	ctx context.Context, user models.User, sessionToken string, req models.ChangePasswordRequest,
 ) (models.User, error) {
@@ -139,13 +154,15 @@ func (s *Service) ChangePassword(
 	}
 	err = s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		// Matching the old hash makes a concurrent change or reset win.
+		updates := noPendingEmail()
+		maps.Copy(updates, map[string]any{
+			"password_hash":             hash,
+			"password_token_hash":       "",
+			"password_token_sent_at":    nil,
+			"password_token_expires_at": nil,
+		})
 		res := tx.Model(&models.User{}).Where("id = ? AND password_hash = ?", user.ID, user.PasswordHash).
-			Updates(map[string]any{
-				"password_hash":             hash,
-				"password_token_hash":       "",
-				"password_token_sent_at":    nil,
-				"password_token_expires_at": nil,
-			})
+			Updates(updates)
 		if res.Error != nil {
 			return fmt.Errorf("accounts: change password: %w", res.Error)
 		}
@@ -161,7 +178,7 @@ func (s *Service) ChangePassword(
 	if err != nil {
 		return user, err
 	}
-	user.PasswordHash = hash
+	user.PasswordHash, user.PendingEmail = hash, ""
 	return user, nil
 }
 
@@ -202,12 +219,14 @@ func (s *Service) SendEmailChange(ctx context.Context, user models.User, email s
 	}).Error; err != nil {
 		return user, fmt.Errorf("accounts: save new address: %w", err)
 	}
-	user.PendingEmail = email
+	expires := now.Add(ResetLinkTTL)
+	user.PendingEmail, user.EmailTokenExpiresAt = email, &expires
 	link := s.AccountURL(url.Values{"email": {token}})
 	if err := s.mail.Send(ctx, s.linkMessage(email, link, linkChangeEmail)); err != nil {
-		// Let the person try again straight away rather than wait out the cooldown.
+		// Nothing went out, so there is nothing to wait for. This also lets the
+		// person try again straight away.
 		if clearErr := s.db.WithContext(context.WithoutCancel(ctx)).Model(&user).
-			Update("email_token_sent_at", nil).Error; clearErr != nil {
+			Updates(noPendingEmail()).Error; clearErr != nil {
 			err = errors.Join(err, clearErr)
 		}
 		return user, fmt.Errorf("accounts: send %s email: %w", linkChangeEmail, err)
@@ -215,9 +234,21 @@ func (s *Service) SendEmailChange(ctx context.Context, user models.User, email s
 	return user, nil
 }
 
-// ConfirmEmailChange uses the token from a change-of-address email. The
-// newsletter subscription moves along, and the old address is told.
-func (s *Service) ConfirmEmailChange(ctx context.Context, token string) error {
+// CancelEmailChange drops a pending address change.
+func (s *Service) CancelEmailChange(ctx context.Context, user models.User) (models.User, error) {
+	if err := s.db.WithContext(ctx).Model(&user).Updates(noPendingEmail()).Error; err != nil {
+		return user, fmt.Errorf("accounts: cancel address change: %w", err)
+	}
+	user.PendingEmail = ""
+	return user, nil
+}
+
+// ConfirmEmailChange uses the token from a change-of-address email. The caller
+// must be signed in to the account that asked: otherwise someone could put
+// another person's address on their own account by getting them to click.
+// Every session except the one with sessionToken ends, the newsletter
+// subscription moves along, and the old address is told.
+func (s *Service) ConfirmEmailChange(ctx context.Context, current models.User, sessionToken, token string) error {
 	if token == "" {
 		return ErrInvalidToken
 	}
@@ -232,6 +263,9 @@ func (s *Service) ConfirmEmailChange(ctx context.Context, token string) error {
 		}
 		if err != nil {
 			return fmt.Errorf("accounts: load user: %w", err)
+		}
+		if user.ID != current.ID {
+			return ErrWrongAccount
 		}
 		if user.EmailTokenExpiresAt == nil || now.After(*user.EmailTokenExpiresAt) {
 			return ErrTokenExpired
@@ -253,32 +287,53 @@ func (s *Service) ConfirmEmailChange(ctx context.Context, token string) error {
 			return err
 		}
 		// Links already sent to the old address stop working too.
-		if err := tx.Model(&user).Updates(map[string]any{
+		updates := noPendingEmail()
+		maps.Copy(updates, map[string]any{
 			"email":                     user.PendingEmail,
 			"email_verified_at":         now,
-			"pending_email":             "",
-			"email_token_hash":          "",
-			"email_token_sent_at":       nil,
-			"email_token_expires_at":    nil,
 			"password_token_hash":       "",
 			"password_token_sent_at":    nil,
 			"password_token_expires_at": nil,
-		}).Error; err != nil {
+		})
+		if err := tx.Model(&user).Updates(updates).Error; err != nil {
 			return fmt.Errorf("accounts: change address: %w", err)
+		}
+		if err := tx.Where("user_id = ? AND token_hash <> ?", user.ID, hashToken(sessionToken)).
+			Delete(&models.Session{}).Error; err != nil {
+			return fmt.Errorf("accounts: end sessions: %w", err)
 		}
 		return nil
 	})
+	if errors.Is(err, ErrEmailTaken) {
+		// The link can't ever work, so stop showing it as pending.
+		if clearErr := s.db.WithContext(ctx).Model(&current).Updates(noPendingEmail()).Error; clearErr != nil {
+			return errors.Join(err, clearErr)
+		}
+	}
 	if err != nil {
 		return err
 	}
-	// The change is done; a failed notice must not undo it.
-	if err := s.mail.Send(ctx, s.linkMessage(oldEmail, s.baseURL.String(), linkEmailChanged)); err != nil {
+	// The change is done; a failed notice must not undo it, and a client that
+	// hangs up must not stop it.
+	notice := s.linkMessage(oldEmail, s.baseURL.String(), linkEmailChanged)
+	if err := s.mail.Send(context.WithoutCancel(ctx), notice); err != nil {
 		slog.WarnContext(ctx, "address change notice failed", "error", err)
 	}
 	return nil
 }
 
 // --- Logic: linked providers ---
+
+// StartLink begins an attempt to link a provider, after checking the password
+// of an account that has one.
+func (s *Service) StartLink(user models.User, provider, password string) (OAuthFlow, string, error) {
+	if err := confirmPassword(user, password); err != nil {
+		return OAuthFlow{}, "", err
+	}
+	flow, providerURL, err := s.StartOAuth(provider)
+	flow.Link = true
+	return flow, providerURL, err
+}
 
 // Unlink removes a provider from the account, unless it is the only way left
 // to sign in.

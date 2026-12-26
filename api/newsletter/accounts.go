@@ -115,9 +115,16 @@ func MoveSubscriber(ctx context.Context, db *gorm.DB, from, to string) error {
 			return err
 		}
 	}
-	// A confirmation link sent to the old address must not work for the new one.
+	// Confirmation and unsubscribe links sent to the old address must not work
+	// for the new one.
+	unsubscribeToken, err := newToken()
+	if err != nil {
+		return err
+	}
 	if err := tx.Model(&models.Subscriber{}).Where("email = ?", from).
-		Updates(map[string]any{"email": to, "confirm_token_hash": ""}).Error; err != nil {
+		Updates(map[string]any{
+			"email": to, "confirm_token_hash": "", "unsubscribe_token": unsubscribeToken,
+		}).Error; err != nil {
 		return fmt.Errorf("newsletter: move subscriber: %w", err)
 	}
 	return nil

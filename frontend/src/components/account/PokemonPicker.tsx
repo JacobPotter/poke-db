@@ -29,7 +29,11 @@ export function PokemonPicker({label, selected, search, onSearchChange, onChoose
     const {data, isPending, isError, error} = useQuery(getPokemonQueryOptions(1, name || undefined));
     const results = data?.pokemon ?? [];
     return (
+        // Enter in the search box would otherwise submit the profile form around it.
         <div role="group" aria-label={`Choose your ${label}`}
+             onKeyDown={(e) => {
+                 if (e.key === "Enter" && e.target instanceof HTMLInputElement) e.preventDefault();
+             }}
              className="flex flex-col gap-2 p-2 rounded-xl border border-sky-300 dark:border-sky-600/60">
             <Field label={`Find your ${label}`} type="search" name="pokemon-search" autoComplete="off" required={false}
                    value={search} onChange={onSearchChange} placeholder="pikachu"/>

@@ -80,6 +80,13 @@ export const handlers = [
             ? HttpResponse.json({message: "Your account now uses this email address."})
             : HttpResponse.json({message: "Another account already uses that address."}, {status: 409});
     }),
+    http.delete("/api/v1/account/email", () => HttpResponse.json(MOCK_ACCOUNT)),
+    http.post("/api/v1/account/identities/:provider", async ({request}) => {
+        const {password} = await request.json() as { password?: string };
+        return password === "wrong-password"
+            ? HttpResponse.json({message: "That password is wrong."}, {status: 401})
+            : HttpResponse.json({url: "#linking"});
+    }),
     http.delete("/api/v1/account/identities/:provider", () => HttpResponse.json(MOCK_ACCOUNT)),
     http.delete("/api/v1/account", async ({request}) => {
         const {password, email} = await request.json() as { password?: string; email?: string };

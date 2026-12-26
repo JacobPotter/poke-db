@@ -67,33 +67,69 @@ func (h *AccountHandler) Providers(c *gin.Context) {
 //
 // @Param provider path string true "Sign-in provider" Enums(google, github)
 //
-// @Param link query string false "Set to 1 to link the provider to the signed-in account instead"
-//
 // @Success 302
 //
 // @Router /account/oauth/{provider}/start [get]
 func (h *AccountHandler) StartOAuth(c *gin.Context) {
-	link := c.Query("link") == "1"
 	// Providers return to the public site, which wouldn't get a cookie set under
 	// another name, such as the LAN host. Start again over there.
 	if !h.svc.IsPublicHost(c.Request.Host) {
-		h.redirectToAccount(c, link, "")
-		return
-	}
-	// Another site could sign the browser in to its own provider account and
-	// then open this link, giving itself a way in. Only our own page may.
-	if link && c.GetHeader("Sec-Fetch-Site") != "same-origin" {
-		h.redirectToAccount(c, link, oauthFailed)
+		h.redirectToAccount(c, false, "")
 		return
 	}
 	flow, providerURL, err := h.svc.StartOAuth(c.Param("provider"))
 	if err != nil {
-		h.oauthError(c, link, err)
+		h.oauthError(c, false, err)
 		return
 	}
-	flow.Link = link
 	h.setOAuthCookie(c, formatOAuthCookie(flow), oauthCookieTTL)
 	c.Redirect(http.StatusFound, providerURL)
+}
+
+// StartLink begins linking a provider to the signed-in account. It needs the
+// password, so someone at an unattended browser can't add their own login.
+//
+// @Summary Link Google or GitHub
+//
+// @Description Returns the address to open in the browser. Needs the password if the account has one.
+//
+// @Tags account
+//
+// @Accept json
+//
+// @Produce json
+//
+// @Param provider path string true "Sign-in provider" Enums(google, github)
+//
+// @Param data body models.LinkProviderRequest true "The account's password"
+//
+// @Success 200 {object} models.LinkProviderResponse
+//
+// @Failure 401 {object} models.MessageResponse
+//
+// @Failure 404 {object} models.MessageResponse
+//
+// @Failure 429 {object} models.MessageResponse
+//
+// @Router /account/identities/{provider} [post]
+func (h *AccountHandler) StartLink(c *gin.Context) {
+	var req models.LinkProviderRequest
+	if !decodeJSON(c, &req) || !h.allowPasswordCheck(c) {
+		return
+	}
+	// As in StartOAuth, the attempt has to start on the public site.
+	if !h.svc.IsPublicHost(c.Request.Host) {
+		target := h.svc.AccountURL(url.Values{"tab": {"settings"}})
+		c.JSON(http.StatusOK, models.LinkProviderResponse{URL: target})
+		return
+	}
+	flow, providerURL, err := h.svc.StartLink(currentUser(c), c.Param("provider"), req.Password)
+	if err != nil {
+		h.settingsError(c, err)
+		return
+	}
+	h.setOAuthCookie(c, formatOAuthCookie(flow), oauthCookieTTL)
+	c.JSON(http.StatusOK, models.LinkProviderResponse{URL: providerURL})
 }
 
 // OAuthCallback finishes a provider sign-in, sets the session cookie and

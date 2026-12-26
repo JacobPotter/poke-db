@@ -155,6 +155,17 @@ type ConfirmEmailRequest struct {
 	Token string `json:"token"`
 }
 
+// LinkProviderRequest is the body of POST /account/identities/{provider}.
+// Password is left out when the account has none.
+type LinkProviderRequest struct {
+	Password string `json:"password,omitempty"`
+}
+
+// LinkProviderResponse is where to send the browser to link a provider.
+type LinkProviderResponse struct {
+	URL string `json:"url"`
+}
+
 // AccountExport is everything stored about an account, without secrets such
 // as password hashes and session tokens.
 type AccountExport struct {

@@ -45,6 +45,12 @@ export interface ChangeEmailRequest {
     password?: string;
 }
 
+/** The password is left out for an account that has none. */
+export interface LinkProviderRequest {
+    provider: ProviderName;
+    password?: string;
+}
+
 export interface EmailRequest {
     email: string;
 }

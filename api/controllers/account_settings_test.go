@@ -5,6 +5,7 @@ import (
 	"math/rand/v2"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"regexp"
 	"strings"
 	"time"
@@ -62,8 +63,8 @@ func (s *AccountTestSuite) changeEmail(session *http.Cookie, email, password str
 	return match[1]
 }
 
-func (s *AccountTestSuite) confirmEmail(token string) accountResult {
-	return s.do(http.MethodPost, accountPath+"/email/confirm", models.ConfirmEmailRequest{Token: token}, nil)
+func (s *AccountTestSuite) confirmEmail(session *http.Cookie, token string) accountResult {
+	return s.do(http.MethodPost, accountPath+"/email/confirm", models.ConfirmEmailRequest{Token: token}, session)
 }
 
 // --- Tests: profile ---
@@ -162,7 +163,7 @@ func (s *AccountTestSuite) TestPasswordlessAccountSetsAPasswordThenUnlinks() {
 func (s *AccountTestSuite) TestUnlinkOneOfTwoProviders() {
 	f := s.withProviders()
 	session := s.oauthSignIn(f, "google")
-	s.link(f, session)
+	s.link(f, session, "")
 	r := s.do(http.MethodDelete, accountPath+"/identities/google", nil, session)
 	s.Require().Equal(http.StatusOK, r.code, r.body)
 	s.Equal([]string{"github"}, r.account(s).Providers)
@@ -171,27 +172,41 @@ func (s *AccountTestSuite) TestUnlinkOneOfTwoProviders() {
 
 // --- Tests: linking a provider while signed in ---
 
-// link runs a linking flow from the settings page.
-func (s *AccountTestSuite) link(f *fakeProvider, session *http.Cookie) redirect {
-	req, _ := http.NewRequest(http.MethodGet, accountPath+"/oauth/github/start?link=1", nil)
+// startLink asks to link GitHub to the signed-in account.
+func (s *AccountTestSuite) startLink(session *http.Cookie, password string) *httptest.ResponseRecorder {
+	req, _ := http.NewRequest(http.MethodPost, accountPath+"/identities/github",
+		strings.NewReader(`{"password":"`+password+`"}`))
 	req.Host = "poke.example.com"
-	req.Header.Set("Sec-Fetch-Site", "same-origin")
+	req.Header.Set("Content-Type", "application/json")
+	if session != nil {
+		req.AddCookie(session)
+	}
 	w := httptest.NewRecorder()
 	s.router.ServeHTTP(w, req)
-	start := redirect{cookies: w.Result().Cookies()}
-	location, err := w.Result().Location()
+	return w
+}
+
+// link runs a linking flow from the settings page.
+func (s *AccountTestSuite) link(f *fakeProvider, session *http.Cookie, password string) redirect {
+	w := s.startLink(session, password)
+	s.Require().Equal(http.StatusOK, w.Code, w.Body.String())
+	var response models.LinkProviderResponse
+	s.Require().NoError(json.Unmarshal(w.Body.Bytes(), &response))
+	location, err := url.Parse(response.URL)
 	s.Require().NoError(err)
 	f.challenge = location.Query().Get("code_challenge")
 	return s.browse(accountPath+"/oauth/github/callback?code=good-code&state="+location.Query().Get("state"),
-		start.cookies[0], session)
+		w.Result().Cookies()[0], session)
 }
 
 func (s *AccountTestSuite) TestLinkProviderWithAnotherAddress() {
 	f := s.withProviders()
 	session := s.signUp("pikachu-123")
 	f.email, f.verified = "elsewhere-"+s.email, false
-	r := s.link(f, session)
+	r := s.link(f, session, "pikachu-123")
 	s.Equal("tab=settings", r.location.RawQuery)
+	sent := s.sender.Sent()
+	s.Equal("A new sign-in was added to your PokeDB account", sent[len(sent)-1].Subject)
 	s.Equal([]string{"github"}, s.account(session).Providers)
 
 	// The login now signs in to this account, whatever its address.
@@ -206,19 +221,12 @@ func (s *AccountTestSuite) TestLinkProviderRefusals() {
 	s.oauthSignIn(f, "github")
 
 	session := s.signUp("pikachu-123")
-	s.Equal("taken", s.link(f, session).location.Query().Get("oauthError"))
+	s.Equal("taken", s.link(f, session, "pikachu-123").location.Query().Get("oauthError"))
 	s.Empty(s.account(session).Providers)
-	s.Equal("expired", s.link(f, nil).location.Query().Get("oauthError"), "linking needs a session")
 
-	// Another site can't start linking.
-	for _, site := range []string{"", "cross-site", "same-site", "none"} {
-		req, _ := http.NewRequest(http.MethodGet, accountPath+"/oauth/github/start?link=1", nil)
-		req.Host = "poke.example.com"
-		req.Header.Set("Sec-Fetch-Site", site)
-		w := httptest.NewRecorder()
-		s.router.ServeHTTP(w, req)
-		s.Contains(w.Header().Get("Location"), "oauthError=failed", site)
-	}
+	s.Equal(http.StatusUnauthorized, s.startLink(nil, "").Code, "linking needs a session")
+	s.Equal(http.StatusUnauthorized, s.startLink(session, "").Code, "and the password")
+	s.Equal(http.StatusUnauthorized, s.startLink(session, "wrong-password").Code)
 }
 
 // --- Tests: email address ---
@@ -244,7 +252,12 @@ func (s *AccountTestSuite) TestChangeEmail() {
 	reset, _ := s.lastLink()
 
 	token := s.changeEmail(session, email, "pikachu-123")
-	r := s.confirmEmail(token)
+	other := s.do(http.MethodPost, accountPath+"/login",
+		models.LoginRequest{Email: s.email, Password: "pikachu-123"}, nil).session()
+	s.Equal(http.StatusUnauthorized, s.confirmEmail(nil, token).code, "the link needs a session")
+	var oldSub models.Subscriber
+	s.Require().NoError(models.DB.Where("email = ?", s.email).Take(&oldSub).Error)
+	r := s.confirmEmail(session, token)
 	s.Require().Equal(http.StatusOK, r.code, r.body)
 
 	got := s.account(session)
@@ -259,7 +272,11 @@ func (s *AccountTestSuite) TestChangeEmail() {
 	s.Equal(s.email, sent[len(sent)-1].To, "the old address is told")
 	s.Equal("Your PokeDB email address changed", sent[len(sent)-1].Subject)
 
-	s.Equal(http.StatusBadRequest, s.confirmEmail(token).code, "the link works once")
+	s.Equal(http.StatusBadRequest, s.confirmEmail(session, token).code, "the link works once")
+	s.Equal(http.StatusUnauthorized, s.do(http.MethodGet, accountPath, nil, other).code, "other browsers are signed out")
+	var moved models.Subscriber
+	s.Require().NoError(models.DB.Where("email = ?", email).Take(&moved).Error)
+	s.NotEqual(oldSub.UnsubscribeToken, moved.UnsubscribeToken, "old unsubscribe links stop working")
 	r = s.do(http.MethodPost, accountPath+"/password", models.SetPasswordRequest{Token: reset, Password: "stolen-123"}, nil)
 	s.Equal(http.StatusBadRequest, r.code)
 }
@@ -272,12 +289,14 @@ func (s *AccountTestSuite) TestChangeEmailToATakenAddress() {
 	s.Require().NoError(models.DB.Create(&taken).Error)
 
 	token := s.changeEmail(session, email, "pikachu-123")
-	s.Equal(http.StatusConflict, s.confirmEmail(token).code)
+	s.Equal(http.StatusConflict, s.confirmEmail(session, token).code)
 	s.Equal(s.email, s.account(session).Email)
+	s.Empty(s.account(session).PendingEmail, "the link can't work, so nothing is pending")
 
 	// An unfinished sign-up never proved the address, so it gives way.
 	s.Require().NoError(models.DB.Model(&taken).Update("email_verified_at", nil).Error)
-	s.Equal(http.StatusOK, s.confirmEmail(token).code)
+	token = s.changeEmail(session, email, "pikachu-123")
+	s.Equal(http.StatusOK, s.confirmEmail(session, token).code)
 	s.Equal(email, s.account(session).Email)
 }
 
@@ -286,8 +305,9 @@ func (s *AccountTestSuite) TestChangeEmailLinkExpires() {
 	token := s.changeEmail(session, s.newEmail(), "pikachu-123")
 	models.DB.Model(&models.User{}).Where("email = ?", s.email).
 		Update("email_token_expires_at", time.Now().Add(-time.Minute))
-	s.Equal(http.StatusGone, s.confirmEmail(token).code)
-	s.Equal(http.StatusBadRequest, s.confirmEmail("").code)
+	s.Empty(s.account(session).PendingEmail, "an expired change isn't pending")
+	s.Equal(http.StatusGone, s.confirmEmail(session, token).code)
+	s.Equal(http.StatusBadRequest, s.confirmEmail(session, "").code)
 }
 
 func (s *AccountTestSuite) TestChangeEmailKeepsTheConfirmedSubscription() {
@@ -312,10 +332,35 @@ func (s *AccountTestSuite) TestChangeEmailKeepsTheConfirmedSubscription() {
 					}).Error)
 				}
 			}
-			s.Require().Equal(http.StatusOK, s.confirmEmail(s.changeEmail(session, email, "pikachu-123")).code)
+			s.Require().Equal(http.StatusOK, s.confirmEmail(session, s.changeEmail(session, email, "pikachu-123")).code)
 			s.Equal(tc.want, s.account(session).Newsletter)
 		})
 	}
+}
+
+func (s *AccountTestSuite) TestPasswordChangeAndCancelDropAPendingAddress() {
+	session := s.signUp("pikachu-123")
+	email := s.newEmail()
+
+	token := s.changeEmail(session, email, "pikachu-123")
+	r := s.do(http.MethodDelete, accountPath+"/email", struct{}{}, session)
+	s.Require().Equal(http.StatusOK, r.code, r.body)
+	s.Empty(r.account(s).PendingEmail)
+	s.Equal(http.StatusBadRequest, s.confirmEmail(session, token).code)
+
+	token = s.changeEmail(session, email, "pikachu-123")
+	r = s.do(http.MethodPut, accountPath+"/password",
+		models.ChangePasswordRequest{CurrentPassword: "pikachu-123", NewPassword: "raichu-456"}, session)
+	s.Require().Equal(http.StatusOK, r.code, r.body)
+	s.Empty(r.account(s).PendingEmail)
+	s.Equal(http.StatusBadRequest, s.confirmEmail(session, token).code)
+
+	token = s.changeEmail(session, email, "raichu-456")
+	s.do(http.MethodPost, accountPath+"/password-reset", models.EmailRequest{Email: s.email}, nil)
+	reset, _ := s.lastLink()
+	r = s.do(http.MethodPost, accountPath+"/password", models.SetPasswordRequest{Token: reset, Password: "pichu-789"}, nil)
+	s.Require().Equal(http.StatusOK, r.code, r.body)
+	s.Equal(http.StatusBadRequest, s.confirmEmail(r.session(), token).code)
 }
 
 // --- Tests: export ---

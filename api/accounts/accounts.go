@@ -19,6 +19,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"maps"
 	"net"
 	"net/url"
 	"strings"
@@ -252,13 +253,15 @@ func (s *Service) SetPassword(ctx context.Context, token, password string) (stri
 		if user.EmailVerifiedAt != nil {
 			verifiedAt = *user.EmailVerifiedAt
 		}
-		if err := tx.Model(&user).Updates(map[string]any{
+		updates := noPendingEmail()
+		maps.Copy(updates, map[string]any{
 			"password_hash":             hash,
 			"email_verified_at":         verifiedAt,
 			"password_token_hash":       "",
 			"password_token_sent_at":    nil, // The link is used, so the next one needn't wait.
 			"password_token_expires_at": nil,
-		}).Error; err != nil {
+		})
+		if err := tx.Model(&user).Updates(updates).Error; err != nil {
 			return fmt.Errorf("accounts: set password: %w", err)
 		}
 		// Whoever knew the old password is signed out.
@@ -418,6 +421,11 @@ func (s *Service) Account(ctx context.Context, user models.User) (models.Account
 	if err != nil {
 		return models.AccountResponse{}, err
 	}
+	// An expired link can't finish the change, so it isn't pending any more.
+	pending := user.PendingEmail
+	if user.EmailTokenExpiresAt == nil || s.now().After(*user.EmailTokenExpiresAt) {
+		pending = ""
+	}
 	return models.AccountResponse{
 		Email:       user.Email,
 		CreatedAt:   user.CreatedAt,
@@ -425,7 +433,7 @@ func (s *Service) Account(ctx context.Context, user models.User) (models.Account
 		HasPassword: user.PasswordHash != "",
 		Providers:   providers,
 
-		PendingEmail: user.PendingEmail,
+		PendingEmail: pending,
 		DisplayName:  user.DisplayName,
 		Avatar:       pokemon[deref(user.AvatarSpeciesID)],
 		Favorite:     pokemon[deref(user.FavoriteSpeciesID)],

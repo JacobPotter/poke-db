@@ -282,6 +282,16 @@ definitions:
       spriteUrl:
         type: string
     type: object
+  models.LinkProviderRequest:
+    properties:
+      password:
+        type: string
+    type: object
+  models.LinkProviderResponse:
+    properties:
+      url:
+        type: string
+    type: object
   models.ListPokemonParams:
     properties:
       pokemonName:
@@ -615,6 +625,23 @@ paths:
       tags:
       - account
   /account/email:
+    delete:
+      consumes:
+      - application/json
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/models.AccountResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/models.MessageResponse'
+      summary: Cancel a change of email address
+      tags:
+      - account
     post:
       consumes:
       - application/json
@@ -657,8 +684,9 @@ paths:
     post:
       consumes:
       - application/json
-      description: Uses the token from the email. The newsletter subscription moves
-        to the new address.
+      description: Uses the token from the email, signed in to the account that asked.
+        The newsletter subscription moves to the new address and other sessions are
+        signed out.
       parameters:
       - description: Token from the email
         in: body
@@ -675,6 +703,14 @@ paths:
             $ref: '#/definitions/models.MessageResponse'
         "400":
           description: Bad Request
+          schema:
+            $ref: '#/definitions/models.MessageResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/models.MessageResponse'
+        "403":
+          description: The link is for another account
           schema:
             $ref: '#/definitions/models.MessageResponse'
         "409":
@@ -739,6 +775,48 @@ paths:
           schema:
             $ref: '#/definitions/models.MessageResponse'
       summary: Unlink a sign-in provider
+      tags:
+      - account
+    post:
+      consumes:
+      - application/json
+      description: Returns the address to open in the browser. Needs the password
+        if the account has one.
+      parameters:
+      - description: Sign-in provider
+        enum:
+        - google
+        - github
+        in: path
+        name: provider
+        required: true
+        type: string
+      - description: The account's password
+        in: body
+        name: data
+        required: true
+        schema:
+          $ref: '#/definitions/models.LinkProviderRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/models.LinkProviderResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/models.MessageResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/models.MessageResponse'
+        "429":
+          description: Too Many Requests
+          schema:
+            $ref: '#/definitions/models.MessageResponse'
+      summary: Link Google or GitHub
       tags:
       - account
   /account/login:
@@ -858,10 +936,6 @@ paths:
         in: path
         name: provider
         required: true
-        type: string
-      - description: Set to 1 to link the provider to the signed-in account instead
-        in: query
-        name: link
         type: string
       responses:
         "302":

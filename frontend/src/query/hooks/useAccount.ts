@@ -1,9 +1,11 @@
 import {useMutation, useQuery, useQueryClient} from "@tanstack/react-query";
 import {
+    cancelEmailChange,
     changeEmail,
     changePassword,
     confirmEmail,
     deleteAccount,
+    linkProvider,
     login,
     logout,
     register,
@@ -107,6 +109,22 @@ export const useConfirmEmail = () => {
     return useMutation({
         mutationFn: confirmEmail,
         onSuccess: () => client.invalidateQueries({queryKey: ACCOUNT_QUERY_OPTIONS.queryKey}),
+    });
+};
+
+export const useCancelEmailChange = () => {
+    const setAccount = useSetsAccount();
+    const onError = useChecksSession();
+    return useMutation({mutationFn: cancelEmailChange, onSuccess: setAccount, onError});
+};
+
+/** useLinkProvider leaves the site for the provider once the password is checked. */
+export const useLinkProvider = () => {
+    const onError = useChecksSession();
+    return useMutation({
+        mutationFn: linkProvider,
+        onSuccess: ({url}) => window.location.assign(url),
+        onError,
     });
 };
 

@@ -23,7 +23,7 @@ export interface SettingsPanelProps {
 
 /** SettingsPanel changes the newsletter, email address, password and linked providers. */
 export function SettingsPanel({account, panels, providers, providerError}: SettingsPanelProps) {
-    const {newsletter, email, password, unlink} = panels;
+    const {newsletter, email, password, unlink, link, cancelEmail} = panels;
     const subscribed = account.newsletter === "subscribed";
     // A linked provider can be unlinked even if the server no longer offers it.
     const listed = [...new Set([...providers, ...account.providers])];
@@ -44,6 +44,12 @@ export function SettingsPanel({account, panels, providers, providerError}: Setti
                     <h2 className={SECTION_TITLE}>Sign-in providers</h2>
                     {providerError && <FormError message={providerError}/>}
                     {unlink.isError && <FormError message={apiErrorMessage(unlink.error)}/>}
+                    {link.mutation.isError && <FormError message={apiErrorMessage(link.mutation.error)}/>}
+                    {account.hasPassword && listed.some((p) => !account.providers.includes(p)) && (
+                        <Field label="Password, to link a login" type="password" name="link-password"
+                               autoComplete="current-password" required={false} value={link.password}
+                               onChange={link.setPassword} invalid={link.mutation.isError}/>
+                    )}
                     {listed.map((provider) => {
                         const label = PROVIDER_LABELS[provider];
                         return (
@@ -57,11 +63,11 @@ export function SettingsPanel({account, panels, providers, providerError}: Setti
                                         Unlink
                                     </button>
                                 ) : (
-                                    <a href={`/api/v1/account/oauth/${provider}/start?link=1`}
-                                       aria-label={`Link ${label}`}
-                                       className={`${SECONDARY_BUTTON} inline-flex items-center`}>
+                                    <button type="button" onClick={() => link.start(provider)}
+                                            disabled={link.mutation.isPending} aria-label={`Link ${label}`}
+                                            className={SECONDARY_BUTTON}>
                                         Link
-                                    </a>
+                                    </button>
                                 )}
                             </div>
                         );
@@ -90,7 +96,14 @@ export function SettingsPanel({account, panels, providers, providerError}: Setti
                 <h2 className={SECTION_TITLE}>Change email address</h2>
                 <p className="text-xs sm:text-sm break-words">Now: {account.email}</p>
                 {account.pendingEmail && (
-                    <FormNote message={`Open the link we emailed to ${account.pendingEmail} to finish the change.`}/>
+                    <>
+                        <FormNote message={`Open the link we emailed to ${account.pendingEmail} to finish the change.`}/>
+                        {cancelEmail.isError && <FormError message={apiErrorMessage(cancelEmail.error)}/>}
+                        <button type="button" onClick={() => cancelEmail.mutate()} disabled={cancelEmail.isPending}
+                                className={SECONDARY_BUTTON}>
+                            Cancel the change
+                        </button>
+                    </>
                 )}
                 <Field label="New email address" type="email" name="new-email" autoComplete="email"
                        value={email.value} onChange={email.setValue} invalid={email.mutation.isError}/>

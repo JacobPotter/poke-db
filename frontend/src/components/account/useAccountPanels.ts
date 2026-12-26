@@ -1,9 +1,11 @@
 import {FormEvent, useEffect, useState} from "react";
-import {Account, ProfilePokemon} from "@/models/account.ts";
+import {Account, ProfilePokemon, ProviderName} from "@/models/account.ts";
 import {
+    useCancelEmailChange,
     useChangeEmail,
     useChangePassword,
     useDeleteAccount,
+    useLinkProvider,
     useLogout,
     useSetNewsletter,
     useSetProfile,
@@ -30,6 +32,8 @@ export function useAccountPanels(account: Account | null | undefined) {
     const saveProfile = useSetProfile();
     const changePassword = useChangePassword();
     const changeEmail = useChangeEmail();
+    const cancelEmail = useCancelEmailChange();
+    const linkProvider = useLinkProvider();
     const unlink = useUnlinkProvider();
     const deleteAccount = useDeleteAccount();
 
@@ -41,6 +45,7 @@ export function useAccountPanels(account: Account | null | undefined) {
     const [newPassword, setNewPassword] = useState("");
     const [newEmail, setNewEmail] = useState("");
     const [emailPassword, setEmailPassword] = useState("");
+    const [linkPassword, setLinkPassword] = useState("");
     const [deleting, setDeleting] = useState(false);
     const [deleteConfirm, setDeleteConfirm] = useState("");
 
@@ -49,6 +54,10 @@ export function useAccountPanels(account: Account | null | undefined) {
     const {reset: resetProfile} = saveProfile;
     const {reset: resetPassword} = changePassword;
     const {reset: resetEmail} = changeEmail;
+    const {reset: resetCancelEmail} = cancelEmail;
+    const {reset: resetLink} = linkProvider;
+    const {reset: resetUnlink} = unlink;
+    const {reset: resetNewsletter} = newsletter;
     // A finished deletion keeps its message.
     const {isError: deleteFailed, reset: resetDelete} = deleteAccount;
     useEffect(() => {
@@ -62,11 +71,17 @@ export function useAccountPanels(account: Account | null | undefined) {
         setEmailPassword("");
         setDeleting(false);
         setDeleteConfirm("");
+        setLinkPassword("");
         resetProfile();
         resetPassword();
         resetEmail();
+        resetCancelEmail();
+        resetLink();
+        resetUnlink();
+        resetNewsletter();
         if (deleteFailed) resetDelete();
-    }, [signedOut, resetProfile, resetPassword, resetEmail, deleteFailed, resetDelete]);
+    }, [signedOut, resetProfile, resetPassword, resetEmail, resetCancelEmail, resetLink, resetUnlink, resetNewsletter,
+        deleteFailed, resetDelete]);
 
     const submit = (pending: boolean, send: () => void) => (e: FormEvent<HTMLFormElement>) => {
         e.preventDefault();
@@ -91,6 +106,16 @@ export function useAccountPanels(account: Account | null | undefined) {
         logout,
         newsletter,
         unlink,
+        cancelEmail,
+        link: {
+            password: linkPassword,
+            setPassword: setLinkPassword,
+            mutation: linkProvider,
+            start: (provider: ProviderName) => {
+                if (linkProvider.isPending) return;
+                linkProvider.mutate({provider, password: account?.hasPassword ? linkPassword : undefined});
+            },
+        },
         profile: {
             ...profile,
             dirty: draft !== null,

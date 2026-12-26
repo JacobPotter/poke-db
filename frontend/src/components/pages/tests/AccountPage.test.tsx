@@ -278,6 +278,7 @@ describe("AccountPage", () => {
         worker.events.on("request:start", ({request}) => {
             if (request.url.endsWith("/email/confirm")) requests++;
         });
+        signedIn();
         const screen = renderPage({email: token});
         await vi.waitFor(() => expect(screen.text()).toContain(message));
         expect(requests).toBe(1);
@@ -289,9 +290,42 @@ describe("AccountPage", () => {
         const screen = renderPage({tab: "settings", oauthError: "taken"});
         await vi.waitFor(() => expect(screen.labelled("Link GitHub")).toBeTruthy());
         expect(screen.text()).toContain("That login already belongs to another PokeDB account.");
-        expect(screen.labelled("Link GitHub").getAttribute("href")).toBe("/api/v1/account/oauth/github/start?link=1");
+        const sent = capture("POST", "/account/identities/github");
+        await userEvent.fill(screen.input("link-password"), "wrong-password");
+        await userEvent.click(screen.labelled("Link GitHub"));
+        await vi.waitFor(() => expect(screen.text()).toContain("That password is wrong."));
+        expect(sent.body).toEqual({password: "wrong-password"});
         await userEvent.click(screen.labelled("Unlink Google"));
         await vi.waitFor(() => expect(screen.labelled("Link Google")).toBeTruthy());
+    });
+
+    it("asks to sign in before confirming a new address", async () => {
+        const screen = renderPage({email: "good"});
+        await vi.waitFor(() => expect(screen.text()).toContain("Sign in to finish changing your address."));
+        await userEvent.fill(screen.input("email"), "ash@example.com");
+        await userEvent.fill(screen.input("password"), "pikachu-123");
+        await userEvent.click(screen.button("Sign in"));
+        await vi.waitFor(() => expect(screen.text()).toContain("Your account now uses this email address."));
+    });
+
+    it("cancels a pending change of address", async () => {
+        signedIn({pendingEmail: "new@example.com"});
+        const screen = renderPage({tab: "settings"});
+        await vi.waitFor(() => expect(screen.button("Cancel the change")).toBeTruthy());
+        await userEvent.click(screen.button("Cancel the change"));
+        await vi.waitFor(() => expect(screen.text()).not.toContain("Open the link we emailed"));
+    });
+
+    it("doesn't save the profile on Enter in the Pokémon search", async () => {
+        signedIn();
+        const sent = capture("PUT", "/account/profile");
+        const screen = renderPage();
+        await vi.waitFor(() => expect(screen.input("display-name")).toBeTruthy());
+        await userEvent.fill(screen.input("display-name"), "Ash");
+        await userEvent.click(screen.labelled("Choose your avatar"));
+        await userEvent.type(screen.input("pokemon-search"), "ivy{Enter}");
+        await new Promise((resolve) => setTimeout(resolve, 100));
+        expect(sent.body).toBeNull();
     });
 
     it("names its tabs on desktop too", async () => {

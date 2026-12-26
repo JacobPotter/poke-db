@@ -127,12 +127,32 @@ func (h *AccountHandler) ChangeEmail(c *gin.Context) {
 	h.writeAccountStatus(c, http.StatusAccepted, user)
 }
 
-// ConfirmEmail finishes a change of address from the emailed link. It needs
-// no session, so the link works in any browser.
+// CancelEmail drops a pending change of address.
+//
+// @Summary Cancel a change of email address
+//
+// @Tags account
+//
+// @Accept json
+//
+// @Produce json
+//
+// @Success 200 {object} models.AccountResponse
+//
+// @Failure 401 {object} models.MessageResponse
+//
+// @Router /account/email [delete]
+func (h *AccountHandler) CancelEmail(c *gin.Context) {
+	user, err := h.svc.CancelEmailChange(c.Request.Context(), currentUser(c))
+	h.settled(c, user, err)
+}
+
+// ConfirmEmail finishes a change of address from the emailed link. It needs a
+// session of the account that asked for the change.
 //
 // @Summary Confirm a new email address
 //
-// @Description Uses the token from the email. The newsletter subscription moves to the new address.
+// @Description Uses the token from the email, signed in to the account that asked. The newsletter subscription moves to the new address and other sessions are signed out.
 //
 // @Tags account
 //
@@ -146,6 +166,10 @@ func (h *AccountHandler) ChangeEmail(c *gin.Context) {
 //
 // @Failure 400 {object} models.MessageResponse
 //
+// @Failure 401 {object} models.MessageResponse
+//
+// @Failure 403 {object} models.MessageResponse "The link is for another account"
+//
 // @Failure 409 {object} models.MessageResponse "Another account has the address"
 //
 // @Failure 410 {object} models.MessageResponse "The link expired"
@@ -156,7 +180,8 @@ func (h *AccountHandler) ConfirmEmail(c *gin.Context) {
 	if !decodeJSON(c, &req) {
 		return
 	}
-	if err := h.svc.ConfirmEmailChange(c.Request.Context(), req.Token); err != nil {
+	session, _ := c.Cookie(SessionCookie)
+	if err := h.svc.ConfirmEmailChange(c.Request.Context(), currentUser(c), session, req.Token); err != nil {
 		h.settingsError(c, err)
 		return
 	}
@@ -253,6 +278,9 @@ var settingsErrors = []struct {
 	{accounts.ErrWeakPassword, http.StatusBadRequest, passwordRule},
 	{accounts.ErrInvalidEmail, http.StatusBadRequest, "Enter one valid email address."},
 	{accounts.ErrSameEmail, http.StatusBadRequest, "That's already your address."},
+	{accounts.ErrWrongAccount, http.StatusForbidden,
+		"This link is for another account. Sign out, sign in to that one and open the link again."},
+	{accounts.ErrUnknownProvider, http.StatusNotFound, "That way to sign in isn't available right now."},
 	{accounts.ErrEmailTaken, http.StatusConflict, "Another account already uses that address."},
 	{accounts.ErrInvalidToken, http.StatusBadRequest, "This link is invalid or was already used."},
 	{accounts.ErrTokenExpired, http.StatusGone, "This link expired. Ask for a new one."},

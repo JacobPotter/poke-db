@@ -21,6 +21,7 @@ const (
 	linkAlreadyRegistered linkKind = "already registered"
 	linkChangeEmail       linkKind = "email change"
 	linkEmailChanged      linkKind = "email changed"
+	linkProviderLinked    linkKind = "provider linked"
 )
 
 // templateFS holds the account emails. The HTML part is parsed with the
@@ -82,9 +83,17 @@ var linkCopy = map[linkKind]linkData{
 	linkEmailChanged: {
 		Subject: "Your PokeDB email address changed",
 		Heading: "Your email address changed",
-		Intro:   "Your PokeDB account now uses a different email address, so this one no longer signs in to it.",
-		Button:  "Open PokeDB",
-		Ignore:  "If you didn't do this, reply to this email.",
+		Intro: "Your PokeDB account now uses a different email address, so you can no longer sign in with this one and your password. " +
+			"A linked Google or GitHub login still works: check them in Settings.",
+		Button: "Open PokeDB",
+		Ignore: "If you didn't do this, reply to this email.",
+	},
+	linkProviderLinked: {
+		Subject: "A new sign-in was added to your PokeDB account",
+		Heading: "A new sign-in was added",
+		Intro:   "A Google or GitHub login was just linked to your PokeDB account, so it can now sign in to it.",
+		Button:  "Check your sign-ins",
+		Ignore:  "If you didn't do this, unlink it under Settings and change your password.",
 	},
 }
 
