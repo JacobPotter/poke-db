@@ -1,4 +1,4 @@
-{{- /* Sign-up, password reset and already-registered email. Data: passwordLinkData. */ -}}
+{{- /* Every account email: one message and one link. Data: linkData. */ -}}
 {{define "title"}}{{.Subject}}{{end}}
 {{define "width"}}520{{end}}
 {{define "card" -}}
@@ -8,7 +8,7 @@
 <p style="margin:0 0 20px;">{{.Intro}}</p>
 <p style="margin:0 0 20px;text-align:center;"><a href="{{.LinkURL}}" style="display:inline-block;background:#fbbf24;color:#0f172a;text-decoration:none;font-weight:bold;padding:12px 24px;border-radius:12px;">{{.Button}}</a></p>
 <p style="margin:0 0 12px;font-size:13px;color:#475569;">Or paste this link into your browser:<br><a href="{{.LinkURL}}" style="color:#0369a1;word-break:break-all;">{{.LinkURL}}</a></p>
-<p style="margin:0;font-size:13px;color:#475569;">{{.Validity}} {{.Ignore}}</p>
+<p style="margin:0;font-size:13px;color:#475569;">{{with .Validity}}{{.}} {{end}}{{.Ignore}}</p>
 </td></tr>
 <tr><td style="padding:16px 24px;background:#f8fafc;font-size:12px;color:#64748b;"><a href="{{.HomeURL}}" style="color:#64748b;">PokeDB</a></td></tr>
 {{end}}

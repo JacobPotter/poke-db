@@ -389,8 +389,7 @@ func (h *AccountHandler) Delete(c *gin.Context) {
 		return
 	}
 	user := currentUser(c)
-	if !h.passwordChecks.Allow(strconv.FormatUint(uint64(user.ID), 10)) {
-		respond(c, http.StatusTooManyRequests, "Too many attempts. Try again in a minute.")
+	if !h.allowPasswordCheck(c) {
 		return
 	}
 	err := h.svc.Delete(c.Request.Context(), user, req)
@@ -413,13 +412,17 @@ func (h *AccountHandler) Delete(c *gin.Context) {
 // --- Helpers: cookies and responses ---
 
 func (h *AccountHandler) writeAccount(c *gin.Context, user models.User) {
+	h.writeAccountStatus(c, http.StatusOK, user)
+}
+
+func (h *AccountHandler) writeAccountStatus(c *gin.Context, status int, user models.User) {
 	account, err := h.svc.Account(c.Request.Context(), user)
 	if err != nil {
 		slog.ErrorContext(c.Request.Context(), "account load failed", "error", err)
 		respond(c, http.StatusInternalServerError, "Something went wrong. Try again later.")
 		return
 	}
-	c.JSON(http.StatusOK, account)
+	c.JSON(status, account)
 }
 
 func (h *AccountHandler) setCookie(c *gin.Context, token string) {

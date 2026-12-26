@@ -1,8 +1,9 @@
-import {FormEvent, useEffect, useRef, useState} from "react";
+import {FormEvent, useState} from "react";
 import {useNavigate, useSearchParams} from "react-router-dom";
 import {ArrowLeftIcon, EnvelopeIcon} from "@heroicons/react/24/outline";
 import Pokedex from "../ui/pokedex/Pokedex.tsx";
 import {useConfirmNewsletter, useSubscribe, useUnsubscribe} from "@/query/hooks/useNewsletter.ts";
+import {useTokenAction} from "@/hooks/useTokenAction.ts";
 import {SubscribeForm} from "../newsletter/SubscribeForm.tsx";
 import {TokenResult} from "../newsletter/TokenResult.tsx";
 import {TokenAction} from "../newsletter/types.ts";
@@ -28,14 +29,8 @@ export function NewsletterPage() {
     const [email, setEmail] = useState("");
 
     // The page owns the request, not the screen: the Pokédex remounts its screens
-    // when it swaps layouts, and StrictMode runs effects twice. One click, one POST.
-    const sentToken = useRef<string | null>(null);
-    const {mutate: runTokenAction} = tokenMutation;
-    useEffect(() => {
-        if (!action || sentToken.current === token) return;
-        sentToken.current = token;
-        runTokenAction(token);
-    }, [action, token, runTokenAction]);
+    // when it swaps layouts. One click, one POST.
+    useTokenAction(action && token, tokenMutation.mutate);
 
     const onSubmit = (e: FormEvent<HTMLFormElement>) => {
         e.preventDefault();

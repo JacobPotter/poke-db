@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
+	"net/url"
 	"time"
 
 	"github.com/JacobPotter/poke-db/api/models"
@@ -13,6 +15,9 @@ import (
 )
 
 // --- Logic: signing in with a provider ---
+
+// ErrIdentityTaken means the provider login belongs to another account.
+var ErrIdentityTaken = errors.New("accounts: provider login belongs to another account")
 
 // FinishOAuth completes a sign-in from the provider's callback and returns a
 // new session token. The caller has already checked the callback's state
@@ -55,6 +60,52 @@ func (s *Service) FinishOAuth(ctx context.Context, flow OAuthFlow, code string) 
 		return "", models.User{}, err
 	}
 	return token, user, nil
+}
+
+// LinkOAuth completes a callback that a signed-in account started, and links
+// the provider login to it. The session proves who the account belongs to, so
+// the login's address may differ or be unverified. The account is emailed
+// about a new login, in case it wasn't the owner who added it.
+func (s *Service) LinkOAuth(ctx context.Context, user models.User, flow OAuthFlow, code string) error {
+	p, err := s.provider(flow.Provider)
+	if err != nil {
+		return err
+	}
+	identity, err := s.fetchIdentity(ctx, p, code, flow.Verifier)
+	if err != nil {
+		return err
+	}
+	db := s.db.WithContext(ctx)
+	added, err := insertIdentity(db, user.ID, p.Name, identity.subject, identity.email)
+	if err != nil {
+		return err
+	}
+	owner, err := identityUser(db, p.Name, identity.subject)
+	if err != nil {
+		return err
+	}
+	if owner.ID != user.ID {
+		return ErrIdentityTaken
+	}
+	if added {
+		notice := s.linkMessage(user.Email, s.AccountURL(url.Values{"tab": {"settings"}}), linkProviderLinked)
+		if err := s.mail.Send(context.WithoutCancel(ctx), notice); err != nil {
+			slog.WarnContext(ctx, "linked login notice failed", "error", err)
+		}
+	}
+	return nil
+}
+
+// insertIdentity links a provider login, unless it is already linked. It
+// reports whether it added one.
+func insertIdentity(db *gorm.DB, userID uint, provider, subject, email string) (bool, error) {
+	res := db.Clauses(clause.OnConflict{
+		Columns: []clause.Column{{Name: "provider"}, {Name: "subject"}}, DoNothing: true,
+	}).Create(&models.Identity{UserID: userID, Provider: provider, Subject: subject, Email: email})
+	if res.Error != nil {
+		return false, fmt.Errorf("accounts: insert identity: %w", res.Error)
+	}
+	return res.RowsAffected == 1, nil
 }
 
 // identityUser returns the account a provider identity belongs to, or
@@ -103,14 +154,8 @@ func linkIdentity(tx *gorm.DB, provider string, identity providerIdentity, now t
 			return user, fmt.Errorf("accounts: verify address: %w", err)
 		}
 	}
-	if err := tx.Clauses(clause.OnConflict{
-		Columns: []clause.Column{{Name: "provider"}, {Name: "subject"}}, DoNothing: true,
-	}).Create(&models.Identity{
-		UserID: user.ID, Provider: provider, Subject: identity.subject, Email: email,
-	}).Error; err != nil {
-		return user, fmt.Errorf("accounts: insert identity: %w", err)
-	}
-	return user, nil
+	_, err = insertIdentity(tx, user.ID, provider, identity.subject, email)
+	return user, err
 }
 
 // linkedProviders returns the providers that can sign in to an account.

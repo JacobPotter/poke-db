@@ -49,6 +49,8 @@ root-level build tool; commands are run from `api/`, `frontend/`, or the reposit
     `OAUTH_GOOGLE_CLIENT_ID`/`_SECRET` or `OAUTH_GITHUB_CLIENT_ID`/`_SECRET` pair is set. It creates
     accounts from the provider's verified email, so an account can have no password, but joins an existing account only
     for addresses the provider still vouches for (Gmail and Workspace). Tests point `accounts.Provider` URLs at an `httptest` server.
+    `accounts/settings.go` has the profile (display name, avatar and favorite Pokémon), password and email changes,
+    unlinking and the JSON export; anything new stored about a person belongs in `models.AccountExport` too.
 - **Frontend (`/frontend`)**:
   - **Runtime & Build**: Node.js 18+ (tested with Node 23 & npm 10), Vite 5, TypeScript 5.5, Tailwind CSS 3.4.
   - **State & Data Fetching**: `@tanstack/react-query` v5, `axios-hooks`.
@@ -190,7 +192,8 @@ are retried by the worker. The worker flushes `poke:*` response cache keys when 
     (`/newsletter`) signs people up and handles the `?confirm=` / `?unsubscribe=` links from emails; the envelope
     button in the Pokédex header (`ui/NewsletterButton.tsx`) links to it. `AccountPage` (`/account`) signs people
     up (`?mode=register`), in and out, resets passwords (`?mode=forgot`), handles `?password=` links from account
-    emails and `?oauthError=` from a failed provider sign-in, and shows the account; the person button in the header (`ui/AccountButton.tsx`) links to it.
+    emails and `?oauthError=` from a failed provider sign-in, and shows the account in three tabs
+    (`?tab=settings`, `?tab=data`), whose state lives in `account/useAccountPanels.ts`; the person button in the header (`ui/AccountButton.tsx`) links to it.
   - `pokemon/` — Domain components for Pokémon listing, details, and evolution summaries.
   - `moveTypes/` — Type charts and effectiveness summaries.
   - `ui/` — Base UI primitives, Pokédex frame, buttons, skeletons.

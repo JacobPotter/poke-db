@@ -279,7 +279,22 @@ An `Identity` row maps the provider's permanent user ID to an account, so a logi
 changes. A login not seen before creates an account with its verified address and no password; logins with no verified
 address are refused. If that address already has an account, the login joins it only when the provider vouches that the
 person still owns the address, which Google does for Gmail and Workspace. Other addresses were checked once and may have
-a new owner since, so those logins get `exists` and the person signs in as usual. `GET /account/providers` lists the providers that are configured.
+a new owner since, so those logins get `exists` and the person signs in as usual, then links
+the provider in settings. `GET /account/providers` lists the providers that are configured.
+
+A signed-in account can also link a login directly, with `POST /account/identities/{provider}`, which needs the password
+if the account has one and returns the provider's address to open. The login's address may then differ from the
+account's, since the session proves who is asking. The account is emailed about the new login.
+`DELETE /account/identities/{provider}` unlinks one, unless that would leave no way to sign in.
+
+`PUT /account/profile` sets a display name and an avatar and favorite Pokémon, stored as species IDs without foreign keys
+so accounts never block reseeding Pokémon data. `PUT /account/password` needs the current password, if there is one, and
+signs out the other sessions. `POST /account/email` emails a link to the new address, and `POST /account/email/confirm`
+switches to it. Confirming needs a session of the same account, so clicking someone else's link does nothing. The
+subscriber row then moves along, other sessions end, links sent to the old address stop working, and the old address is
+told. Changing or resetting the password, or `DELETE /account/email`, drops a pending change. An address that already has
+a verified account is refused at confirmation, not earlier, so the request doesn't reveal who has an account.
+`GET /account/export` downloads everything stored about the account, without secrets.
 
 An account owns the `Subscriber` row with its address, so signing up with a subscribed address adopts the
 subscription. `PUT /account/newsletter` subscribes without a confirmation email, since the address is verified.

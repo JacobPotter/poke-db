@@ -24,5 +24,13 @@ func RegisterRoutes(router *gin.RouterGroup, svc *accounts.Service) {
 	signedIn := group.Group("", h.RequireSession)
 	signedIn.GET("", h.Get)
 	signedIn.PUT("/newsletter", h.SetNewsletter)
+	signedIn.PUT("/profile", h.SetProfile)
+	signedIn.PUT("/password", h.ChangePassword)
+	signedIn.POST("/email", h.ChangeEmail)
+	signedIn.DELETE("/email", h.CancelEmail)
+	signedIn.POST("/email/confirm", h.ConfirmEmail)
+	signedIn.POST("/identities/:provider", h.StartLink)
+	signedIn.DELETE("/identities/:provider", h.Unlink)
+	signedIn.GET("/export", h.Export)
 	signedIn.DELETE("", h.Delete)
 }
