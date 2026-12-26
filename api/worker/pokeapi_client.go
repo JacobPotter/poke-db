@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 	"net/http"
 	"net/url"
 	"strconv"
@@ -24,6 +25,7 @@ const (
 	defaultPokeAPIURL  = "https://pokeapi.co/api/v2"
 	defaultMaxRetries  = 3
 	maxPokeAPIResponse = 16 << 20
+	maxLoggedBody      = 200
 )
 
 // HTTPStatusError is returned for non-success PokeAPI responses.
@@ -120,8 +122,11 @@ func (c *PokeAPIHTTPClient) WithContext(ctx context.Context) *PokeAPIHTTPClient 
 	return &copy
 }
 
-// --- Transport: one request with rate limiting and retries ---
+// --- Transport: payload check and trailing-slash fallback ---
 
+// get fetches endpoint and decodes it into target. PokeAPI's CDN can cache a
+// junk 200 body for days, so repeating the same URL does not help. The URL with
+// a trailing slash is the form PokeAPI links to and has its own cache entry.
 func (c *PokeAPIHTTPClient) get(ctx context.Context, endpoint string, query url.Values, target any) error {
 	if c.Client == nil {
 		return errors.New("worker: PokeAPI HTTP client is nil")
@@ -130,10 +135,55 @@ func (c *PokeAPIHTTPClient) get(ctx context.Context, endpoint string, query url.
 	if baseURL == "" {
 		baseURL = defaultPokeAPIURL
 	}
-	requestURL := strings.TrimRight(baseURL, "/") + "/" + strings.TrimLeft(endpoint, "/")
+	resourceURL := strings.TrimRight(baseURL, "/") + "/" + strings.Trim(endpoint, "/")
+	var suffix string
 	if len(query) > 0 {
-		requestURL += "?" + query.Encode()
+		suffix = "?" + query.Encode()
 	}
+	body, err := c.fetch(ctx, endpoint, resourceURL+suffix)
+	if err != nil {
+		return err
+	}
+	if !isPokeAPIPayload(body) {
+		slog.WarnContext(ctx, "unexpected PokeAPI response, retrying with a trailing slash",
+			"endpoint", endpoint, "body", truncateBody(body))
+		if body, err = c.fetch(ctx, endpoint, resourceURL+"/"+suffix); err != nil {
+			return err
+		}
+		if !isPokeAPIPayload(body) {
+			return fmt.Errorf("worker: unexpected PokeAPI response %s: %q", endpoint, truncateBody(body))
+		}
+	}
+	if err := json.Unmarshal(body, target); err != nil {
+		return fmt.Errorf("worker: decode PokeAPI response %s: %w", endpoint, err)
+	}
+	return nil
+}
+
+// isPokeAPIPayload reports whether body is a single record (non-zero id) or a
+// resource list (results).
+func isPokeAPIPayload(body []byte) bool {
+	var payload struct {
+		ID      int             `json:"id"`
+		Results json.RawMessage `json:"results"`
+	}
+	if err := json.Unmarshal(body, &payload); err != nil {
+		return false
+	}
+	return payload.ID != 0 || len(payload.Results) > 0
+}
+
+func truncateBody(body []byte) string {
+	if len(body) > maxLoggedBody {
+		body = body[:maxLoggedBody]
+	}
+	return strings.TrimSpace(string(body))
+}
+
+// --- Transport: one request with rate limiting and retries ---
+
+// fetch returns the body of a successful response, retrying HTTP 429.
+func (c *PokeAPIHTTPClient) fetch(ctx context.Context, endpoint, requestURL string) ([]byte, error) {
 	retries := c.MaxRetries
 	if retries < 0 {
 		retries = 0
@@ -141,39 +191,36 @@ func (c *PokeAPIHTTPClient) get(ctx context.Context, endpoint string, query url.
 	for attempt := 0; ; attempt++ {
 		if c.Limiter != nil {
 			if err := c.Limiter.Wait(ctx); err != nil {
-				return fmt.Errorf("worker: wait for PokeAPI rate limit: %w", err)
+				return nil, fmt.Errorf("worker: wait for PokeAPI rate limit: %w", err)
 			}
 		}
 		req, err := http.NewRequestWithContext(ctx, http.MethodGet, requestURL, nil)
 		if err != nil {
-			return fmt.Errorf("worker: create PokeAPI request: %w", err)
+			return nil, fmt.Errorf("worker: create PokeAPI request: %w", err)
 		}
 		response, err := c.Client.Do(req)
 		if err != nil {
-			return fmt.Errorf("worker: request PokeAPI %s: %w", endpoint, err)
+			return nil, fmt.Errorf("worker: request PokeAPI %s: %w", endpoint, err)
 		}
 		body, readErr := io.ReadAll(io.LimitReader(response.Body, maxPokeAPIResponse))
 		closeErr := response.Body.Close()
 		if readErr != nil {
-			return fmt.Errorf("worker: read PokeAPI response %s: %w", endpoint, readErr)
+			return nil, fmt.Errorf("worker: read PokeAPI response %s: %w", endpoint, readErr)
 		}
 		if closeErr != nil {
-			return fmt.Errorf("worker: close PokeAPI response %s: %w", endpoint, closeErr)
+			return nil, fmt.Errorf("worker: close PokeAPI response %s: %w", endpoint, closeErr)
 		}
 		if response.StatusCode == http.StatusTooManyRequests && attempt < retries {
 			delay := retryAfter(response.Header.Get("Retry-After"), attempt)
 			if err := waitContext(ctx, delay); err != nil {
-				return fmt.Errorf("worker: wait to retry PokeAPI %s: %w", endpoint, err)
+				return nil, fmt.Errorf("worker: wait to retry PokeAPI %s: %w", endpoint, err)
 			}
 			continue
 		}
 		if response.StatusCode < http.StatusOK || response.StatusCode >= http.StatusMultipleChoices {
-			return &HTTPStatusError{StatusCode: response.StatusCode, Endpoint: endpoint, Body: strings.TrimSpace(string(body))}
+			return nil, &HTTPStatusError{StatusCode: response.StatusCode, Endpoint: endpoint, Body: strings.TrimSpace(string(body))}
 		}
-		if err := json.Unmarshal(body, target); err != nil {
-			return fmt.Errorf("worker: decode PokeAPI response %s: %w", endpoint, err)
-		}
-		return nil
+		return body, nil
 	}
 }
 
