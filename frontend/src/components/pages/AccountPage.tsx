@@ -7,6 +7,7 @@ import {
     useDeleteAccount,
     useLogin,
     useLogout,
+    useProviders,
     useRegister,
     useRequestPasswordReset,
     useSetNewsletter,
@@ -19,6 +20,8 @@ import {SignInForm} from "../account/SignInForm.tsx";
 import {EmailLinkForm} from "../account/EmailLinkForm.tsx";
 import {SetPasswordForm} from "../account/SetPasswordForm.tsx";
 import {AccountDetails} from "../account/AccountDetails.tsx";
+import {ProviderButtons} from "../account/ProviderButtons.tsx";
+import {oauthErrorMessage} from "../account/providers.ts";
 import {AccountMode} from "../account/types.ts";
 
 function parseMode(raw: string | null): AccountMode {
@@ -27,7 +30,8 @@ function parseMode(raw: string | null): AccountMode {
 
 /**
  * AccountPage signs people up, in and out, resets passwords, and shows the
- * signed-in account. Links from account emails land here with ?password=,
+ * signed-in account. Google and GitHub sign-in returns here, with ?oauthError=
+ * if it failed. Links from account emails land here with ?password=,
  * so mail scanners that only fetch URLs can't use them.
  *
  * The Pokédex remounts its screens when it swaps between the desktop and
@@ -38,8 +42,11 @@ export function AccountPage() {
     const navigate = useNavigate();
     const passwordToken = searchParams.get("password");
     const mode = parseMode(searchParams.get("mode"));
+    const oauthError = searchParams.get("oauthError");
 
     const account = useAccount();
+    // Without the list the form still works, just with no provider buttons.
+    const providers = useProviders().data ?? [];
     const register = useRegister();
     const reset = useRequestPasswordReset();
     const login = useLogin();
@@ -53,7 +60,7 @@ export function AccountPage() {
     const [confirm, setConfirm] = useState("");
     const [mismatch, setMismatch] = useState(false);
     const [deleting, setDeleting] = useState(false);
-    const [deletePassword, setDeletePassword] = useState("");
+    const [deleteConfirm, setDeleteConfirm] = useState("");
 
     // Signing out must not leave a typed password for the next person. The
     // "Account deleted" message stays.
@@ -62,7 +69,7 @@ export function AccountPage() {
     useEffect(() => {
         if (!signedOut) return;
         setDeleting(false);
-        setDeletePassword("");
+        setDeleteConfirm("");
         if (deleteFailed) resetDelete();
     }, [signedOut, deleteFailed, resetDelete]);
 
@@ -73,7 +80,13 @@ export function AccountPage() {
 
     const onSignIn = submit(() => {
         if (login.isPending) return;
-        login.mutate({email: email.trim(), password}, {onSuccess: () => setPasswordField("")});
+        login.mutate({email: email.trim(), password}, {
+            onSuccess: () => {
+                setPasswordField("");
+                // Drop an old ?oauthError=, or it would be back after signing out.
+                navigate("/account", {replace: true});
+            },
+        });
     });
     const onRegister = submit(() => {
         if (!register.isPending) register.mutate(email.trim());
@@ -98,7 +111,11 @@ export function AccountPage() {
         });
     });
     const onDelete = submit(() => {
-        if (!deleteAccount.isPending) deleteAccount.mutate(deletePassword, {onSuccess: () => setDeletePassword("")});
+        if (deleteAccount.isPending) return;
+        deleteAccount.mutate(
+            account.data?.hasPassword ? {password: deleteConfirm} : {email: deleteConfirm.trim()},
+            {onSuccess: () => setDeleteConfirm("")},
+        );
     });
 
     let screen;
@@ -131,25 +148,29 @@ export function AccountPage() {
             onStartDelete={() => setDeleting(true)}
             onCancelDelete={() => {
                 setDeleting(false);
-                setDeletePassword("");
+                setDeleteConfirm("");
                 deleteAccount.reset();
             }}
-            deletePassword={deletePassword}
-            onDeletePasswordChange={setDeletePassword}
+            deleteConfirm={deleteConfirm}
+            onDeleteConfirmChange={setDeleteConfirm}
             onDelete={onDelete}
             deleteMutation={deleteAccount}
         />;
     } else if (mode === "register") {
         screen = <EmailLinkForm title="Create an account" button="Email me a link" email={email}
                                 note="We'll email you a link to choose your password. That proves the address is yours."
-                                onEmailChange={setEmail} onSubmit={onRegister} mutation={register}/>;
+                                onEmailChange={setEmail} onSubmit={onRegister} mutation={register}>
+            <ProviderButtons providers={providers}/>
+        </EmailLinkForm>;
     } else if (mode === "forgot") {
         screen = <EmailLinkForm title="Reset your password" button="Email me a reset link" email={email}
                                 note="If the address has an account, we'll email it a link to choose a new password."
                                 onEmailChange={setEmail} onSubmit={onForgot} mutation={reset}/>;
     } else {
         screen = <SignInForm email={email} password={password} onEmailChange={setEmail}
-                             onPasswordChange={setPasswordField} onSubmit={onSignIn} mutation={login}/>;
+                             onPasswordChange={setPasswordField} onSubmit={onSignIn} mutation={login}
+                             providers={providers}
+                             providerError={oauthError ? oauthErrorMessage(oauthError) : undefined}/>;
     }
 
     return (

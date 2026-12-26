@@ -361,11 +361,12 @@ func (h *AccountHandler) SetNewsletter(c *gin.Context) {
 	h.writeAccount(c, user)
 }
 
-// Delete deletes the signed-in account after checking its password.
+// Delete deletes the signed-in account after checking its password, or its
+// address if it has no password.
 //
 // @Summary Delete the account
 //
-// @Description Deletes the account, its sessions, and its newsletter subscription and delivery records.
+// @Description Deletes the account, its sessions, its linked sign-in providers, and its newsletter subscription and delivery records. Send the password, or the account's email address if it has no password.
 //
 // @Tags account
 //
@@ -373,7 +374,7 @@ func (h *AccountHandler) SetNewsletter(c *gin.Context) {
 //
 // @Produce json
 //
-// @Param data body models.DeleteAccountRequest true "The account's password"
+// @Param data body models.DeleteAccountRequest true "The account's password, or its email address if it has none"
 //
 // @Success 200 {object} models.MessageResponse
 //
@@ -392,10 +393,14 @@ func (h *AccountHandler) Delete(c *gin.Context) {
 		respond(c, http.StatusTooManyRequests, "Too many attempts. Try again in a minute.")
 		return
 	}
-	err := h.svc.Delete(c.Request.Context(), user, req.Password)
+	err := h.svc.Delete(c.Request.Context(), user, req)
 	switch {
 	case errors.Is(err, accounts.ErrInvalidCredentials):
-		respond(c, http.StatusUnauthorized, "That password is wrong.")
+		message := "That password is wrong."
+		if user.PasswordHash == "" {
+			message = "That isn't this account's email address."
+		}
+		respond(c, http.StatusUnauthorized, message)
 	case err != nil:
 		slog.ErrorContext(c.Request.Context(), "account delete failed", "error", err)
 		respond(c, http.StatusInternalServerError, "Something went wrong. Try again later.")

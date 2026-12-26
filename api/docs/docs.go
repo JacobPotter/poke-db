@@ -47,7 +47,7 @@ const docTemplate = `{
                 }
             },
             "delete": {
-                "description": "Deletes the account, its sessions, and its newsletter subscription and delivery records.",
+                "description": "Deletes the account, its sessions, its linked sign-in providers, and its newsletter subscription and delivery records. Send the password, or the account's email address if it has no password.",
                 "consumes": [
                     "application/json"
                 ],
@@ -60,7 +60,7 @@ const docTemplate = `{
                 "summary": "Delete the account",
                 "parameters": [
                     {
-                        "description": "The account's password",
+                        "description": "The account's password, or its email address if it has none",
                         "name": "data",
                         "in": "body",
                         "required": true,
@@ -198,6 +198,78 @@ const docTemplate = `{
                 }
             }
         },
+        "/account/oauth/{provider}/callback": {
+            "get": {
+                "description": "The provider redirects here. Signs in to the account linked to the provider login, or creates one with its verified email address. If that address already has an account, the login is linked to it only if the provider vouches that the person still owns the address (Gmail and Google Workspace). Always redirects to /account, with an oauthError code (cancelled, expired, unverified, failed, unavailable, busy or exists) if it didn't work.",
+                "tags": [
+                    "account"
+                ],
+                "summary": "Finish signing in with Google or GitHub",
+                "parameters": [
+                    {
+                        "enum": [
+                            "google",
+                            "github"
+                        ],
+                        "type": "string",
+                        "description": "Sign-in provider",
+                        "name": "provider",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Authorization code",
+                        "name": "code",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "State from the start of the sign-in",
+                        "name": "state",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Set when the person declined",
+                        "name": "error",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "302": {
+                        "description": "Found"
+                    }
+                }
+            }
+        },
+        "/account/oauth/{provider}/start": {
+            "get": {
+                "description": "Open this in the browser. It redirects to the provider, which redirects back to the callback. If the provider isn't configured it redirects to /account?oauthError=unavailable.",
+                "tags": [
+                    "account"
+                ],
+                "summary": "Sign in with Google or GitHub",
+                "parameters": [
+                    {
+                        "enum": [
+                            "google",
+                            "github"
+                        ],
+                        "type": "string",
+                        "description": "Sign-in provider",
+                        "name": "provider",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "302": {
+                        "description": "Found"
+                    }
+                }
+            }
+        },
         "/account/password": {
             "post": {
                 "description": "Finishes sign-up or a password reset. Signs out every other session and sets the session cookie.",
@@ -291,6 +363,31 @@ const docTemplate = `{
                         "description": "Too Many Requests",
                         "schema": {
                             "$ref": "#/definitions/models.MessageResponse"
+                        }
+                    },
+                    "503": {
+                        "description": "Service Unavailable",
+                        "schema": {
+                            "$ref": "#/definitions/models.MessageResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/account/providers": {
+            "get": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "account"
+                ],
+                "summary": "List sign-in providers",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/models.ProvidersResponse"
                         }
                     },
                     "503": {
@@ -786,6 +883,10 @@ const docTemplate = `{
                     "type": "string",
                     "example": "ash@example.com"
                 },
+                "hasPassword": {
+                    "description": "HasPassword is false for accounts that only sign in with a provider.",
+                    "type": "boolean"
+                },
                 "newsletter": {
                     "enum": [
                         "none",
@@ -797,6 +898,17 @@ const docTemplate = `{
                         {
                             "$ref": "#/definitions/models.NewsletterState"
                         }
+                    ]
+                },
+                "providers": {
+                    "description": "Providers are the linked sign-in providers.",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    },
+                    "example": [
+                        "google",
+                        "github"
                     ]
                 }
             }
@@ -827,6 +939,10 @@ const docTemplate = `{
         "models.DeleteAccountRequest": {
             "type": "object",
             "properties": {
+                "email": {
+                    "type": "string",
+                    "example": "ash@example.com"
+                },
                 "password": {
                     "type": "string"
                 }
@@ -1340,6 +1456,21 @@ const docTemplate = `{
                     "items": {
                         "$ref": "#/definitions/models.Pokemon"
                     }
+                }
+            }
+        },
+        "models.ProvidersResponse": {
+            "type": "object",
+            "properties": {
+                "providers": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    },
+                    "example": [
+                        "google",
+                        "github"
+                    ]
                 }
             }
         },

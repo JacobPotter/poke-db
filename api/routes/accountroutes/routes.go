@@ -17,6 +17,9 @@ func RegisterRoutes(router *gin.RouterGroup, svc *accounts.Service) {
 	group.POST("/password", h.SetPassword)
 	group.POST("/login", h.Login)
 	group.POST("/logout", h.Logout)
+	group.GET("/providers", h.Providers)
+	group.GET("/oauth/:provider/start", h.StartOAuth)
+	group.GET("/oauth/:provider/callback", h.OAuthCallback)
 
 	signedIn := group.Group("", h.RequireSession)
 	signedIn.GET("", h.Get)

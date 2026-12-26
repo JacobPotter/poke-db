@@ -43,13 +43,13 @@ api/
 │   ├── item.go
 │   ├── location.go
 │   ├── move.go
-│   ├── account.go         # User, Session and account request/response types
+│   ├── account.go         # User, Session, Identity and account request/response types
 │   ├── newsletter.go      # Subscriber and newsletter request/response types
 │   ├── paginate.go
 │   ├── pokemon.go
 │   ├── setup.go
 │   └── type.go
-├── accounts/              # Email/password accounts, sessions and account emails (templates/)
+├── accounts/              # Accounts: passwords, Google/GitHub sign-in, sessions and account emails (templates/)
 ├── newsletter/            # Subscriptions, weekly issue picking/writing/rendering and sending
 │   └── templates/         # Email templates (embedded): one .html/.txt pair per email; the layout.html.tmpl shell is in mail/templates
 ├── refresh/               # PokeAPI data ingestion logic and tests
@@ -136,6 +136,8 @@ REDIS_ADDR=localhost:6379
 | `SMTP_TIMEOUT` | Limit for one whole delivery (Go duration, 1s–5m) | `30s` |
 | `MAIL_FROM` | Sender, e.g. `PokeDB <newsletter@example.com>`. Its domain is the HELO name, which the Workspace relay checks | Required with `SMTP_HOST` |
 | `NEWSLETTER_BASE_URL` | Public site URL that newsletter and account email links and images point to, e.g. `https://poke.example.com`. When it is https, account cookies are `Secure` on its host; other hosts, such as an HTTP LAN name, get cookies without it | Required with `SMTP_HOST` |
+| `OAUTH_GOOGLE_CLIENT_ID`, `OAUTH_GOOGLE_CLIENT_SECRET` | Google OAuth client; both turn on Google sign-in. Register the redirect URI `<NEWSLETTER_BASE_URL>/api/v1/account/oauth/google/callback` | None |
+| `OAUTH_GITHUB_CLIENT_ID`, `OAUTH_GITHUB_CLIENT_SECRET` | GitHub OAuth app; both turn on GitHub sign-in. Its callback URL is `<NEWSLETTER_BASE_URL>/api/v1/account/oauth/github/callback` | None |
 | `LLM_PROVIDER` | Model provider for `cmd/newsletter`: `ollama`, `anthropic` or `gemini` (production uses `anthropic`). A model is only needed when a week's issue hasn't been written yet | `ollama` |
 | `LLM_MODEL` | Model that writes the fact sheet | `llama3.2:1b` (ollama), `claude-haiku-5-5` (anthropic), `gemini-3.5-flash-lite` (gemini) |
 | `LLM_TIMEOUT` | Limit for one model call, including loading a local model (Go duration) | `3m` |

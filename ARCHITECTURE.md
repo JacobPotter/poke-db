@@ -271,10 +271,20 @@ address. A session is a `Session` row holding the SHA-256 of a random token, val
 host (browsers refuse it on the plain HTTP LAN host). Account writes
 must send `Content-Type: application/json`, which a cross-site form can't.
 
+People can also sign in with Google or GitHub. `GET /account/oauth/{provider}/start` stores a random state and PKCE
+verifier in the `pokedb_oauth` cookie (10 minutes, `HttpOnly`, `SameSite=Lax`) and redirects to the provider;
+`GET /account/oauth/{provider}/callback` checks the state, swaps the code for tokens, reads the person's
+identity and redirects to `/account`, with `?oauthError=<code>` if it failed. The token is used once and not stored.
+An `Identity` row maps the provider's permanent user ID to an account, so a login keeps its account if its address
+changes. A login not seen before creates an account with its verified address and no password; logins with no verified
+address are refused. If that address already has an account, the login joins it only when the provider vouches that the
+person still owns the address, which Google does for Gmail and Workspace. Other addresses were checked once and may have
+a new owner since, so those logins get `exists` and the person signs in as usual. `GET /account/providers` lists the providers that are configured.
+
 An account owns the `Subscriber` row with its address, so signing up with a subscribed address adopts the
 subscription. `PUT /account/newsletter` subscribes without a confirmation email, since the address is verified.
-`DELETE /account` asks for the password again, then deletes the account, its sessions, its subscriber row and that
-row's delivery records in one transaction.
+`DELETE /account` asks for the password again, or for the email address if the account has no password, then deletes the
+account, its sessions, its identities, its subscriber row and that row's delivery records in one transaction.
 
 ---
 

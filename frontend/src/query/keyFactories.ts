@@ -2,7 +2,7 @@ import {getMoveTypes} from "@/query/api/moveType.ts";
 import {DEFAULT_PAGE_SIZE, getPokemon, normalizePageSize} from "@/query/api/pokemon.ts";
 import {QUERY_KEYS} from "@/query/constants.ts";
 import {getEvolutionChain} from "@/query/api/evolution.ts";
-import {getAccount} from "@/query/api/account.ts";
+import {getAccount, getProviders} from "@/query/api/account.ts";
 
 export const MOVE_TYPE_DEFAULT_QUERY_OPTIONS = {
     queryKey: [QUERY_KEYS.moveType],
@@ -32,4 +32,9 @@ export const ACCOUNT_QUERY_OPTIONS = {
     // The session can end elsewhere (sign-out in another tab, a password
     // reset), so the account isn't kept fresh for the usual ten minutes.
     staleTime: 0,
+};
+
+export const ACCOUNT_PROVIDERS_QUERY_OPTIONS = {
+    queryKey: [QUERY_KEYS.accountProviders],
+    queryFn: getProviders,
 };
