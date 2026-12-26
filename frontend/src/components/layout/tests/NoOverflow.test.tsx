@@ -8,6 +8,7 @@ import {DarkModeProvider} from "@/context/DarkModeContext.tsx";
 import {PokemonPage} from "@/components/pages/PokemonPage.tsx";
 import {TypesPage} from "@/components/pages/TypesPage.tsx";
 import {NewsletterPage} from "@/components/pages/NewsletterPage.tsx";
+import {AccountPage} from "@/components/pages/AccountPage.tsx";
 import {EvolutionsPage} from "@/components/pages/EvolutionsPage.tsx";
 import {PokemonDetails} from "@/components/pokemon/PokemonDetails.tsx";
 import {loader} from "@/loaders/pokemon.ts";
@@ -46,6 +47,11 @@ const PAGES: PageCase[] = [
         ready: (c) => c.querySelector("input[type=email]") !== null,
     },
     {
+        name: "AccountPage",
+        path: "/account",
+        ready: (c) => c.querySelector("input[type=email]") !== null,
+    },
+    {
         name: "EvolutionsPage",
         path: "/evolutions",
         ready: (c) => (c.textContent ?? "").includes("Coming Soon"),
@@ -68,6 +74,7 @@ function renderInLayout(initialPath: string) {
                 },
                 {path: "types", element: <TypesPage/>},
                 {path: "newsletter", element: <NewsletterPage/>},
+                {path: "account", element: <AccountPage/>},
                 {path: "evolutions", element: <EvolutionsPage/>},
             ],
         },

@@ -36,8 +36,15 @@ root-level build tool; commands are run from `api/`, `frontend/`, or the reposit
     (`gemini-3.5-flash-lite`), picked by `LLM_PROVIDER`, each through its structured-output feature over plain
     net/http (no SDKs), and records each delivery so re-runs are
     safe. Tests fake the model with a `newsletter.Writer`. Email templates live in
-    `api/newsletter/templates/` (embedded with `go:embed`): each HTML email defines `title`, `card` and optionally
-    `width`/`preheader` for the shared `layout.html.tmpl` shell, with a plain-text `.txt.tmpl` alongside.
+    `api/newsletter/templates/` and `api/accounts/templates/` (embedded with `go:embed`): each HTML email defines
+    `title`, `card` and optionally `width`/`preheader` for the shared `api/mail/templates/layout.html.tmpl` shell
+    (parsed with `mail.HTMLTemplate`), with a plain-text `.txt.tmpl` alongside.
+  - **Accounts**: Email and password accounts (`api/accounts`, `/api/v1/account/...`). Sign-up and password reset both
+    email a single-use link to `/account?password=<token>`, and the password is set from that link, so an address is
+    proved before it gets a password. Passwords are argon2id (`golang.org/x/crypto/argon2`). Sessions are Postgres rows
+    holding the token's SHA-256, sent as the `pokedb_session` cookie (`HttpOnly`, `SameSite=Lax`, path `/api/`, `Secure`
+    when `NEWSLETTER_BASE_URL` is https and the request is for its host). Account writes need a JSON body. Link emails
+    go out after the response (`Service.Wait` waits for them). An account owns the `Subscriber` row with its address. Uses the same SMTP settings as the newsletter, and returns `503` without them.
 - **Frontend (`/frontend`)**:
   - **Runtime & Build**: Node.js 18+ (tested with Node 23 & npm 10), Vite 5, TypeScript 5.5, Tailwind CSS 3.4.
   - **State & Data Fetching**: `@tanstack/react-query` v5, `axios-hooks`.
@@ -124,13 +131,13 @@ psql -h localhost -U postgres -d pokedb -f api/seed/mock-dump.sql
 
 ### Startup & Router Configuration
 - `api/main.go` loads environment variables from `.env`, initializes database connection via `models.ConnectDatabase()`, connects to MinIO (`S3_*` env vars) and ensures the bucket exists, connects to Redis (`REDIS_*` env vars), builds the router with `routes.SetupRouter(models.DB, store, cache)`, and registers Swagger (`/swagger/*any`) and CORS middleware. The store is wrapped in `storage.LazyStore`: if MinIO is unreachable at startup, only `/api/v1/assets/*` fails (503), and the bucket check is retried on later asset requests (at most every 10s) until it succeeds. The worker wraps its store the same way, so asset tasks recover without a pod restart. If `REDIS_ADDR` is unset the cache is nil; if Redis is unreachable requests fall back to the database.
-- `routes/setup.go` establishes the `/api/v1` route group and delegates to feature-specific route packages (`routes/pokemonroutes`, `routes/typeroutes`, `routes/evolutionroutes`, `routes/assetroutes`, `routes/newsletterroutes`). Optional features are passed as options, e.g. `routes.SetupRouter(db, store, cache, routes.WithNewsletter(svc))`.
+- `routes/setup.go` establishes the `/api/v1` route group and delegates to feature-specific route packages (`routes/pokemonroutes`, `routes/typeroutes`, `routes/evolutionroutes`, `routes/assetroutes`, `routes/newsletterroutes`, `routes/accountroutes`). Optional features are passed as options, e.g. `routes.SetupRouter(db, store, cache, routes.WithNewsletter(svc), routes.WithAccounts(accounts))`.
 - **Constructor Injection**: Controllers in `controllers/` receive their `*gorm.DB` instance (and `cache.Cache`, which may be nil) via constructor functions (e.g. `NewPokemonHandler(db, cache)`), avoiding reliance on global state.
 - **Cache-Aside**: Cached handlers wrap their query in `serveCached(c, cache, key, ttl, load)` (`controllers/cache.go`), which coalesces concurrent misses per key with `singleflight` so an expired hot key costs one DB query. Keys and TTLs live in `api/cache/cache.go` under the `poke:` prefix. Pokémon sync invalidates each species; the worker flushes `poke:*` when the last task in a job phase completes.
 
 ### Split Migration Architecture
 Database migrations are split into two stages:
-1. **Core Models (`models.ConnectDatabase()`)**: Executed on API server startup and integration test initialization. Runs `AutoMigrate` for `PokemonSpecies`, `Pokemon`, `PokemonAbility`, `MoveType`, `Item`, `Move`, `Location`, `Region`, `EvolutionTrigger`, and `Subscriber`.
+1. **Core Models (`models.ConnectDatabase()`)**: Executed on API server startup and integration test initialization. Runs `AutoMigrate` for `PokemonSpecies`, `Pokemon`, `PokemonAbility`, `MoveType`, `Item`, `Move`, `Location`, `Region`, `EvolutionTrigger`, `Subscriber`, `NewsletterIssue`, `NewsletterDelivery`, `User` and `Session`.
 2. **Evolution Graph Models (`models.MigrateAll()`)**: Creates `EvolutionChain`, `EvolutionChainLink`, and `EvolutionDetails`. `EvolutionDetails` requires a `NULLS NOT DISTINCT` unique index (PostgreSQL 15+). The worker runs this migration at startup; the PostSync dispatcher hook runs before it consumes seed tasks.
 
 ### Ingestion Subsystem (`api/refresh`)
@@ -177,7 +184,9 @@ are retried by the worker. The worker flushes `poke:*` response cache keys when 
   - `layout/` — Shell, navigation, footer.
   - `pages/` — Top-level views (`PokemonPage`, `TypesPage`, `EvolutionsPage`, `NewsletterPage`). `NewsletterPage`
     (`/newsletter`) signs people up and handles the `?confirm=` / `?unsubscribe=` links from emails; the envelope
-    button in the Pokédex header (`ui/NewsletterButton.tsx`) links to it.
+    button in the Pokédex header (`ui/NewsletterButton.tsx`) links to it. `AccountPage` (`/account`) signs people
+    up (`?mode=register`), in and out, resets passwords (`?mode=forgot`), handles `?password=` links from account
+    emails, and shows the account; the person button in the header (`ui/AccountButton.tsx`) links to it.
   - `pokemon/` — Domain components for Pokémon listing, details, and evolution summaries.
   - `moveTypes/` — Type charts and effectiveness summaries.
   - `ui/` — Base UI primitives, Pokédex frame, buttons, skeletons.

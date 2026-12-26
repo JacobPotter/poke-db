@@ -13,7 +13,49 @@ const TRANSPARENT_PNG = Uint8Array.from(
     (c) => c.charCodeAt(0),
 )
 
+export const MOCK_ACCOUNT = {email: "ash@example.com", createdAt: "2026-01-05T12:00:00Z", newsletter: "none"};
+
 export const handlers = [
+    // Account: nobody is signed in; "pikachu-123" is the password; "good" is a
+    // valid link token and "expired" an old one.
+    http.get("/api/v1/account", () =>
+        HttpResponse.json({message: "Sign in to see your account."}, {status: 401})),
+    http.post("/api/v1/account/register", () =>
+        HttpResponse.json({message: "Check your inbox for a link to choose your password."}, {status: 202})),
+    http.post("/api/v1/account/password-reset", () =>
+        HttpResponse.json({message: "If that address has an account, we've emailed it a reset link."}, {status: 202})),
+    http.post("/api/v1/account/login", async ({request}) => {
+        const {email, password} = await request.json() as { email: string; password: string };
+        if (password !== "pikachu-123") {
+            return HttpResponse.json({message: "Wrong email or password."}, {status: 401});
+        }
+        return HttpResponse.json({...MOCK_ACCOUNT, email});
+    }),
+    http.post("/api/v1/account/password", async ({request}) => {
+        const {token, password} = await request.json() as { token: string; password: string };
+        if (token === "expired") {
+            return HttpResponse.json({message: "This link expired. Ask for a new one."}, {status: 410});
+        }
+        if (token !== "good") {
+            return HttpResponse.json({message: "This link is invalid or was already used."}, {status: 400});
+        }
+        if (password.length < 8) {
+            return HttpResponse.json({message: "Choose a password of 8 to 128 characters."}, {status: 400});
+        }
+        return HttpResponse.json(MOCK_ACCOUNT);
+    }),
+    http.post("/api/v1/account/logout", () => HttpResponse.json({message: "You're signed out."})),
+    http.put("/api/v1/account/newsletter", async ({request}) => {
+        const {subscribed} = await request.json() as { subscribed: boolean };
+        return HttpResponse.json({...MOCK_ACCOUNT, newsletter: subscribed ? "subscribed" : "unsubscribed"});
+    }),
+    http.delete("/api/v1/account", async ({request}) => {
+        const {password} = await request.json() as { password: string };
+        if (password !== "pikachu-123") {
+            return HttpResponse.json({message: "That password is wrong."}, {status: 401});
+        }
+        return HttpResponse.json({message: "Your account is deleted."});
+    }),
     // Newsletter: "bad" addresses and tokens fail; "expired" tokens are too old.
     http.post("/api/v1/newsletter/subscribe", async ({request}) => {
         const {email} = await request.json() as { email: string };

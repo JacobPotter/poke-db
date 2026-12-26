@@ -4,16 +4,16 @@ import (
 	"embed"
 	htmltemplate "html/template"
 	texttemplate "text/template"
+
+	pokemail "github.com/JacobPotter/poke-db/api/mail"
 )
 
-// templateFS holds every email template. Each HTML email is parsed together
-// with layout.html.tmpl, the shared shell, and rendered with
+// templateFS holds the newsletter's email templates. Each HTML email is parsed
+// together with the shared layout in package mail and rendered with
 // ExecuteTemplate(w, "layout", data); each text part stands alone.
 //
 //go:embed templates/*.tmpl
 var templateFS embed.FS
-
-const htmlLayout = "templates/layout.html.tmpl"
 
 // htmlFuncs are available to every HTML email.
 var htmlFuncs = htmltemplate.FuncMap{
@@ -32,8 +32,7 @@ var (
 // mustHTML parses one HTML email with the shared layout. A broken template is
 // a programming error, so it panics at startup instead of on the first send.
 func mustHTML(name string) *htmltemplate.Template {
-	return htmltemplate.Must(htmltemplate.New(name).Funcs(htmlFuncs).
-		ParseFS(templateFS, htmlLayout, "templates/"+name))
+	return htmltemplate.Must(pokemail.HTMLTemplate(htmlFuncs, templateFS, "templates/"+name))
 }
 
 // mustText parses one plain-text part; Execute renders it directly.

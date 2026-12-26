@@ -9,10 +9,18 @@ function renderAt(path: string) {
 }
 
 describe("PokedexNavButton", () => {
-    it("links to the newsletter from the Pokédex", async () => {
+    it("links to the newsletter and the account from the Pokédex", async () => {
         const {getByRole} = renderAt("/pokemon/stats");
         await expect.element(getByRole("link", {name: "Pokémon of the Week newsletter"}))
             .toHaveAttribute("href", "/newsletter");
+        await expect.element(getByRole("link", {name: "Your account"}))
+            .toHaveAttribute("href", "/account");
+    });
+
+    it("links home from the account page, including email links with a token", async () => {
+        const {getByRole} = renderAt("/account?password=abc");
+        await expect.element(getByRole("link", {name: "Back to Pokédex"}))
+            .toHaveAttribute("href", "/pokemon/stats");
     });
 
     it("links home from the newsletter page, including email links with a token", async () => {
