@@ -1,5 +1,8 @@
 # PokeDB
 
+[![CI](https://github.com/JacobPotter/poke-db/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/JacobPotter/poke-db/actions/workflows/ci.yml?query=branch%3Amain)
+[![Argo CD](https://argo.webwizardssoftware.com/api/badge?name=poke-db-prod)](https://argo.webwizardssoftware.com/applications/argocd/poke-db-prod)
+
 **PokeDB** is a full-stack online Pokédex web application. It features a modern, responsive Single Page Application frontend built with React 18, TypeScript, and Tailwind CSS, backed by a RESTful API written in Go 1.26 with Gin, GORM, and PostgreSQL 15+. Data is sourced and synchronized from [PokeAPI](https://pokeapi.co/) via scheduled batch ingestion jobs.
 
 ![PokeDB Kanto Pokédex - Desktop Light Mode](docs/screenshots/desktop-light.png)
